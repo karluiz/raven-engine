@@ -1676,8 +1676,13 @@ static float rvn_edc_row_height(const rvn_widget_t* widget) {
 	return rvn_widget_metric(widget, R_METRIC_ROW_HEIGHT);
 }
 
+/* A list with rounded corners keeps its rows clear of them: a square highlight would cut the curve. */
+static int rvn_edc_rounded(const rvn_widget_t* widget) {
+	return rvn_widget_glass(widget) || rvn_widget_metric(widget, R_METRIC_POPUP_RADIUS) >= 4.0f;
+}
+
 static float rvn_edc_pad(const rvn_widget_t* widget) {
-	return rvn_widget_glass(widget) ? 5.0f : 1.0f;
+	return rvn_edc_rounded(widget) ? 5.0f : 1.0f;
 }
 
 static rvn_vec2_t rvn_edc_measure(rvn_widget_t* widget) {
@@ -1736,7 +1741,13 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_paint_push_clip(painter, rvn_rect(1.0f, pad, rect.w - 2.0f, rect.h - pad * 2.0f));
 	if (list->selected >= 0 && list->selected < (int)list->count) {
 		float y = rvn_paint_spring(painter, &list->select_y, row * (float)list->selected, R_MOTION_SNAPPY);
-		rvn_paint_row(painter, widget, rvn_rect(1.0f, pad + y - offset, rect.w - 2.0f, row), rvn_widget_color(widget, R_COLOR_SELECTION));
+		if (rvn_edc_rounded(widget) && !rvn_widget_glass(widget)) {
+			/* inset and rounded, as the rows of a menu are */
+			rvn_paint_box(painter, rvn_rect(5.0f, pad + y - offset + 1.0f, rect.w - 10.0f, row - 2.0f),
+				rvn_maxf(6.0f, radius - 4.0f), rvn_widget_color(widget, R_COLOR_SELECTION), 0.0f, 0);
+		} else {
+			rvn_paint_row(painter, widget, rvn_rect(1.0f, pad + y - offset, rect.w - 2.0f, row), rvn_widget_color(widget, R_COLOR_SELECTION));
+		}
 	}
 	last = rvn_mini((int)list->count, first + (int)(list->bar.viewport / row) + 3);
 	for (i = rvn_maxi(first, 0); i < last; i++) {
@@ -1749,8 +1760,15 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 		rvn_paint_text_in(painter, g_rvn.mono_font, size, rvn_rect(line.x + typed_width, line.y, line.w - typed_width, row), 0.0f,
 			item->text + typed, -1, text);
 		if (item->detail) {
-			rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, rvn_rect(line.x, line.y, line.w - 6.0f, row), 1.0f, item->detail, -1,
-				rvn_color_fade(text, 0.5f));
+			/* the detail takes what the word leaves, so a long one never runs over it */
+			float used = rvn_text_width(font, size, item->text, -1) + 18.0f;
+			float bar = list->bar.content > list->bar.viewport ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) + 4.0f : 0.0f;
+			rvn_rect_t room = rvn_rect(line.x + used, line.y, line.w - used - 6.0f - bar, row);
+			if (room.w >= 40.0f) {
+				rvn_paint_push_clip(painter, room);
+				rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 1.0f, item->detail, -1, rvn_color_fade(text, 0.5f));
+				rvn_paint_pop_clip(painter);
+			}
 		}
 	}
 	rvn_paint_pop_clip(painter);

@@ -55,8 +55,13 @@ static float rvn_combo_row_height(const rvn_widget_t* widget) {
 }
 
 /* Space between the edge of the list and its rows: more with the rounded popups of the glass themes. */
+/* A list with rounded corners keeps its rows clear of them: a square highlight would cut the curve. */
+static int rvn_combo_list_rounded(const rvn_widget_t* widget) {
+	return rvn_widget_glass(widget) || rvn_widget_metric(widget, R_METRIC_POPUP_RADIUS) >= 4.0f;
+}
+
 static float rvn_combo_list_pad(const rvn_widget_t* widget) {
-	return rvn_widget_glass(widget) ? 5.0f : 1.0f;
+	return rvn_combo_list_rounded(widget) ? 5.0f : 1.0f;
 }
 
 static rvn_vec2_t rvn_combo_list_measure(rvn_widget_t* widget) {
@@ -122,7 +127,13 @@ static void rvn_combo_list_paint(rvn_widget_t* widget, RPainter* painter) {
 	if (list->hot >= 0) {
 		/* the highlight slides under the pointer from row to row */
 		float y = rvn_paint_spring(painter, &list->hot_y, row * (float)list->hot, R_MOTION_SNAPPY);
-		rvn_paint_row(painter, widget, rvn_rect(1.0f, pad + y - offset, rect.w - 2.0f, row), rvn_widget_color(widget, R_COLOR_SELECTION));
+		if (rvn_combo_list_rounded(widget) && !rvn_widget_glass(widget)) {
+			/* inset and rounded, as the rows of a menu are */
+			rvn_paint_box(painter, rvn_rect(5.0f, pad + y - offset + 1.0f, rect.w - 10.0f, row - 2.0f),
+				rvn_maxf(6.0f, radius - 4.0f), rvn_widget_color(widget, R_COLOR_SELECTION), 0.0f, 0);
+		} else {
+			rvn_paint_row(painter, widget, rvn_rect(1.0f, pad + y - offset, rect.w - 2.0f, row), rvn_widget_color(widget, R_COLOR_SELECTION));
+		}
 	} else {
 		list->hot_y.started = R_FALSE;
 	}
