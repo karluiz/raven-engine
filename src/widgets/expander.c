@@ -113,7 +113,7 @@ static void rvn_expander_paint(rvn_widget_t* widget, RPainter* painter) {
 		widget->window->mouse_y - origin.y < header && widget->window->mouse_y - origin.y >= 0.0f;
 	rvn_color_t text = rvn_widget_text_color(widget, painter);
 
-	rvn_paint_box(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, header), rvn_widget_glass(widget) ? 10.0f : 0.0f,
+	rvn_paint_box(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, header), rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS),
 		rvn_widget_color(widget, hot ? R_COLOR_HEADER_HOVERED : R_COLOR_HEADER), 0.0f, 0);
 	/* the chevron turns with the content */
 	rvn_paint_chevron(painter, header * 0.5f, header * 0.5f, 8.0f, expander->open.value * 1.5707963f, text);
@@ -124,7 +124,7 @@ static void rvn_expander_paint(rvn_widget_t* widget, RPainter* painter) {
 }
 
 static void rvn_expander_paint_overlay(rvn_widget_t* widget, RPainter* painter) {
-	rvn_paint_focus(widget, painter, rvn_widget_glass(widget) ? 10.0f : 0.0f);
+	rvn_paint_focus(widget, painter, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS));
 }
 
 static int rvn_expander_set_attribute(rvn_widget_t* widget, const char* name, const char* value) {
