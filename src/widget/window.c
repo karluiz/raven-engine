@@ -400,6 +400,7 @@ int rvn_window_focus_next(rvn_window_t* window, int direction) {
 	/* the widget that has the focus may have another stop of its own that way */
 	if (window->focus && rvn_widget_is_enabled(window->focus) && window->focus->cls->focus_step) {
 		window->focus_visible = R_TRUE;
+		window->focus_tabbed = R_TRUE;
 		if (window->focus->cls->focus_step(window->focus, direction > 0 ? 1 : -1)) return R_TRUE;
 	}
 	memset(&list, 0, sizeof(list));
@@ -420,6 +421,7 @@ int rvn_window_focus_next(rvn_window_t* window, int direction) {
 	if (!found) index = direction > 0 ? 0 : list.count - 1;
 	else index = (index + (direction > 0 ? 1u : list.count - 1u)) % list.count;
 	window->focus_visible = R_TRUE;
+	window->focus_tabbed = R_TRUE;
 	/* (a widget with several stops of its own enters by its first or by its last) */
 	window->focus_direction = direction > 0 ? 1 : -1;
 	rvn_window_set_focus(window, list.items[index]);
@@ -1480,6 +1482,7 @@ static void rvn_window_mouse_button(rvn_window_t* window, RMouseButton button, i
 	if (pressed) {
 		double now = rvn_clock_seconds();
 		window->focus_visible = R_FALSE;
+		window->focus_tabbed = R_FALSE;
 		if (button == (RMouseButton)window->click_button && now - window->click_time < RVN_DOUBLE_CLICK_TIME &&
 			fabsf(x - window->click_x) < RVN_DOUBLE_CLICK_DISTANCE && fabsf(y - window->click_y) < RVN_DOUBLE_CLICK_DISTANCE) {
 			window->click_count++;
@@ -1561,7 +1564,7 @@ static void rvn_window_mouse_wheel(rvn_window_t* window, float wheel_x, float wh
 	rvn_widget_dispatch(target, &event);
 }
 
-static void rvn_window_key(rvn_window_t* window, RKey key, int pressed, uint32_t modifiers, int repeat) {
+static void rvn_window_key_handle(rvn_window_t* window, RKey key, int pressed, uint32_t modifiers, int repeat) {
 	REvent event;
 	uint32_t i;
 
@@ -1624,6 +1627,34 @@ static void rvn_window_key(rvn_window_t* window, RKey key, int pressed, uint32_t
 		rvn_widget_t* item = rvn_menu_find_shortcut(window->root, key, modifiers & 0xFu);
 		if (item) rvn_menu_item_trigger(item);
 	}
+}
+
+/* R_TRUE for the keys that move inside a list, a tree, a graph or a canvas. */
+static int rvn_key_moves(RKey key) {
+	return key == R_KEY_LEFT || key == R_KEY_RIGHT || key == R_KEY_UP || key == R_KEY_DOWN || key == R_KEY_HOME ||
+		key == R_KEY_END || key == R_KEY_PAGE_UP || key == R_KEY_PAGE_DOWN;
+}
+
+/*
+ * The focus ring follows the keyboard, not only Tab: it shows when a key moved the focus to
+ * another widget (a shortcut, a key the application handles, Enter on a button that opens a view)
+ * and when a key moves inside the widget that has it (the arrows in a list). A text field is left
+ * alone: the arrows there move the caret, which already shows where the keyboard is.
+ */
+static void rvn_window_key(rvn_window_t* window, RKey key, int pressed, uint32_t modifiers, int repeat) {
+	rvn_widget_t* before = window->focus;
+	rvn_window_key_handle(window, key, pressed, modifiers, repeat);
+	if (!pressed || window->dead || window->focus_visible || !window->focus) return;
+	if (window->focus != before) {
+		window->focus_visible = R_TRUE;
+	} else if (rvn_key_moves(key) && !(modifiers & (R_MOD_CTRL | R_MOD_ALT | R_MOD_SUPER))) {
+		RWidgetType type = window->focus->cls->type;
+		if (type == R_WIDGET_TEXT_INPUT || type == R_WIDGET_TEXT_EDITOR || type == R_WIDGET_SPIN_BOX) return;
+		window->focus_visible = R_TRUE;
+	} else {
+		return;
+	}
+	window->needs_paint = R_TRUE;
 }
 
 static void rvn_window_text(rvn_window_t* window, uint32_t codepoint) {

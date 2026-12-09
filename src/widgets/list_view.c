@@ -140,7 +140,8 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_vec2_t origin = rvn_widget_origin(widget);
 
 	rvn_paint_box(painter, rect, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS), rvn_widget_color(widget, R_COLOR_INPUT),
-		rvn_widget_metric(widget, R_METRIC_BORDER_WIDTH), rvn_widget_color(widget, focused ? R_COLOR_FOCUS : R_COLOR_BORDER));
+		rvn_widget_metric(widget, R_METRIC_BORDER_WIDTH), rvn_widget_color(widget, R_COLOR_BORDER));
+	rvn_paint_focus_frame(widget, painter, rect, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS));
 
 	rvn_paint_push_clip(painter, rvn_rect(1.0f, 1.0f, rect.w - 2.0f, rect.h - 2.0f));
 	last = rvn_mini(count, first + (int)(list->bar.viewport / row) + 3);

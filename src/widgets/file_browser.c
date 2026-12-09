@@ -831,7 +831,8 @@ static void rvn_file_browser_paint(rvn_widget_t* widget, RPainter* painter) {
 	if (list.w <= 2.0f || list.h <= 2.0f) return;
 
 	rvn_paint_box(painter, list, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS), rvn_widget_color(widget, R_COLOR_INPUT),
-		rvn_widget_metric(widget, R_METRIC_BORDER_WIDTH), rvn_widget_color(widget, focused ? R_COLOR_FOCUS : R_COLOR_BORDER));
+		rvn_widget_metric(widget, R_METRIC_BORDER_WIDTH), rvn_widget_color(widget, R_COLOR_BORDER));
+	rvn_paint_focus_frame(widget, painter, list, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS));
 
 	/* header: the names of the columns; a chevron shows which one orders the list */
 	{

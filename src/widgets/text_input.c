@@ -101,7 +101,7 @@ static int rvn_text_input_event(rvn_widget_t* widget, const REvent* event) {
 		case R_EVENT_FOCUS_GAINED:
 			rvn_textedit_set_focused(&input->edit, widget, R_TRUE);
 			/* reaching the field with Tab selects its content, like most toolkits */
-			if (widget->window && widget->window->focus_visible) rvn_textedit_select_all(&input->edit);
+			if (widget->window && widget->window->focus_tabbed) rvn_textedit_select_all(&input->edit);
 			return R_TRUE;
 		case R_EVENT_FOCUS_LOST:
 			rvn_textedit_set_focused(&input->edit, widget, R_FALSE);

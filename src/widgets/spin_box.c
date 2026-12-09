@@ -136,7 +136,7 @@ static int rvn_spin_box_event(rvn_widget_t* widget, const REvent* event) {
 	switch (event->type) {
 		case R_EVENT_FOCUS_GAINED:
 			/* reaching the field with Tab starts typing right away */
-			if (widget->window && widget->window->focus_visible) rvn_spin_box_begin_edit(widget, R_TRUE);
+			if (widget->window && widget->window->focus_tabbed) rvn_spin_box_begin_edit(widget, R_TRUE);
 			return R_TRUE;
 		case R_EVENT_FOCUS_LOST:
 			rvn_spin_box_end_edit(widget, R_TRUE);

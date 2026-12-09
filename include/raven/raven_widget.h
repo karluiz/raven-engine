@@ -332,8 +332,9 @@ extern "C" {
 	RAVEN_API int Rwidget_is_focused(Rid widget);
 	/**
 	 * @brief R_TRUE when the widget has the keyboard focus and the focus ring
-	 * shows: the focus was last moved with the keyboard (Tab), not with the
-	 * mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
+	 * shows: the focus was last moved with the keyboard (Tab, a shortcut or
+	 * another key that moved it, the arrows inside a list or a canvas), not with
+	 * the mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
 	 * What the widgets of Raven draw their own ring by; for a widget that draws
 	 * itself (Custom) to do the same.
 	 */

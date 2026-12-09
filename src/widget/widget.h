@@ -603,6 +603,8 @@ struct rvn_window_t {
 	rvn_widget_t* capture;
 	/** R_TRUE when the focus was moved with the keyboard: widgets then draw a focus outline. */
 	int focus_visible;
+	/* R_TRUE while the focus was last moved along the Tab order (not by a click, and not only by another key, which shows the ring too): a field reached that way selects its content */
+	int focus_tabbed;
 	/** While the focus moves along the Tab order: 1 forward, -1 backward. 0 the rest of the time. */
 	int focus_direction;
 	float mouse_x, mouse_y;

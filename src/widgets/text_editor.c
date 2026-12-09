@@ -1043,7 +1043,8 @@ static void rvn_text_editor_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_color_t selection = rvn_widget_color(widget, R_COLOR_SELECTION);
 	rvn_color_t dim = rvn_widget_color(widget, R_COLOR_TEXT_PLACEHOLDER);
 	float radius = rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS);
-	float focus = rvn_clampf(rvn_paint_spring(painter, &widget->press, focused ? 1.0f : 0.0f, R_MOTION_SNAPPY), 0.0f, 1.0f);
+	/* the frame takes the focus color when the ring shows (the keyboard moved the focus, not a click): the caret marks a clicked editor */
+	float focus = rvn_clampf(rvn_paint_spring(painter, &widget->press, focused && rvn_widget_focus_visible(widget) ? 1.0f : 0.0f, R_MOTION_SNAPPY), 0.0f, 1.0f);
 	float scroll_x, scroll_y, y;
 	uint32_t row, first_row, last_row, marker;
 	rvn_span_t spans[RVN_ED_MAX_SPANS];
@@ -1132,8 +1133,9 @@ static void rvn_text_editor_paint(rvn_widget_t* widget, RPainter* painter) {
 			rvn_paint_rect(painter, rvn_rect(m.gutter + 1.0f, y, rect.w - m.gutter - 2.0f, m.line_height),
 				rvn_color_fade(rvn_syntax_color(m.theme, (rvn_token_t)spans[0].token, text), RVN_ED_DIFF_GROUND));
 		}
-		/* the line of the caret, lightly marked */
-		if (focused && !has_selection && line == ed->caret.line && !ed->read_only) {
+		/* the line of the caret, lightly marked (not across an empty editor that was clicked or opened: there is no line to tell apart) */
+		if (focused && !has_selection && line == ed->caret.line && !ed->read_only &&
+			(ed->line_count > 1 || l->length > 0 || rvn_widget_focus_visible(widget))) {
 			rvn_paint_rect(painter, rvn_rect(m.gutter + 1.0f, y, rect.w - m.gutter - 2.0f, m.line_height),
 				rvn_color_fade(rvn_widget_color(widget, R_COLOR_ROW_HOVERED), 0.6f));
 		}

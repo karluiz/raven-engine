@@ -236,6 +236,12 @@ void rvn_paint_focus_rect(const rvn_widget_t* widget, RPainter* painter, rvn_rec
 		0, width, rvn_widget_color(widget, R_COLOR_FOCUS));
 }
 
+void rvn_paint_focus_frame(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius) {
+	float width = rvn_maxf(rvn_widget_metric(widget, R_METRIC_BORDER_WIDTH), 1.5f);
+	if (!(widget->flags & RVN_WF_FOCUSED) || !rvn_widget_focus_visible(widget)) return;
+	rvn_paint_box(painter, rect, radius, 0, width, rvn_widget_color(widget, R_COLOR_FOCUS));
+}
+
 void rvn_paint_focus_inside(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius) {
 	float width = rvn_a11y_focus_width();
 	rvn_paint_focus_rect(widget, painter, rvn_rect(rect.x + width, rect.y + width, rvn_maxf(0.0f, rect.w - width * 2.0f),

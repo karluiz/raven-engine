@@ -87,6 +87,11 @@ int rvn_widget_alive(const rvn_widget_t* widget);
 void rvn_paint_focus(const rvn_widget_t* widget, RPainter* painter, float radius);
 /** The same outline around a part of the widget (the active tab, a window button). */
 void rvn_paint_focus_rect(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius);
+/**
+ * The outline of a list, a tree or an editor in the focus color, on its own border (at least 1.5
+ * wide), when the widget has the focus and the ring shows: the keyboard moved the focus, not a click.
+ */
+void rvn_paint_focus_frame(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius);
 /** The same outline just inside `rect`, for what is cut at its bounds or touches an edge of the window. */
 void rvn_paint_focus_inside(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius);
 
