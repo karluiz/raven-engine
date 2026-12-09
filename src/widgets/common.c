@@ -181,7 +181,14 @@ void rvn_paint_row(RPainter* painter, const rvn_widget_t* widget, rvn_rect_t row
 	if (rvn_widget_glass(widget)) {
 		rvn_paint_box(painter, rvn_rect(row.x + 4.0f, row.y + 1.0f, row.w - 8.0f, row.h - 2.0f), 8.0f, color, 0.0f, 0);
 	} else {
-		rvn_paint_rect(painter, row, color);
+		/* a rounded widget rounds its rows too, inset like the rows of a list view */
+		float radius = rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS);
+		if (radius > 0.0f && row.w > 8.0f && row.h > 4.0f) {
+			rvn_paint_box(painter, rvn_rect(row.x + 4.0f, row.y + 2.0f, row.w - 8.0f, row.h - 4.0f),
+				rvn_minf(radius, (row.h - 4.0f) * 0.5f), color, 0.0f, 0);
+		} else {
+			rvn_paint_rect(painter, row, color);
+		}
 	}
 }
 
