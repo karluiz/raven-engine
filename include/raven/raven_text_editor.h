@@ -15,6 +15,9 @@
  * brackets and quotes, and comments lines out. C, C++, C#, Java, JavaScript,
  * TypeScript, Python, Rust, GLSL, JSON, CSS, XML and HTML are built in; any
  * of them can be changed, and others declared, with Rlanguage_register.
+ * Two more are built in for texts that are not code: Markdown, and Diff
+ * (other names "patch", "diff"), which colors the lines of a patch by what
+ * they are: added, removed, header of a hunk, header of a file.
  *
  * This is what the editor knows from the text alone. What needs to
  * understand a whole program (the type of an expression, the errors of a
@@ -65,7 +68,17 @@ typedef enum RLanguageFlags{
 	 * marks included, with strong text in bold, emphasized text in italic
 	 * and titles in bold: what will be formatted is seen while typing.
 	 */
-	R_LANGUAGE_FORMATTED_TEXT  = (1 << 7)
+	R_LANGUAGE_FORMATTED_TEXT  = (1 << 7),
+	/**
+	 * A diff (a unified patch, as git and diff -u write it): each line is
+	 * one thing, told by its first characters. '+' an added line, '-' a
+	 * removed line, "@@" the header of a hunk, "diff ", "index ", "---"
+	 * and "+++" the header of a file, anything else context. Added and
+	 * removed lines also get a faint ground of their color over the whole
+	 * width of the editor. The words and the comments of the description
+	 * are not used.
+	 */
+	R_LANGUAGE_DIFF            = (1 << 8)
 }RLanguageFlags;
 
 /**
@@ -133,7 +146,17 @@ typedef enum RToken{
 	R_TOKEN_HEADING,
 	R_TOKEN_STRONG,
 	R_TOKEN_EMPHASIS,
-	R_TOKEN_LINK
+	R_TOKEN_LINK,
+	/**
+	 * A diff (the Diff language): an added line, a removed line, the header
+	 * of a hunk ("@@ -1,4 +1,6 @@"). Unless the theme gives them a color
+	 * (<Syntax Inserted="..." Deleted="..." Hunk="..."/>), they take
+	 * R_COLOR_SUCCESS, R_COLOR_DANGER and R_COLOR_LINK. The header of a
+	 * file ("diff ", "---", "+++") is R_TOKEN_COMMENT.
+	 */
+	R_TOKEN_INSERTED,
+	R_TOKEN_DELETED,
+	R_TOKEN_HUNK
 }RToken;
 
 /** What a marker says about the text it underlines. */

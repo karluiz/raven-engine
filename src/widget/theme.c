@@ -358,7 +358,8 @@ static const struct { const char* name; rvn_token_t token; } g_token_names[] = {
 	{ "Keyword", RVN_TOKEN_KEYWORD }, { "Tag", RVN_TOKEN_TAG }, { "Attribute", RVN_TOKEN_ATTRIBUTE },
 	{ "Punctuation", RVN_TOKEN_PUNCTUATION }, { "Directive", RVN_TOKEN_PREPROCESSOR }, { "Type", RVN_TOKEN_TYPE },
 	{ "Function", RVN_TOKEN_FUNCTION }, { "Heading", RVN_TOKEN_HEADING }, { "Strong", RVN_TOKEN_STRONG },
-	{ "Emphasis", RVN_TOKEN_EMPHASIS }, { "Link", RVN_TOKEN_LINK }
+	{ "Emphasis", RVN_TOKEN_EMPHASIS }, { "Link", RVN_TOKEN_LINK }, { "Inserted", RVN_TOKEN_INSERTED },
+	{ "Deleted", RVN_TOKEN_DELETED }, { "Hunk", RVN_TOKEN_HUNK }
 };
 
 static int rvn_token_by_name(const char* name, rvn_token_t* token) {

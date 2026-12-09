@@ -43,7 +43,7 @@ typedef struct rvn_style_match_t {
 } rvn_style_match_t;
 
 /** Number of kinds of token of the text editor (rvn_token_t in widgets/common.h). */
-#define RVN_THEME_TOKENS 16
+#define RVN_THEME_TOKENS 24
 
 typedef struct rvn_theme_t {
 	/** Name of a named theme; NULL for the theme in use (its name is g_rvn.theme_name). */

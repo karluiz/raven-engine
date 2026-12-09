@@ -1027,6 +1027,9 @@ static rvn_color_t rvn_ed_marker_color(RMarkerKind kind, const rvn_widget_t* wid
 	}
 }
 
+/* How much of its color the ground of an added or removed line of a diff takes. */
+#define RVN_ED_DIFF_GROUND 0.10f
+
 static void rvn_text_editor_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_text_editor_t* ed = (rvn_text_editor_t*)widget;
 	rvn_ed_metrics_t m;
@@ -1119,6 +1122,16 @@ static void rvn_text_editor_paint(rvn_widget_t* widget, RPainter* painter) {
 		l = &ed->lines[line];
 		y = m.area.y + (float)row * m.line_height - scroll_y;
 
+		if (language && span_line != line) {
+			rvn_syntax_line(language, l->text, l->length, l->lex_in, spans, RVN_ED_MAX_SPANS, &span_count);
+			span_line = line;
+		}
+		/* an added or a removed line of a diff: a faint ground of its color, so that a block of changes reads as one */
+		if (language && span_count == 1 && spans[0].start == 0 && spans[0].end == l->length &&
+			(spans[0].token == RVN_TOKEN_INSERTED || spans[0].token == RVN_TOKEN_DELETED)) {
+			rvn_paint_rect(painter, rvn_rect(m.gutter + 1.0f, y, rect.w - m.gutter - 2.0f, m.line_height),
+				rvn_color_fade(rvn_syntax_color(m.theme, (rvn_token_t)spans[0].token, text), RVN_ED_DIFF_GROUND));
+		}
 		/* the line of the caret, lightly marked */
 		if (focused && !has_selection && line == ed->caret.line && !ed->read_only) {
 			rvn_paint_rect(painter, rvn_rect(m.gutter + 1.0f, y, rect.w - m.gutter - 2.0f, m.line_height),
@@ -1151,10 +1164,6 @@ static void rvn_text_editor_paint(rvn_widget_t* widget, RPainter* painter) {
 			}
 		}
 		if (end > begin) {
-			if (language && span_line != line) {
-				rvn_syntax_line(language, l->text, l->length, l->lex_in, spans, RVN_ED_MAX_SPANS, &span_count);
-				span_line = line;
-			}
 			if (ed->live_markdown && !has_selection && line != ed->caret.line) {
 				if (begin == 0 && end == l->length) rvn_ed_paint_markdown_line(ed, painter, &m, l, scroll_x, y, text);
 				else rvn_ed_paint_markdown_row(ed, painter, &m, l, begin, end, spans, language ? span_count : 0,

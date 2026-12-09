@@ -923,6 +923,141 @@ static void test_custom_language(void) {
 	Rwindow_destroy(g_window);
 }
 
+/* A diff: each line is one thing, told by its first characters. */
+static void test_diff_language(void) {
+	RLanguageDesc desc;
+	float r, g, b, a, tr, tg, tb, ta;
+	int line;
+	open_editor("Language=\"Diff\"");
+	CHECK_STR(Rtext_editor_get_language(g_editor), "Diff");
+	Rtext_editor_set_language(g_editor, "patch");
+	CHECK_STR(Rtext_editor_get_language(g_editor), "Diff");
+	Rtext_editor_set_language(g_editor, "diff");
+	CHECK_STR(Rtext_editor_get_language(g_editor), "Diff");
+	CHECK_STR(Rlanguage_for_file("fix/0001-corners.patch"), "Diff");
+	CHECK_STR(Rlanguage_for_file("changes.DIFF"), "Diff");
+	CHECK(Rlanguage_get("Diff", &desc) && (desc.flags & R_LANGUAGE_DIFF));
+
+	/* what git writes */
+	Rtext_editor_set_text(g_editor,
+		"diff --git a/notes.sql b/notes.sql\n"          /* 0 */
+		"new file mode 100644\n"                        /* 1 */
+		"index 3b18e51..9d0f2aa 100644\n"               /* 2 */
+		"--- a/notes.sql\n"                             /* 3 */
+		"+++ b/notes.sql\n"                             /* 4 */
+		"@@ -1,5 +1,5 @@ create table notes\n"          /* 5 */
+		" select 1;\n"                                  /* 6 */
+		"-old line\n"                                   /* 7 */
+		"+new line\n"                                   /* 8 */
+		"--- a comment of SQL, removed\n"               /* 9 */
+		"+++ three plus signs, added\n"                 /* 10 */
+		"\n"                                            /* 11 */
+		"- a list item, removed\n"                      /* 12 */
+		"\\ No newline at end of file\n"                /* 13 */
+		"diff --git a/b.txt b/b.txt\n"                  /* 14 */
+		"--- a/b.txt\n"                                 /* 15 */
+		"+++ b/b.txt\n"                                 /* 16 */
+		"@@ -1 +1 @@\n"                                 /* 17 */
+		"-a\n"                                          /* 18 */
+		"+b\n"                                          /* 19 */
+		"Only in a: c.txt\n"                            /* 20 */
+		"--- d.txt\n"                                   /* 21 */
+		"+++ d.txt\n");                                 /* 22 */
+	Rdraw_frame();
+	for (line = 0; line <= 4; line++) CHECK(tok(line, 0) == R_TOKEN_COMMENT);
+	CHECK(tok(4, 10) == R_TOKEN_COMMENT);
+	/* the header of a hunk, and after it the context git names */
+	CHECK(tok(5, 0) == R_TOKEN_HUNK);
+	CHECK(tok(5, 14) == R_TOKEN_HUNK);
+	CHECK(tok(5, 16) == R_TOKEN_TEXT);
+	CHECK(tok(6, 0) == R_TOKEN_TEXT);
+	CHECK(tok(6, 3) == R_TOKEN_TEXT);
+	CHECK(tok(7, 0) == R_TOKEN_DELETED);
+	CHECK(tok(7, 8) == R_TOKEN_DELETED);
+	CHECK(tok(8, 0) == R_TOKEN_INSERTED);
+	CHECK(tok(8, 8) == R_TOKEN_INSERTED);
+	/* in a hunk, a changed line that starts with dashes or pluses is not the header of a file */
+	CHECK(tok(9, 0) == R_TOKEN_DELETED);
+	CHECK(tok(10, 0) == R_TOKEN_INSERTED);
+	/* an empty line does not end the hunk */
+	CHECK(tok(12, 0) == R_TOKEN_DELETED);
+	CHECK(tok(13, 0) == R_TOKEN_COMMENT);
+	/* the next file */
+	for (line = 14; line <= 16; line++) CHECK(tok(line, 0) == R_TOKEN_COMMENT);
+	CHECK(tok(17, 0) == R_TOKEN_HUNK);
+	CHECK(tok(17, 10) == R_TOKEN_HUNK);
+	CHECK(tok(18, 0) == R_TOKEN_DELETED);
+	CHECK(tok(19, 0) == R_TOKEN_INSERTED);
+	/* a line that is none of these ends the hunk: file headers are read again */
+	CHECK(tok(20, 0) == R_TOKEN_TEXT);
+	CHECK(tok(21, 0) == R_TOKEN_COMMENT);
+	CHECK(tok(22, 0) == R_TOKEN_COMMENT);
+
+	/* without hunks ("--- before", then lines marked "+ ", "- " or two spaces): told by the first characters alone */
+	Rtext_editor_set_text(g_editor,
+		"FILE: status-bar.md\n"      /* 0 */
+		"--- before\n"               /* 1 */
+		"+++ proposed\n"             /* 2 */
+		"  # Status bar\n"           /* 3 */
+		"- - an item, removed\n"     /* 4 */
+		"+ - an item, added\n"       /* 5 */
+		"  - an item, kept\n"        /* 6 */
+		"+ \n"                       /* 7 */
+		"---- a rule\n"              /* 8 */
+		"index of the book\n"        /* 9 */
+		"index 12ab..34cd\n"         /* 10 */
+		"{\n"                        /* 11 */
+		"  \"op\": \"upsert_entity\"\n"); /* 12 */
+	Rdraw_frame();
+	CHECK(tok(0, 0) == R_TOKEN_TEXT);
+	CHECK(tok(1, 0) == R_TOKEN_COMMENT);
+	CHECK(tok(2, 0) == R_TOKEN_COMMENT);
+	CHECK(tok(3, 0) == R_TOKEN_TEXT);
+	CHECK(tok(3, 2) == R_TOKEN_TEXT);
+	CHECK(tok(4, 0) == R_TOKEN_DELETED);
+	CHECK(tok(4, 6) == R_TOKEN_DELETED);
+	CHECK(tok(5, 0) == R_TOKEN_INSERTED);
+	CHECK(tok(6, 2) == R_TOKEN_TEXT);
+	CHECK(tok(7, 0) == R_TOKEN_INSERTED);
+	/* four dashes are not the header of a file */
+	CHECK(tok(8, 0) == R_TOKEN_DELETED);
+	CHECK(tok(9, 0) == R_TOKEN_COMMENT);
+	CHECK(tok(10, 0) == R_TOKEN_COMMENT);
+	CHECK(tok(11, 0) == R_TOKEN_TEXT);
+	CHECK(tok(12, 3) == R_TOKEN_TEXT);
+
+	/* an edit above changes what the lines below are */
+	Rtext_editor_set_text(g_editor, "@@ -1 +1 @@\n--- x\n");
+	Rdraw_frame();
+	CHECK(tok(1, 0) == R_TOKEN_DELETED);
+	Rtext_editor_set_text(g_editor, "\n--- x\n");
+	Rdraw_frame();
+	CHECK(tok(1, 0) == R_TOKEN_COMMENT);
+
+	/* the colors are those of the theme, unless it names others */
+	Rtheme_get_token_color(R_TOKEN_INSERTED, &r, &g, &b, &a);
+	Rtheme_get_color(R_COLOR_SUCCESS, &tr, &tg, &tb, &ta);
+	CHECK_NEAR(r, tr); CHECK_NEAR(g, tg); CHECK_NEAR(b, tb);
+	Rtheme_get_token_color(R_TOKEN_DELETED, &r, &g, &b, &a);
+	Rtheme_get_color(R_COLOR_DANGER, &tr, &tg, &tb, &ta);
+	CHECK_NEAR(r, tr); CHECK_NEAR(g, tg); CHECK_NEAR(b, tb);
+	Rtheme_get_token_color(R_TOKEN_HUNK, &r, &g, &b, &a);
+	Rtheme_get_color(R_COLOR_LINK, &tr, &tg, &tb, &ta);
+	CHECK_NEAR(r, tr); CHECK_NEAR(g, tg); CHECK_NEAR(b, tb);
+	Rtheme_set_token_color(R_TOKEN_INSERTED, 0.0f, 1.0f, 0.0f, 1.0f);
+	Rtheme_get_token_color(R_TOKEN_INSERTED, &r, &g, &b, &a);
+	CHECK(r < 0.01f && g > 0.99f && b < 0.01f);
+	Rtheme_clear_token_colors();
+
+	/* other languages do not know these lines */
+	Rtext_editor_set_language(g_editor, "C");
+	Rtext_editor_set_text(g_editor, "+ a\n- b\n");
+	Rdraw_frame();
+	CHECK(tok(0, 0) != R_TOKEN_INSERTED);
+	CHECK(tok(1, 0) != R_TOKEN_DELETED);
+	Rwindow_destroy(g_window);
+}
+
 static void test_assist(void) {
 	open_editor("Language=\"C\" TabSpaces=\"true\"");
 
@@ -1494,6 +1629,7 @@ int main(void) {
 	RUN(test_large);
 	RUN(test_languages);
 	RUN(test_custom_language);
+	RUN(test_diff_language);
 	RUN(test_assist);
 	RUN(test_completion);
 	RUN(test_markers_and_brackets);

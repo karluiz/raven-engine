@@ -12,6 +12,9 @@
  *   markup   XML and HTML (which holds JavaScript and CSS between its tags)
  *   styles   CSS
  *
+ * Two more read texts that are not code: Markdown, and diffs (patches),
+ * whose lines are told apart by their first characters.
+ *
  * A lexer reads one line and cuts it into spans, each with a kind of token.
  * What a line starts in (the middle of a comment, of a tag...) is one byte
  * handed from each line to the next, so a line is colored without reading
@@ -866,6 +869,67 @@ static uint8_t rvn_lex_markdown(rvn_lexer_t* lexer, uint8_t state) {
 	return 0;
 }
 
+/* ---------------------------------------------------------------------------
+ *  Diffs (unified patches, as written by git and by diff -u)
+ *
+ *  A line is one thing, told by how it starts: added, removed, the header
+ *  of a hunk, the header of a file, or context. State of a line:
+ *  RVN_DIFF_IN_HEADER between a "diff " line and the first hunk of its file
+ *  (what git writes there, "new file mode", "rename from"..., is header
+ *  too), RVN_DIFF_IN_HUNK after an "@@" line, where a removed line that
+ *  holds "-- text" reads "--- text" and is not the header of a file.
+ * ------------------------------------------------------------------------- */
+
+#define RVN_DIFF_IN_HEADER 1u
+#define RVN_DIFF_IN_HUNK   2u
+
+/* "--- a/file", "+++ b/file": three marks, then a blank or the end. */
+static int rvn_lex_diff_file_mark(const char* text, int length) {
+	return length >= 3 && text[1] == text[0] && text[2] == text[0] && (length == 3 || text[3] == ' ' || text[3] == '\t');
+}
+
+static uint8_t rvn_lex_diff(rvn_lexer_t* lexer, uint8_t state) {
+	const char* text = lexer->text;
+	int length = lexer->length;
+
+	if (rvn_lex_starts(lexer, 0, length, "diff ")) {
+		rvn_lex_emit(lexer, 0, length, RVN_TOKEN_COMMENT);
+		return RVN_DIFF_IN_HEADER;
+	}
+	if (rvn_lex_starts(lexer, 0, length, "@@")) {
+		/* "@@ -1,4 +1,6 @@" in its color; what follows is the context git names, plain text */
+		int end = rvn_lex_find(lexer, 2, length, "@@");
+		if (end >= 0) {
+			end += 2;
+			while (end < length && text[end] == '@') end++;
+		} else {
+			end = length;
+		}
+		rvn_lex_emit(lexer, 0, end, RVN_TOKEN_HUNK);
+		return RVN_DIFF_IN_HUNK;
+	}
+	if (length == 0) return state;
+	if (state & RVN_DIFF_IN_HUNK) {
+		if (text[0] == '+') rvn_lex_emit(lexer, 0, length, RVN_TOKEN_INSERTED);
+		else if (text[0] == '-') rvn_lex_emit(lexer, 0, length, RVN_TOKEN_DELETED);
+		else if (text[0] == '\\') rvn_lex_emit(lexer, 0, length, RVN_TOKEN_COMMENT); /* "\ No newline at end of file" */
+		else if (text[0] != ' ' && text[0] != '\t') state = 0; /* the hunk is over: read the line again below */
+		if (state) return state;
+	}
+	if (state & RVN_DIFF_IN_HEADER) {
+		rvn_lex_emit(lexer, 0, length, RVN_TOKEN_COMMENT);
+		return state;
+	}
+	if (((text[0] == '-' || text[0] == '+') && rvn_lex_diff_file_mark(text, length)) || rvn_lex_starts(lexer, 0, length, "index ")) {
+		rvn_lex_emit(lexer, 0, length, RVN_TOKEN_COMMENT);
+	} else if (text[0] == '+') {
+		rvn_lex_emit(lexer, 0, length, RVN_TOKEN_INSERTED);
+	} else if (text[0] == '-') {
+		rvn_lex_emit(lexer, 0, length, RVN_TOKEN_DELETED);
+	}
+	return 0;
+}
+
 uint8_t rvn_syntax_line(const rvn_language_t* language, const char* text, int length, uint8_t state,
 	rvn_span_t* spans, int max, int* count) {
 
@@ -877,6 +941,7 @@ uint8_t rvn_syntax_line(const rvn_language_t* language, const char* text, int le
 	lexer.count = 0;
 	if (!language) state = 0;
 	else if (language->desc.flags & R_LANGUAGE_FORMATTED_TEXT) state = rvn_lex_markdown(&lexer, state);
+	else if (language->desc.flags & R_LANGUAGE_DIFF) state = rvn_lex_diff(&lexer, state);
 	else if (language->desc.flags & R_LANGUAGE_MARKUP) state = rvn_lex_markup(&lexer, language, state);
 	else if (language->desc.flags & R_LANGUAGE_STYLE_SHEET) state = rvn_lex_css(&lexer, language, state, 0, length);
 	else state = rvn_lex_code(&lexer, language, state, 0, length);
@@ -888,16 +953,21 @@ rvn_color_t rvn_syntax_color(const rvn_theme_t* theme, rvn_token_t token, rvn_co
 	/* two palettes, for dark and for light backgrounds; 0 = the color of the text */
 	static const uint32_t dark[RVN_TOKEN_COUNT] = {
 		0, 0x7F8C98, 0xFC8E6D, 0xD9C97C, 0xFF7AB2, 0x6BDFFF, 0xDABAFF, 0x9AA5B1, 0xFFA14F, 0x67B7A4, 0x5DD8FF,
-		0x5DD8FF, 0, 0, 0x6CB6FF
+		0x5DD8FF, 0, 0, 0x6CB6FF, 0, 0, 0
 	};
 	static const uint32_t light[RVN_TOKEN_COUNT] = {
 		0, 0x6B7885, 0xC41A16, 0x1C00CF, 0x9B2393, 0x0B4F79, 0x6C36A9, 0x5C6873, 0x78492A, 0x326D74, 0x0F68A0,
-		0x0F68A0, 0, 0, 0x0B62D6
+		0x0F68A0, 0, 0, 0x0B62D6, 0, 0, 0
 	};
 	uint32_t rgb;
 	if (token <= RVN_TOKEN_TEXT || token >= RVN_TOKEN_COUNT) return text;
 	/* keeps the opacity of the text (disabled editors) */
 	if (theme->token_mask & (1u << token)) return rvn_color_fade(theme->tokens[token], (float)rvn_color_a(text) / 255.0f);
+	/* the lines of a diff say what the theme already has a color for */
+	if (token == RVN_TOKEN_INSERTED || token == RVN_TOKEN_DELETED || token == RVN_TOKEN_HUNK) {
+		RColorRole role = token == RVN_TOKEN_INSERTED ? R_COLOR_SUCCESS : token == RVN_TOKEN_DELETED ? R_COLOR_DANGER : R_COLOR_LINK;
+		return rvn_color_fade(theme->colors[(int)role - (int)R_COLOR_WINDOW], (float)rvn_color_a(text) / 255.0f);
+	}
 	rgb = theme->dark ? dark[token] : light[token];
 	return rgb ? rvn_hex(rgb, rvn_color_a(text)) : text;
 }
@@ -906,7 +976,7 @@ rvn_color_t rvn_syntax_color(const rvn_theme_t* theme, rvn_token_t token, rvn_co
 static const RToken g_public_tokens[RVN_TOKEN_COUNT] = {
 	R_TOKEN_TEXT, R_TOKEN_COMMENT, R_TOKEN_STRING, R_TOKEN_NUMBER, R_TOKEN_KEYWORD, R_TOKEN_TAG, R_TOKEN_ATTRIBUTE,
 	R_TOKEN_PUNCTUATION, R_TOKEN_DIRECTIVE, R_TOKEN_TYPE, R_TOKEN_FUNCTION, R_TOKEN_HEADING, R_TOKEN_STRONG,
-	R_TOKEN_EMPHASIS, R_TOKEN_LINK
+	R_TOKEN_EMPHASIS, R_TOKEN_LINK, R_TOKEN_INSERTED, R_TOKEN_DELETED, R_TOKEN_HUNK
 };
 
 RToken rvn_token_public(rvn_token_t token) {
@@ -1272,6 +1342,12 @@ static void rvn_languages_built_in(void) {
 	d.block_comment_end = "-->";
 	d.flags = R_LANGUAGE_FORMATTED_TEXT;
 	rvn_language_add(&d);
+
+	memset(&d, 0, sizeof(d));
+	d.name = "Diff";
+	d.extensions = "diff;patch";
+	d.flags = R_LANGUAGE_DIFF;
+	rvn_language_add(&d);
 }
 
 void rvn_languages_shutdown(void) {
@@ -1299,7 +1375,8 @@ static int rvn_language_has_extension(const char* list, const char* extension) {
 const rvn_language_t* rvn_language_find(const char* name) {
 	/* other names people give to the built-in languages */
 	static const struct { const char* alias; const char* name; } aliases[] = {
-		{ "Cpp", "C++" }, { "CSharp", "C#" }, { "JS", "JavaScript" }, { "TS", "TypeScript" }, { "Shader", "GLSL" }, { "HLSL", "GLSL" }
+		{ "Cpp", "C++" }, { "CSharp", "C#" }, { "JS", "JavaScript" }, { "TS", "TypeScript" }, { "Shader", "GLSL" }, { "HLSL", "GLSL" },
+		{ "Patch", "Diff" }
 	};
 	uint32_t i;
 	if (!name || !name[0] || rvn_stricmp(name, "None") == 0) return NULL;

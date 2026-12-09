@@ -215,6 +215,10 @@ typedef enum rvn_token_t {
 	RVN_TOKEN_STRONG,
 	RVN_TOKEN_EMPHASIS,
 	RVN_TOKEN_LINK,
+	/* diffs: an added line, a removed line, the header of a hunk */
+	RVN_TOKEN_INSERTED,
+	RVN_TOKEN_DELETED,
+	RVN_TOKEN_HUNK,
 	RVN_TOKEN_COUNT
 } rvn_token_t;
 
