@@ -967,9 +967,6 @@ static void rvn_ng_paint_node(rvn_node_graph_t* graph, const RPainter* canvas, c
 	{
 		float header_height = radii[2] > 0.0f ? node->h - 2.0f : RVN_NG_HEADER - 1.0f;
 		rvn_paint_box4(&painter, rvn_rect(rect.x + 1.0f, rect.y + 1.0f, rect.w - 2.0f, header_height), radii, rvn_color_fade(header, look->glass ? 0.78f : 1.0f), 0.0f, 0);
-		/* light on its upper half */
-		radii[2] = radii[3] = 0.0f;
-		rvn_paint_box4(&painter, rvn_rect(rect.x + 1.0f, rect.y + 1.0f, rect.w - 2.0f, RVN_NG_HEADER * 0.48f), radii, rvn_rgba(1.0f, 1.0f, 1.0f, 0.09f), 0.0f, 0);
 		if (header_height < node->h - 3.0f) {
 			rvn_paint_rect(&painter, rvn_rect(rect.x + 1.0f, rect.y + RVN_NG_HEADER, rect.w - 2.0f, 1.0f), rvn_rgba(0.0f, 0.0f, 0.0f, 0.28f));
 		}
