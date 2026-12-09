@@ -122,6 +122,16 @@ extern "C" {
 	RAVEN_API void Rscroll_box_set_orientation(Rid scroll_box, ROrientation orientation);
 	/** @brief R_TRUE also scrolls across the stacking direction when the content is too large. */
 	RAVEN_API void Rscroll_box_set_scroll_both(Rid scroll_box, int enabled);
+	/**
+	 * @brief R_TRUE: the box takes the keyboard focus (it becomes a stop of the
+	 * Tab key and shows the focus ring) and scrolls with the arrows, Page Up /
+	 * Page Down, Home / End and Space / Shift+Space. Tab only stops on it while
+	 * its content is larger than it. For content that is only read (a text, a
+	 * preview): a box of controls is walked by its controls.
+	 * Default: R_FALSE. XML: KeyboardScroll="true".
+	 */
+	RAVEN_API void Rscroll_box_set_keyboard_scroll(Rid scroll_box, int enabled);
+	RAVEN_API int Rscroll_box_get_keyboard_scroll(Rid scroll_box);
 	RAVEN_API void Rscroll_box_set_offset(Rid scroll_box, float x, float y);
 	RAVEN_API void Rscroll_box_get_offset(Rid scroll_box, float* x, float* y);
 	RAVEN_API void Rscroll_box_scroll_to_end(Rid scroll_box);

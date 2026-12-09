@@ -95,6 +95,57 @@ static void test_header_bar(void) {
 	Rwindow_restore(window);
 	CHECK(!Rwindow_is_minimized(window));
 
+	/* keyboard: after the controls of the bar, Tab stops on minimize, maximize and close; Enter and Space press them */
+	CHECK(Rwindow_get_focused_widget(window) == R_INVALID_ID);
+	test_key(window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(window) == open);
+	test_key(window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(window) == share);
+	test_key(window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(window) == bar);
+	CHECK(Rwidget_is_focus_visible(bar));
+	test_key(window, R_KEY_ENTER, 0);
+	CHECK(Rwindow_is_minimized(window));
+	Rwindow_restore(window);
+	test_key(window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(window) == bar);
+	test_key(window, R_KEY_SPACE, 0);
+	CHECK(Rwindow_is_maximized(window));
+	test_key(window, R_KEY_ENTER, 0);
+	CHECK(!Rwindow_is_maximized(window));
+	/* back with Shift+Tab: minimize again, then the control before */
+	test_key(window, R_KEY_TAB, R_MOD_SHIFT);
+	test_key(window, R_KEY_ENTER, 0);
+	CHECK(Rwindow_is_minimized(window));
+	Rwindow_restore(window);
+	test_key(window, R_KEY_TAB, R_MOD_SHIFT);
+	CHECK(Rwindow_get_focused_widget(window) == share);
+	/* forward over the three and around to the first control; backward comes in by the last button */
+	test_key(window, R_KEY_TAB, 0);
+	test_key(window, R_KEY_TAB, 0);
+	test_key(window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(window) == bar);
+	test_key(window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(window) == open);
+	test_key(window, R_KEY_TAB, R_MOD_SHIFT);
+	CHECK(Rwindow_get_focused_widget(window) == bar);
+	g_close_asked = 0;
+	g_close_allowed = R_FALSE;
+	Rwindow_set_close_callback(window, on_close, NULL);
+	test_key(window, R_KEY_ENTER, 0);
+	CHECK(g_close_asked == 1);
+	Rwindow_set_close_callback(window, NULL, NULL);
+	/* a click on a button of the window does not take the keyboard, and Focusable="false" takes them out of the Tab order */
+	test_key(window, R_KEY_ESCAPE, 0);
+	test_click_at(window, 600.0f - 46.0f * 1.5f, h * 0.5f);
+	test_click_at(window, 600.0f - 46.0f * 1.5f, h * 0.5f);
+	CHECK(Rwindow_get_focused_widget(window) == R_INVALID_ID);
+	Rwidget_set_focusable(bar, R_FALSE);
+	test_key(window, R_KEY_TAB, R_MOD_SHIFT);
+	CHECK(Rwindow_get_focused_widget(window) == share);
+	Rwidget_set_focusable(bar, R_TRUE);
+	test_key(window, R_KEY_ESCAPE, 0);
+
 	/* a press that is released elsewhere does nothing */
 	Rwindow_inject_mouse_move(window, 600.0f - 23.0f, h * 0.5f);
 	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);

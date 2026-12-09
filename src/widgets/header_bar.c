@@ -10,6 +10,13 @@
  *
  * TitleStyle="Notch": the title sits in a dark tab hanging from the top edge,
  * in the middle of the window (its sides slant, its bottom corners are round).
+ *
+ * Keyboard: the window buttons at the right are stops of the Tab key, one
+ * each, after the children of the bar; Enter and Space press the one that has
+ * the focus. The bar is then the widget that has the focus, and remembers
+ * which button. The lights at the left (macOS) are left to the pointer, as
+ * the ones of the system. Focusable="false" takes the buttons out of the Tab
+ * order.
  */
 
 #include "common.h"
@@ -34,6 +41,8 @@ typedef struct rvn_header_bar_t {
 	/** Button under the pointer and button being pressed, or -1. */
 	int hot;
 	int down;
+	/** Button that has the keyboard focus while the bar has it, or -1. */
+	int focus;
 	RSpring hover[RVN_HB_COUNT];
 	RSpring press[RVN_HB_COUNT];
 	/** Lights: their glyphs show while the pointer is on one of them. */
@@ -50,7 +59,7 @@ static void rvn_header_bar_init(rvn_widget_t* widget) {
 	bar->buttons = R_HEADER_ALL_BUTTONS;
 	bar->side = R_HALIGN_RIGHT;
 	bar->title_align = R_HALIGN_CENTER;
-	bar->hot = bar->down = -1;
+	bar->hot = bar->down = bar->focus = -1;
 	widget->flags |= RVN_WF_WINDOW_DRAG;
 }
 
@@ -143,6 +152,39 @@ static int rvn_header_bar_button_at(const rvn_widget_t* widget, float x, float y
 		if (x >= rect.x - slack && x < rect.x + rect.w + slack && y >= rect.y - slack && y < rect.y + rect.h + slack) return i;
 	}
 	return -1;
+}
+
+/* The buttons the Tab key stops on, in order: the ones at the right. Returns how many. */
+static int rvn_header_bar_stops(const rvn_widget_t* widget, int order[RVN_HB_COUNT]) {
+	if (((const rvn_header_bar_t*)widget)->side == R_HALIGN_LEFT) return 0;
+	return rvn_header_bar_order(widget, order);
+}
+
+static int rvn_header_bar_tab_stop(rvn_widget_t* widget) {
+	int order[RVN_HB_COUNT];
+	return rvn_header_bar_stops(widget, order) > 0;
+}
+
+/* A click on the bar moves the window or presses a button: it does not take the keyboard. */
+static int rvn_header_bar_click_focus(rvn_widget_t* widget, rvn_widget_t* target) {
+	(void)widget;
+	(void)target;
+	return R_FALSE;
+}
+
+/* Tab and Shift+Tab while a button has the focus: the next one, or R_FALSE at the last. */
+static int rvn_header_bar_focus_step(rvn_widget_t* widget, int direction) {
+	rvn_header_bar_t* bar = (rvn_header_bar_t*)widget;
+	int order[RVN_HB_COUNT];
+	int count = rvn_header_bar_stops(widget, order), i;
+	for (i = 0; i < count; i++) {
+		if (order[i] != bar->focus) continue;
+		if (i + direction < 0 || i + direction >= count) return R_FALSE;
+		bar->focus = order[i + direction];
+		rvn_widget_invalidate_paint(widget);
+		return R_TRUE;
+	}
+	return R_FALSE;
 }
 
 static int rvn_header_bar_drag_at(rvn_widget_t* widget, float x, float y) {
@@ -384,6 +426,11 @@ static void rvn_header_bar_paint(rvn_widget_t* widget, RPainter* painter) {
 
 	if (bar->side == R_HALIGN_LEFT) rvn_paint_spring(painter, &bar->glyphs, bar->hot >= 0 ? 1.0f : 0.0f, R_MOTION_SNAPPY);
 	for (i = 0; i < RVN_HB_COUNT; i++) rvn_header_bar_paint_button(widget, painter, i);
+	if (bar->focus >= 0 && rvn_header_bar_button_rect(widget, bar->focus, &rect)) {
+		/* around a bead of glass; inside a flat button, which touches the edges of the window */
+		if (rvn_widget_glass(widget)) rvn_paint_focus_rect(widget, painter, rect, rect.w * 0.5f);
+		else rvn_paint_focus_inside(widget, painter, rect, rvn_minf(6.0f, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS)));
+	}
 }
 
 /* ---------------------------------------------------------------------------
@@ -444,6 +491,25 @@ static int rvn_header_bar_event(rvn_widget_t* widget, const REvent* event) {
 			if (at == down) rvn_header_bar_trigger(widget, down);
 			return R_TRUE;
 		}
+		case R_EVENT_FOCUS_GAINED: {
+			/* Shift+Tab comes in by the last button, everything else by the first */
+			int order[RVN_HB_COUNT];
+			int count = rvn_header_bar_stops(widget, order);
+			bar->focus = count == 0 ? -1 : order[widget->window && widget->window->focus_direction < 0 ? count - 1 : 0];
+			rvn_widget_invalidate_paint(widget);
+			return R_FALSE;
+		}
+		case R_EVENT_FOCUS_LOST:
+			bar->focus = -1;
+			rvn_widget_invalidate_paint(widget);
+			return R_FALSE;
+		case R_EVENT_KEY_DOWN:
+			/* (not the keys that come up from a control of the bar) */
+			if (!(widget->flags & RVN_WF_FOCUSED) || event->target != widget->id || bar->focus < 0 || event->repeat) return R_FALSE;
+			if (event->modifiers & (R_MOD_CTRL | R_MOD_ALT | R_MOD_SUPER)) return R_FALSE;
+			if (event->key != R_KEY_ENTER && event->key != R_KEY_KP_ENTER && event->key != R_KEY_SPACE) return R_FALSE;
+			if (rvn_header_bar_has(widget, bar->focus)) rvn_header_bar_trigger(widget, bar->focus);
+			return R_TRUE;
 		default:
 			return R_FALSE;
 	}
@@ -511,7 +577,7 @@ const rvn_widget_class_t rvn_class_header_bar = {
 	.type = R_WIDGET_HEADER_BAR,
 	.name = "HeaderBar",
 	.size = sizeof(rvn_header_bar_t),
-	.flags = RVN_CF_SURFACE,
+	.flags = RVN_CF_SURFACE | RVN_CF_FOCUSABLE | RVN_CF_FOCUS_LAST,
 	.init = rvn_header_bar_init,
 	.destroy = rvn_header_bar_destroy,
 	.measure = rvn_header_bar_measure,
@@ -519,8 +585,58 @@ const rvn_widget_class_t rvn_class_header_bar = {
 	.paint = rvn_header_bar_paint,
 	.event = rvn_header_bar_event,
 	.set_attribute = rvn_header_bar_set_attribute,
-	.window_drag_at = rvn_header_bar_drag_at
+	.window_drag_at = rvn_header_bar_drag_at,
+	.tab_stop = rvn_header_bar_tab_stop,
+	.focus_step = rvn_header_bar_focus_step,
+	.click_focus = rvn_header_bar_click_focus
 };
+
+/* ---------------------------------------------------------------------------
+ *  Accessibility: the buttons the keyboard reaches are items of the bar
+ * ------------------------------------------------------------------------- */
+
+int rvn_header_bar_item_count(const rvn_widget_t* widget) {
+	int order[RVN_HB_COUNT];
+	return rvn_header_bar_stops(widget, order);
+}
+
+const char* rvn_header_bar_item_name(const rvn_widget_t* widget, int item) {
+	int order[RVN_HB_COUNT];
+	if (item < 0 || item >= rvn_header_bar_stops(widget, order)) return "";
+	if (order[item] == RVN_HB_CLOSE) return "Close";
+	if (order[item] == RVN_HB_MINIMIZE) return "Minimize";
+	return widget->window && widget->window->state == RVN_PWINDOW_MAXIMIZED ? "Restore" : "Maximize";
+}
+
+int rvn_header_bar_item_rect(const rvn_widget_t* widget, int item, rvn_rect_t* rect) {
+	int order[RVN_HB_COUNT];
+	if (item < 0 || item >= rvn_header_bar_stops(widget, order)) return R_FALSE;
+	return rvn_header_bar_button_rect(widget, order[item], rect);
+}
+
+int rvn_header_bar_item_focused(const rvn_widget_t* widget) {
+	const rvn_header_bar_t* bar = (const rvn_header_bar_t*)widget;
+	int order[RVN_HB_COUNT];
+	int count = rvn_header_bar_stops(widget, order), i;
+	if (!(widget->flags & RVN_WF_FOCUSED)) return -1;
+	for (i = 0; i < count; i++) if (order[i] == bar->focus) return i;
+	return -1;
+}
+
+void rvn_header_bar_item_focus(rvn_widget_t* widget, int item) {
+	int order[RVN_HB_COUNT];
+	if (item < 0 || item >= rvn_header_bar_stops(widget, order)) return;
+	rvn_widget_focus(widget);
+	if (!(widget->flags & RVN_WF_FOCUSED)) return;
+	((rvn_header_bar_t*)widget)->focus = order[item];
+	rvn_widget_invalidate_paint(widget);
+}
+
+void rvn_header_bar_item_press(rvn_widget_t* widget, int item) {
+	int order[RVN_HB_COUNT];
+	if (item < 0 || item >= rvn_header_bar_stops(widget, order)) return;
+	rvn_header_bar_trigger(widget, order[item]);
+}
 
 /* ---------------------------------------------------------------------------
  *  Public API

@@ -226,11 +226,20 @@ void rvn_paint_knob(RPainter* painter, const rvn_widget_t* widget, rvn_rect_t re
 }
 
 void rvn_paint_focus(const rvn_widget_t* widget, RPainter* painter, float radius) {
+	rvn_paint_focus_rect(widget, painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h), radius);
+}
+
+void rvn_paint_focus_rect(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius) {
 	float width = rvn_a11y_focus_width();
-	if (!(widget->flags & RVN_WF_FOCUSED) || !widget->window) return;
-	if (!widget->window->focus_visible && !rvn_a11y_focus_always()) return;
-	rvn_paint_box(painter, rvn_rect(-width, -width, widget->rect.w + width * 2.0f, widget->rect.h + width * 2.0f), radius + width,
+	if (!rvn_widget_focus_visible(widget)) return;
+	rvn_paint_box(painter, rvn_rect(rect.x - width, rect.y - width, rect.w + width * 2.0f, rect.h + width * 2.0f), radius + width,
 		0, width, rvn_widget_color(widget, R_COLOR_FOCUS));
+}
+
+void rvn_paint_focus_inside(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius) {
+	float width = rvn_a11y_focus_width();
+	rvn_paint_focus_rect(widget, painter, rvn_rect(rect.x + width, rect.y + width, rvn_maxf(0.0f, rect.w - width * 2.0f),
+		rvn_maxf(0.0f, rect.h - width * 2.0f)), rvn_maxf(0.0f, radius - width));
 }
 
 /* ---------------------------------------------------------------------------

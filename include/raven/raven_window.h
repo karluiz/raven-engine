@@ -435,6 +435,16 @@ extern "C" {
 
 	/** @brief Widget that has the keyboard focus in the window, or R_INVALID_ID. */
 	RAVEN_API Rid Rwindow_get_focused_widget(Rid window);
+	/**
+	 * @brief Moves the keyboard focus along the Tab order, as the Tab key
+	 * (direction > 0) and Shift+Tab (direction <= 0) do: to the next or
+	 * previous focusable widget, around the ends, inside the dialog when one is
+	 * open. The focus ring shows, as after the key. Works whether or not Tab
+	 * navigation is enabled (Rwindow_set_tab_navigation), and from the event
+	 * callback of a widget that keeps the Tab key for itself.
+	 * @return R_FALSE when nothing can take the focus.
+	 */
+	RAVEN_API int Rwindow_focus_next(Rid window, int direction);
 	/** @brief Deepest widget under the cursor, or R_INVALID_ID. */
 	RAVEN_API Rid Rwindow_get_hovered_widget(Rid window);
 	RAVEN_API void Rwindow_get_mouse_position(Rid window, float* x, float* y);

@@ -159,6 +159,7 @@ static const rvn_schema_attribute_t g_scroll_box[] = {
 	C("Orientation", ORIENTATION, "The way the content scrolls and is stacked."),
 	B("ScrollBoth", "Scrolls both ways."),
 	N("Spacing", "Space between the children."),
+	B("KeyboardScroll", "Takes the keyboard focus and scrolls with the arrows, Page Up/Down, Home/End and Space."),
 };
 static const rvn_schema_attribute_t g_splitter[] = {
 	C("Orientation", ORIENTATION, "Horizontal puts the panes side by side."),

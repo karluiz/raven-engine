@@ -5,6 +5,12 @@
  *
  * Scrolling only moves the children: their own layout is untouched, so the
  * cost of a scroll step does not depend on what the children contain.
+ *
+ * Keyboard scrolling (Rscroll_box_set_keyboard_scroll, XML KeyboardScroll="true"):
+ * the box takes the focus (a stop of the Tab key) and scrolls with the arrows,
+ * Page Up / Page Down, Home / End and Space / Shift+Space, while its content
+ * is larger than it. For content that is only read; off by default, a box of
+ * controls is walked by its controls.
  */
 
 #include "common.h"
@@ -16,6 +22,8 @@ typedef struct rvn_scroll_box_t {
 	float spacing;
 	ROrientation orientation;
 	int scroll_both;
+	/** R_TRUE: takes the focus and scrolls with the keys. */
+	int keyboard;
 	/** Along the stacking direction / across it. */
 	rvn_scrollbar_t main_bar;
 	rvn_scrollbar_t cross_bar;
@@ -140,6 +148,46 @@ static void rvn_scroll_box_paint_overlay(rvn_widget_t* widget, RPainter* painter
 	rvn_scroll_box_tracks(widget, &main_track, &cross_track);
 	rvn_scrollbar_paint(&box->main_bar, widget, painter, main_track, vertical, mouse_x, mouse_y);
 	rvn_scrollbar_paint(&box->cross_bar, widget, painter, cross_track, !vertical, mouse_x, mouse_y);
+	/* (inside: what is outside of the box is cut) */
+	if (box->keyboard) rvn_paint_focus_inside(widget, painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h),
+		rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS));
+}
+
+/* The keys of a box that scrolls with the keyboard. R_FALSE: not one of them. */
+static int rvn_scroll_box_key(rvn_widget_t* widget, const REvent* event) {
+	rvn_scroll_box_t* box = (rvn_scroll_box_t*)widget;
+	int vertical = rvn_scroll_box_vertical(widget);
+	rvn_scrollbar_t* bar = &box->main_bar;
+	float page = rvn_maxf(RVN_SCROLL_WHEEL_STEP, box->main_bar.viewport - RVN_SCROLL_WHEEL_STEP);
+	float delta = 0.0f;
+	int changed;
+
+	if (event->modifiers & (R_MOD_CTRL | R_MOD_ALT | R_MOD_SUPER)) return R_FALSE;
+	switch ((int)event->key) {
+		case R_KEY_UP:
+		case R_KEY_DOWN:
+			if (!vertical) bar = &box->cross_bar;
+			delta = event->key == R_KEY_UP ? -RVN_SCROLL_WHEEL_STEP : RVN_SCROLL_WHEEL_STEP;
+			break;
+		case R_KEY_LEFT:
+		case R_KEY_RIGHT:
+			if (vertical) bar = &box->cross_bar;
+			delta = event->key == R_KEY_LEFT ? -RVN_SCROLL_WHEEL_STEP : RVN_SCROLL_WHEEL_STEP;
+			break;
+		case R_KEY_PAGE_UP: delta = -page; break;
+		case R_KEY_PAGE_DOWN: delta = page; break;
+		case R_KEY_SPACE: delta = (event->modifiers & R_MOD_SHIFT) ? -page : page; break;
+		case R_KEY_HOME: delta = -bar->offset; break;
+		case R_KEY_END: delta = rvn_scrollbar_max(bar) - bar->offset; break;
+		default: return R_FALSE;
+	}
+	/* nothing to scroll that way: the key is left to the others */
+	if (!rvn_scrollbar_needed(bar)) return R_FALSE;
+	/* (as the wheel: the content glides, and bounces at an end) */
+	changed = delta != 0.0f && rvn_scrollbar_wheel(bar, delta);
+	if (changed) rvn_scroll_box_apply(widget);
+	else rvn_widget_invalidate_paint(widget);
+	return R_TRUE;
 }
 
 static int rvn_scroll_box_event(rvn_widget_t* widget, const REvent* event) {
@@ -173,9 +221,36 @@ static int rvn_scroll_box_event(rvn_widget_t* widget, const REvent* event) {
 			if (changed) rvn_scroll_box_apply(widget);
 			else if (used || event->type == R_EVENT_MOUSE_MOVE) rvn_widget_invalidate_paint(widget);
 			return used;
+		case R_EVENT_KEY_DOWN:
+			/* (not the keys that come up from a control inside the box) */
+			if (!box->keyboard || !(widget->flags & RVN_WF_FOCUSED) || event->target != widget->id) return R_FALSE;
+			return rvn_scroll_box_key(widget, event);
+		case R_EVENT_FOCUS_GAINED:
+		case R_EVENT_FOCUS_LOST:
+			rvn_widget_invalidate_paint(widget);
+			return R_FALSE;
 		default:
 			return R_FALSE;
 	}
+}
+
+/* A box that scrolls with the keyboard is a stop of the Tab key while there is something to scroll. */
+static int rvn_scroll_box_tab_stop(rvn_widget_t* widget) {
+	rvn_scroll_box_t* box = (rvn_scroll_box_t*)widget;
+	if (!box->keyboard) return R_TRUE;
+	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
+	return rvn_scrollbar_needed(&box->main_bar) || rvn_scrollbar_needed(&box->cross_bar);
+}
+
+static void rvn_scroll_box_set_keyboard(rvn_widget_t* widget, int enabled) {
+	((rvn_scroll_box_t*)widget)->keyboard = enabled != 0;
+	if (enabled) {
+		widget->flags |= RVN_WF_FOCUSABLE;
+	} else {
+		widget->flags &= ~RVN_WF_FOCUSABLE;
+		if (widget->window && widget->window->focus == widget) rvn_window_set_focus(widget->window, NULL);
+	}
+	rvn_widget_invalidate_paint(widget);
 }
 
 static int rvn_scroll_box_set_attribute(rvn_widget_t* widget, const char* name, const char* value) {
@@ -186,6 +261,11 @@ static int rvn_scroll_box_set_attribute(rvn_widget_t* widget, const char* name, 
 		if (!rvn_parse_bool(value, &box->scroll_both)) return R_FALSE;
 	} else if (RVN_ATTR("Spacing")) {
 		if (!rvn_parse_float(value, &box->spacing)) return R_FALSE;
+	} else if (RVN_ATTR("KeyboardScroll")) {
+		int flag;
+		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
+		rvn_scroll_box_set_keyboard(widget, flag);
+		return R_TRUE;
 	} else {
 		return R_FALSE;
 	}
@@ -204,7 +284,8 @@ const rvn_widget_class_t rvn_class_scroll_box = {
 	.paint = rvn_scroll_box_paint,
 	.paint_overlay = rvn_scroll_box_paint_overlay,
 	.event = rvn_scroll_box_event,
-	.set_attribute = rvn_scroll_box_set_attribute
+	.set_attribute = rvn_scroll_box_set_attribute,
+	.tab_stop = rvn_scroll_box_tab_stop
 };
 
 /* ---------------------------------------------------------------------------
@@ -230,6 +311,16 @@ void Rscroll_box_set_scroll_both(Rid id, int enabled) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_SCROLL_BOX);
 	((rvn_scroll_box_t*)widget)->scroll_both = enabled != 0;
 	rvn_widget_invalidate_layout(widget);
+}
+
+void Rscroll_box_set_keyboard_scroll(Rid id, int enabled) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_SCROLL_BOX);
+	rvn_scroll_box_set_keyboard(widget, enabled);
+}
+
+int Rscroll_box_get_keyboard_scroll(Rid id) {
+	RVN_WIDGET(widget, id, R_WIDGET_SCROLL_BOX, R_FALSE);
+	return ((rvn_scroll_box_t*)widget)->keyboard;
 }
 
 void Rscroll_box_set_offset(Rid id, float x, float y) {

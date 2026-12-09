@@ -85,6 +85,10 @@ float rvn_widget_line_height(const rvn_widget_t* widget, Rid font, float size);
 int rvn_widget_alive(const rvn_widget_t* widget);
 /** Draws the keyboard focus outline of a widget when it should be visible. */
 void rvn_paint_focus(const rvn_widget_t* widget, RPainter* painter, float radius);
+/** The same outline around a part of the widget (the active tab, a window button). */
+void rvn_paint_focus_rect(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius);
+/** The same outline just inside `rect`, for what is cut at its bounds or touches an edge of the window. */
+void rvn_paint_focus_inside(const rvn_widget_t* widget, RPainter* painter, rvn_rect_t rect, float radius);
 
 /* ---------------------------------------------------------------------------
  *  Glass themes (widgets/common.c)
@@ -150,6 +154,17 @@ void rvn_xml_shutdown(void);
 /** A mouse button was pressed on `hit` (NULL: on nothing): the unfolded islands of the window it is not in fold (widgets/island.c). */
 void rvn_islands_pressed(rvn_window_t* window, rvn_widget_t* hit, int on_popup);
 void rvn_islands_shutdown(void);
+/**
+ * The window buttons of a header bar that the keyboard reaches, in the order
+ * of the Tab key, as a screen reader sees them (widgets/header_bar.c).
+ * `item`: 0 .. count - 1. The focused one is -1 when the bar has not the focus.
+ */
+int rvn_header_bar_item_count(const rvn_widget_t* widget);
+const char* rvn_header_bar_item_name(const rvn_widget_t* widget, int item);
+int rvn_header_bar_item_rect(const rvn_widget_t* widget, int item, rvn_rect_t* rect);
+int rvn_header_bar_item_focused(const rvn_widget_t* widget);
+void rvn_header_bar_item_focus(rvn_widget_t* widget, int item);
+void rvn_header_bar_item_press(rvn_widget_t* widget, int item);
 /** Releases what the file dialogs remember (widgets/dialogs.c). */
 void rvn_dialogs_shutdown(void);
 

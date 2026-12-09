@@ -311,6 +311,7 @@ static int rvn_a11y_item_count(const rvn_widget_t* widget) {
 		case R_WIDGET_LIST_VIEW: return Rlist_view_get_item_count(widget->id);
 		case R_WIDGET_TREE_VIEW: return Rtree_view_get_item_count(widget->id);
 		case R_WIDGET_TAB_VIEW: return (int)widget->child_count;
+		case R_WIDGET_HEADER_BAR: return rvn_header_bar_item_count(widget);
 		default: return 0;
 	}
 }
@@ -501,6 +502,15 @@ rvn_a11y_id_t rvn_a11y_focus(Rid id) {
 		int selected = Rlist_view_get_selected(window->focus->id);
 		if (selected >= 0) return rvn_a11y_make_item(window->focus->id, selected);
 	}
+	/* the active tab of a bar of tabs, the window button of a header bar */
+	if (window->focus->cls->type == R_WIDGET_TAB_VIEW) {
+		int active = Rtab_view_get_active(window->focus->id);
+		if (active >= 0) return rvn_a11y_make_item(window->focus->id, active);
+	}
+	if (window->focus->cls->type == R_WIDGET_HEADER_BAR) {
+		int button = rvn_header_bar_item_focused(window->focus);
+		if (button >= 0) return rvn_a11y_make_item(window->focus->id, button);
+	}
 	return rvn_a11y_node_of(window->focus);
 }
 
@@ -660,6 +670,20 @@ int rvn_a11y_describe(rvn_a11y_id_t id, rvn_a11y_node_t* node) {
 				else if (page && page->slot.title) rvn_text_add(&g_a11y.name, page->slot.title);
 				node->states |= RVN_A11Y_SELECTABLE | RVN_A11Y_INVOKABLE;
 				if (Rtab_view_get_active(widget->id) == item) node->states |= RVN_A11Y_SELECTED;
+				if ((widget->flags & RVN_WF_FOCUSED) && Rtab_view_get_active(widget->id) == item) node->states |= RVN_A11Y_FOCUSED;
+				break;
+			}
+			case R_WIDGET_HEADER_BAR: {
+				rvn_rect_t rect;
+				if (!rvn_header_bar_item_rect(widget, item, &rect)) return R_FALSE;
+				node->role = R_ROLE_BUTTON;
+				rvn_text_add(&g_a11y.name, rvn_header_bar_item_name(widget, item));
+				node->states |= RVN_A11Y_INVOKABLE | RVN_A11Y_FOCUSABLE;
+				if (rvn_header_bar_item_focused(widget) == item) node->states |= RVN_A11Y_FOCUSED;
+				node->x += rect.x;
+				node->y += rect.y;
+				node->width = rect.w;
+				node->height = rect.h;
 				break;
 			}
 			default:
@@ -801,6 +825,10 @@ int rvn_a11y_act(rvn_a11y_id_t id, rvn_a11y_action_t action) {
 	int item = rvn_a11y_item(id);
 	if (!widget) return R_FALSE;
 	if (action == RVN_A11Y_FOCUS) {
+		if (item >= 0 && widget->cls->type == R_WIDGET_HEADER_BAR) {
+			rvn_header_bar_item_focus(widget, item);
+			return R_TRUE;
+		}
 		rvn_widget_focus(widget);
 		if (item >= 0 && widget->cls->type == R_WIDGET_LIST_VIEW) Rlist_view_set_selected(widget->id, item);
 		return R_TRUE;
@@ -809,6 +837,7 @@ int rvn_a11y_act(rvn_a11y_id_t id, rvn_a11y_action_t action) {
 		switch ((int)widget->cls->type) {
 			case R_WIDGET_LIST_VIEW: Rlist_view_set_selected(widget->id, item); return R_TRUE;
 			case R_WIDGET_TAB_VIEW: Rtab_view_set_active(widget->id, item); return R_TRUE;
+			case R_WIDGET_HEADER_BAR: rvn_header_bar_item_press(widget, item); return R_TRUE;
 			case R_WIDGET_TREE_VIEW: {
 				Rid tree_item = Rtree_view_get_item(widget->id, item);
 				if (!tree_item) return R_FALSE;

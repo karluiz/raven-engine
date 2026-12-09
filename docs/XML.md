@@ -181,15 +181,15 @@ panel uses the attributes that make sense for it.
 | `Border` | one child, with a background | `Padding`, `Background`, `BorderColor`, `BorderWidth`, `CornerRadius` (`r` or `topLeft,topRight,bottomRight,bottomLeft`), `Shadow` (`blur` or `blur,offsetX,offsetY`), `Material` (`Solid`, or `Glass`: a panel that blurs and refracts what is behind it, tinted by `Background` when given) |
 | `SizeBox` (`Box`) | one child with a forced size (`Width`, `Height`...) | `AspectRatio` (width / height) |
 | `Spacer` | none: empty space | `Width`, `Height`, or `Slot.Fill` |
-| `ScrollBox` | scrolled content | `Orientation` (`Vertical` default), `ScrollBoth`, `Spacing` |
+| `ScrollBox` | scrolled content | `Orientation` (`Vertical` default), `ScrollBoth`, `Spacing`, `KeyboardScroll` (`true`: a stop of the Tab key that scrolls with the arrows, Page Up/Down, Home/End and Space; for content that is only read) |
 | `Splitter` | panes separated by draggable handles | `Orientation` (`Horizontal` = side by side, default), `MinPaneSize` |
 | `WrapBox` | left to right, wrapping to the next line | `Spacing` |
 | `Canvas` (`CanvasPanel`) | free placement with anchors | |
 | `Switcher` (`WidgetSwitcher`) | shows one child at a time | `Index` |
-| `TabView` (`Tabs`) | one tab per child (`Slot.Title`) | `ActiveTab` |
+| `TabView` (`Tabs`) | one tab per child (`Slot.Title`); the bar of tabs is one stop of the Tab key, Left/Right/Home/End change the tab | `ActiveTab` |
 | `Expander` (`ExpandableArea`) | one child under a collapsible header | `Title`, `Expanded` |
 | `DockArea` | each child is a panel with a tab, moved by the user (see the slot attributes); the first child fills the area, the others are placed around it | `Movable` (`false`: the panels stay where they are), `Layout` (an arrangement saved with `Rdock_area_save_layout`) |
-| `HeaderBar` (`TitleBar`) | the title bar of a window with `CustomHeader`: children are packed from the left, those with `Slot.HAlign="Right"` from the right, before the window buttons | `Title` (default: the title of the window), `Buttons` (`All`, `None`, or a list: `Close,Minimize,Maximize`), `ButtonSide` (`Right` or `Left`), `TitleAlign` (`Center` or `Left`), `Background` (`false`: no surface) |
+| `HeaderBar` (`TitleBar`) | the title bar of a window with `CustomHeader`: children are packed from the left, those with `Slot.HAlign="Right"` from the right, before the window buttons | `Title` (default: the title of the window), `Buttons` (`All`, `None`, or a list: `Close,Minimize,Maximize`), `ButtonSide` (`Right` or `Left`), `TitleAlign` (`Center` or `Left`), `Background` (`false`: no surface). The window buttons at the right are stops of the Tab key after the children, pressed with Enter or Space; `Focusable="false"` takes them out |
 | `BackgroundBlur` | one child, over a panel that shows what is behind it out of focus | `Style`: `Plain` (only blurred), `Frosted` (a veil and a fine grain, default), `Glass` (bent at its rim, as the glass material), `Native` (opens the window so that the system blurs the desktop behind it; in a window that is not seen through, the same as `Frosted`); `Radius` (0 = the theme), `Tint`, `Saturation`, `Grain` (0..1), `Shadow`, `Padding`, `CornerRadius` |
 | `Island` (`Notch`, `DynamicIsland`) | first child: folded; second child: unfolded. As a child of `<Window>`, beside the content, it floats at the top of the window (`Slot.Padding` is its distance from the edge) | `Expanded`, `ExpandOnHover` (default true), `ExpandOnClick` (default true), `Attached` (square upper corners: a notch) |
 

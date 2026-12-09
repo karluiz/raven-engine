@@ -492,6 +492,41 @@ static void test_tabs_and_expander(void) {
 	test_click_at(g_window, x + 10, y + 8);
 	CHECK(Rtab_view_get_active(tabs) == 0 && g_last_int == 0);
 
+	/* keyboard: the bar of tabs is one stop, before the page; the arrows, Home and End change the tab as a click does */
+	CHECK(Rwidget_is_focused(tabs));
+	CHECK(!Rwidget_is_focus_visible(tabs));
+	Rwindow_inject_key(g_window, R_KEY_ESCAPE, R_TRUE, 0);
+	Rwindow_inject_key(g_window, R_KEY_ESCAPE, R_FALSE, 0);
+	CHECK(Rwindow_get_focused_widget(g_window) == R_INVALID_ID);
+	test_key(g_window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(g_window) == tabs);
+	CHECK(Rwidget_is_focus_visible(tabs));
+	g_last_int = -1;
+	test_key(g_window, R_KEY_RIGHT, 0);
+	CHECK(Rtab_view_get_active(tabs) == 1 && g_last_int == 1);
+	test_key(g_window, R_KEY_RIGHT, 0);
+	CHECK(Rtab_view_get_active(tabs) == 1);
+	test_key(g_window, R_KEY_HOME, 0);
+	CHECK(Rtab_view_get_active(tabs) == 0 && g_last_int == 0);
+	test_key(g_window, R_KEY_END, 0);
+	CHECK(Rtab_view_get_active(tabs) == 1 && g_last_int == 1);
+	test_key(g_window, R_KEY_LEFT, 0);
+	CHECK(Rtab_view_get_active(tabs) == 0 && g_last_int == 0);
+	CHECK(Rwindow_get_focused_widget(g_window) == tabs);
+	test_key(g_window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(g_window) == page_a);
+	/* an arrow in the page is not for the tabs, and a click in a page does not give them the focus */
+	test_key(g_window, R_KEY_RIGHT, 0);
+	CHECK(Rtab_view_get_active(tabs) == 0);
+	/* Rwindow_focus_next: what Tab and Shift+Tab do, from code */
+	CHECK(Rwindow_focus_next(g_window, -1));
+	CHECK(Rwindow_get_focused_widget(g_window) == tabs);
+	CHECK(Rwindow_focus_next(g_window, 1));
+	CHECK(Rwindow_get_focused_widget(g_window) == page_a);
+	/* a click hides the ring again */
+	test_click(g_window, page_a);
+	CHECK(Rwidget_is_focused(page_a) && !Rwidget_is_focus_visible(page_a));
+
 	/* collapsing the expander removes its content from the layout and from hit testing */
 	Rwidget_get_rect(expander, &ex, &ey, &ew, &eh);
 	g_clicks = 0;
@@ -529,6 +564,64 @@ static int consume_event(Rid widget, const REvent* event, void* user_data) {
 	(void)widget;
 	(void)user_data;
 	return event->type == R_EVENT_MOUSE_DOWN;
+}
+
+static void test_scroll_box_keyboard(void) {
+	Rid box = column();
+	Rid scroll = Rwidget_add_child(box, Rwidget_create(R_WIDGET_SCROLL_BOX));
+	Rid after = Rwidget_add_child(box, Rbutton_create("After"));
+	Rid text;
+	float x, y, top;
+	int i;
+	Rwidget_set_size(scroll, 200, 100);
+	for (i = 0; i < 40; i++) text = Rwidget_add_child(scroll, Rlabel_create("A line of the text"));
+	(void)text;
+
+	/* by default a scroll box is not a stop of the Tab key and keeps no key */
+	CHECK(!Rscroll_box_get_keyboard_scroll(scroll));
+	test_key(g_window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(g_window) == after);
+	test_key(g_window, R_KEY_ESCAPE, 0);
+
+	Rscroll_box_set_keyboard_scroll(scroll, R_TRUE);
+	CHECK(Rscroll_box_get_keyboard_scroll(scroll));
+	test_key(g_window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(g_window) == scroll);
+	CHECK(Rwidget_is_focus_visible(scroll));
+	test_key(g_window, R_KEY_DOWN, 0);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 48);
+	test_key(g_window, R_KEY_UP, 0);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 0);
+	test_key(g_window, R_KEY_PAGE_DOWN, 0);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 52);
+	test_key(g_window, R_KEY_SPACE, 0);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 104);
+	test_key(g_window, R_KEY_SPACE, R_MOD_SHIFT);
+	test_key(g_window, R_KEY_PAGE_UP, 0);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 0);
+	test_key(g_window, R_KEY_END, 0);
+	Rscroll_box_get_offset(scroll, &x, &top);
+	CHECK(top > 200.0f);
+	test_key(g_window, R_KEY_DOWN, 0);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, top);
+	test_key(g_window, R_KEY_HOME, 0);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 0);
+	/* Tab goes on */
+	test_key(g_window, R_KEY_TAB, 0);
+	CHECK(Rwindow_get_focused_widget(g_window) == after);
+
+	/* XML */
+	Rwidget_set_attribute(scroll, "KeyboardScroll", "false");
+	CHECK(!Rscroll_box_get_keyboard_scroll(scroll));
+	test_key(g_window, R_KEY_TAB, R_MOD_SHIFT);
+	CHECK(Rwindow_get_focused_widget(g_window) == after);
 }
 
 static void test_deletion_and_events(void) {
@@ -628,6 +721,7 @@ int main(void) {
 	RUN(test_list_and_tree);
 	RUN(test_menus);
 	RUN(test_tabs_and_expander);
+	RUN(test_scroll_box_keyboard);
 	RUN(test_deletion_and_events);
 	RUN(test_timers_theme_and_attributes);
 

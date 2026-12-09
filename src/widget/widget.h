@@ -52,6 +52,7 @@ struct rvn_xml_node_t;
 #define RVN_CF_SURFACE     (1u << 7)   /* draws its own surface, in the material of the widget */
 #define RVN_CF_OWN_CHILDREN (1u << 8)  /* paints its children itself, from its paint function */
 #define RVN_CF_NO_MIRROR    (1u << 9)   /* a surface of its own: its children are not mirrored in a right-to-left layout */
+#define RVN_CF_FOCUS_LAST   (1u << 10)  /* the Tab key reaches the widget after its children (the window buttons of a header bar) */
 
 /* ---------------------------------------------------------------------------
  *  Widget
@@ -171,6 +172,22 @@ typedef struct rvn_widget_class_t {
 	 * NULL: the whole widget drags.
 	 */
 	int  (*window_drag_at)(rvn_widget_t* widget, float x, float y);
+	/**
+	 * For a focusable widget: tells whether the Tab key stops on it now
+	 * (a tab view with tabs, a header bar with window buttons). NULL: it does.
+	 */
+	int  (*tab_stop)(rvn_widget_t* widget);
+	/**
+	 * For a widget with several stops of its own, while it has the focus:
+	 * goes to its next (1) or previous (-1) one. R_FALSE when there is none
+	 * left that way: the focus then leaves the widget. NULL: one stop.
+	 */
+	int  (*focus_step)(rvn_widget_t* widget, int direction);
+	/**
+	 * For a focusable widget: tells whether a click on `target` (the widget
+	 * itself or something inside it) gives it the keyboard focus. NULL: it does.
+	 */
+	int  (*click_focus)(rvn_widget_t* widget, rvn_widget_t* target);
 } rvn_widget_class_t;
 
 struct rvn_widget_t {
@@ -457,6 +474,8 @@ void rvn_widget_fire_action(rvn_widget_t* widget);
 void rvn_widget_capture_mouse(rvn_widget_t* widget);
 void rvn_widget_release_mouse(rvn_widget_t* widget);
 void rvn_widget_focus(rvn_widget_t* widget);
+/** R_TRUE when the widget has the focus and its outline should show: the keyboard moved the focus, or it always shows. */
+int rvn_widget_focus_visible(const rvn_widget_t* widget);
 
 /* ---------------------------------------------------------------------------
  *  Window (widget/window.c)
@@ -578,6 +597,8 @@ struct rvn_window_t {
 	rvn_widget_t* capture;
 	/** R_TRUE when the focus was moved with the keyboard: widgets then draw a focus outline. */
 	int focus_visible;
+	/** While the focus moves along the Tab order: 1 forward, -1 backward. 0 the rest of the time. */
+	int focus_direction;
 	float mouse_x, mouse_y;
 	int mouse_inside;
 	uint32_t modifiers;
@@ -681,6 +702,8 @@ void rvn_windows_throttle(void);
 /** Clears every reference the window holds to a widget about to be destroyed. */
 void rvn_window_forget_widget(rvn_window_t* window, rvn_widget_t* widget);
 void rvn_window_set_focus(rvn_window_t* window, rvn_widget_t* widget);
+/** Moves the focus to the next (1) or previous (-1) widget of the Tab order, as the Tab key does. R_FALSE when there is none. */
+int rvn_window_focus_next(rvn_window_t* window, int direction);
 void rvn_window_destroy(rvn_window_t* window);
 void rvn_windows_destroy_all(void);
 void rvn_windows_collect(void);

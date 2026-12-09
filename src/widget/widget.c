@@ -643,6 +643,11 @@ int Rwidget_is_focused(Rid id) {
 	return (widget->flags & RVN_WF_FOCUSED) != 0;
 }
 
+int Rwidget_is_focus_visible(Rid id) {
+	RVN_WIDGET(widget, id, 0, R_FALSE);
+	return rvn_widget_focus_visible(widget);
+}
+
 void Rwidget_set_destroy_callback(Rid id, RWidgetDestroyCallback callback, void* user_data) {
 	RVN_WIDGET_VOID(widget, id, 0);
 	widget->destroy_callback = callback;

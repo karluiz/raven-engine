@@ -922,6 +922,8 @@ static void rvn_x11_key_press(rvn_pwindow_t* window, XKeyEvent* key_event, int f
 		event.modifiers = rvn_x11_translate_modifiers(key_event->state);
 		event.repeat = rvn_x11_key_test_and_set(event.key, R_TRUE);
 		rvn_x11_emit(window, &event);
+		/* the key may have closed the window (Enter on its close button): nothing is left to give the text to */
+		if (rvn_x11_find(key_event->window) != window) return;
 	}
 
 	/* then the text it produces, if any */

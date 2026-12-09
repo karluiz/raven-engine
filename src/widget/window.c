@@ -323,8 +323,10 @@ typedef struct rvn_focus_list_t {
 
 static void rvn_focus_collect(rvn_widget_t* widget, rvn_focus_list_t* list) {
 	uint32_t i;
+	int stop, last = (widget->cls->flags & RVN_CF_FOCUS_LAST) != 0;
 	if (widget->visibility != R_VISIBLE || (widget->flags & RVN_WF_DISABLED)) return;
-	if (widget->flags & RVN_WF_FOCUSABLE) {
+	stop = (widget->flags & RVN_WF_FOCUSABLE) && (!widget->cls->tab_stop || widget->cls->tab_stop(widget));
+	if (stop && !last) {
 		RVN_ARRAY_RESERVE(list->items, list->cap, list->count + 1);
 		list->items[list->count++] = widget;
 	}
@@ -333,20 +335,29 @@ static void rvn_focus_collect(rvn_widget_t* widget, rvn_focus_list_t* list) {
 		if (widget->cls->child_active && !widget->cls->child_active(widget, child)) continue;
 		rvn_focus_collect(child, list);
 	}
+	if (stop && last) {
+		RVN_ARRAY_RESERVE(list->items, list->cap, list->count + 1);
+		list->items[list->count++] = widget;
+	}
 }
 
-static void rvn_window_focus_next(rvn_window_t* window, int direction) {
+int rvn_window_focus_next(rvn_window_t* window, int direction) {
 	rvn_focus_list_t list;
 	uint32_t i, index = 0;
 	int found = R_FALSE;
 
+	/* the widget that has the focus may have another stop of its own that way */
+	if (window->focus && rvn_widget_is_enabled(window->focus) && window->focus->cls->focus_step) {
+		window->focus_visible = R_TRUE;
+		if (window->focus->cls->focus_step(window->focus, direction > 0 ? 1 : -1)) return R_TRUE;
+	}
 	memset(&list, 0, sizeof(list));
 	/* the Tab key stays inside a dialog */
 	if (rvn_window_top_dialog(window)) rvn_focus_collect(rvn_window_top_dialog(window), &list);
 	else if (window->root) rvn_focus_collect(window->root, &list);
 	if (list.count == 0) {
 		rvn_free(list.items);
-		return;
+		return R_FALSE;
 	}
 	for (i = 0; i < list.count; i++) {
 		if (list.items[i] == window->focus) {
@@ -358,8 +369,12 @@ static void rvn_window_focus_next(rvn_window_t* window, int direction) {
 	if (!found) index = direction > 0 ? 0 : list.count - 1;
 	else index = (index + (direction > 0 ? 1u : list.count - 1u)) % list.count;
 	window->focus_visible = R_TRUE;
+	/* (a widget with several stops of its own enters by its first or by its last) */
+	window->focus_direction = direction > 0 ? 1 : -1;
 	rvn_window_set_focus(window, list.items[index]);
+	if (!window->dead) window->focus_direction = 0;
 	rvn_free(list.items);
+	return R_TRUE;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1349,9 +1364,10 @@ static void rvn_window_mouse_leave(rvn_window_t* window) {
 	if (!window->dead) rvn_window_tooltip_hide(window);
 }
 
-static rvn_widget_t* rvn_focusable_ancestor(rvn_widget_t* widget) {
-	for (; widget; widget = widget->parent) {
-		if (widget->flags & RVN_WF_FOCUSABLE) return widget;
+static rvn_widget_t* rvn_focusable_ancestor(rvn_widget_t* target) {
+	rvn_widget_t* widget;
+	for (widget = target; widget; widget = widget->parent) {
+		if ((widget->flags & RVN_WF_FOCUSABLE) && (!widget->cls->click_focus || widget->cls->click_focus(widget, target))) return widget;
 		if (widget->flags & RVN_WF_POPUP) break;
 	}
 	return NULL;
@@ -2219,6 +2235,11 @@ void Rwindow_get_frame_stats(Rid id, RFrameStats* stats) {
 Rid Rwindow_get_focused_widget(Rid id) {
 	RVN_WINDOW(window, id, R_INVALID_ID);
 	return window->focus ? window->focus->id : R_INVALID_ID;
+}
+
+int Rwindow_focus_next(Rid id, int direction) {
+	RVN_WINDOW(window, id, R_FALSE);
+	return rvn_window_focus_next(window, direction);
 }
 
 Rid Rwindow_get_hovered_widget(Rid id) {

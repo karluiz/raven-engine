@@ -88,6 +88,11 @@ void rvn_widget_release_mouse(rvn_widget_t* widget) {
 	if (widget->window && widget->window->capture == widget) widget->window->capture = NULL;
 }
 
+int rvn_widget_focus_visible(const rvn_widget_t* widget) {
+	if (!(widget->flags & RVN_WF_FOCUSED) || !widget->window) return R_FALSE;
+	return widget->window->focus_visible || rvn_a11y_focus_always();
+}
+
 void rvn_widget_focus(rvn_widget_t* widget) {
 	if (!widget->window) return;
 	if (!(widget->flags & RVN_WF_FOCUSABLE) || !rvn_widget_is_enabled(widget) || !rvn_widget_is_shown(widget)) return;

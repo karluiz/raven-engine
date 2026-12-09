@@ -330,6 +330,14 @@ extern "C" {
 	/** @brief Gives the keyboard focus to the widget. */
 	RAVEN_API void Rwidget_focus(Rid widget);
 	RAVEN_API int Rwidget_is_focused(Rid widget);
+	/**
+	 * @brief R_TRUE when the widget has the keyboard focus and the focus ring
+	 * shows: the focus was last moved with the keyboard (Tab), not with the
+	 * mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
+	 * What the widgets of Raven draw their own ring by; for a widget that draws
+	 * itself (Custom) to do the same.
+	 */
+	RAVEN_API int Rwidget_is_focus_visible(Rid widget);
 
 	RAVEN_API void Rwidget_set_user_handle(Rid widget, void* handle);
 	RAVEN_API void* Rwidget_get_user_handle(Rid widget);

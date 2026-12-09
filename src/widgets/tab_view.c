@@ -8,6 +8,10 @@
  * Tabs on the left with an icon and a close button (a middle click closes
  * too) ; the slot keeps the icon (has_icon...) and dock_fixed (no close
  * button). Too many tabs : they shrink.
+ *
+ * Keyboard : the bar of tabs is one stop of the Tab key. Left / Right go to
+ * the tab before / after, Home / End to the first / last, and tell the
+ * application as a click does. The active tab shows the focus ring.
  */
 
 #include "common.h"
@@ -192,11 +196,62 @@ static void rvn_tab_view_activate(rvn_widget_t* widget, int index, int notify) {
 	}
 }
 
+/* The bar of tabs takes the focus by itself: not for a click in a page. */
+static int rvn_tab_view_click_focus(rvn_widget_t* widget, rvn_widget_t* target) {
+	return target == widget;
+}
+
+static int rvn_tab_view_tab_stop(rvn_widget_t* widget) {
+	return widget->child_count > 0;
+}
+
+/* Where the focus ring of the active tab goes. R_FALSE: no tab is active. */
+static int rvn_tab_view_focus_rect(const rvn_widget_t* widget, rvn_rect_t* rect) {
+	const rvn_tab_view_t* tabs = (const rvn_tab_view_t*)widget;
+	float bar = rvn_tab_bar_height(widget), position = tabs->documents ? 4.0f : 0.0f;
+	uint32_t i;
+	for (i = 0; i < widget->child_count; i++) {
+		float width = rvn_tab_width(widget, widget->children[i]);
+		if ((int)i == tabs->active) {
+			if (tabs->documents) *rect = rvn_rect(position, 4.0f, width - 2.0f, bar - 4.0f);
+			else if (rvn_widget_glass(widget)) *rect = rvn_rect(position + 2.0f, 4.0f, width - 4.0f, bar - 10.0f);
+			else *rect = rvn_rect(position, 0.0f, width, bar);
+			return R_TRUE;
+		}
+		position += width;
+	}
+	return R_FALSE;
+}
+
+static void rvn_tab_view_paint_overlay(rvn_widget_t* widget, RPainter* painter) {
+	rvn_rect_t rect;
+	if (!(widget->flags & RVN_WF_FOCUSED) || !rvn_tab_view_focus_rect(widget, &rect)) return;
+	/* around the pill of glass; inside a flat tab, which touches its neighbours and the top of the bar */
+	if (!rvn_tab_documents(widget) && rvn_widget_glass(widget)) rvn_paint_focus_rect(widget, painter, rect, rect.h * 0.5f);
+	else rvn_paint_focus_inside(widget, painter, rect, rvn_minf(6.0f, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS)));
+}
+
 static int rvn_tab_view_event(rvn_widget_t* widget, const REvent* event) {
 	rvn_tab_view_t* tabs = (rvn_tab_view_t*)widget;
 	int index;
 	int on_close = R_FALSE;
 	switch (event->type) {
+		case R_EVENT_FOCUS_GAINED:
+		case R_EVENT_FOCUS_LOST:
+			rvn_widget_invalidate_paint(widget);
+			return R_FALSE;
+		case R_EVENT_KEY_DOWN:
+			/* (not the keys that come up from a control of the page) */
+			if (!(widget->flags & RVN_WF_FOCUSED) || event->target != widget->id || widget->child_count == 0) return R_FALSE;
+			if (event->modifiers & (R_MOD_CTRL | R_MOD_ALT | R_MOD_SUPER | R_MOD_SHIFT)) return R_FALSE;
+			if (event->key == R_KEY_LEFT) index = tabs->active - 1;
+			else if (event->key == R_KEY_RIGHT) index = tabs->active + 1;
+			else if (event->key == R_KEY_HOME) index = 0;
+			else if (event->key == R_KEY_END) index = (int)widget->child_count - 1;
+			else return R_FALSE;
+			/* (the ends stop: no going around) */
+			rvn_tab_view_activate(widget, rvn_clampi(index, 0, (int)widget->child_count - 1), R_TRUE);
+			return R_TRUE;
 		case R_EVENT_MOUSE_MOVE:
 			index = rvn_tab_at(widget, event->local_x, event->local_y, &on_close);
 			if (index != tabs->hot || on_close != tabs->hot_close) {
@@ -381,15 +436,18 @@ const rvn_widget_class_t rvn_class_tab_view = {
 	.type = R_WIDGET_TAB_VIEW,
 	.name = "TabView",
 	.size = sizeof(rvn_tab_view_t),
-	.flags = RVN_CF_SURFACE,
+	.flags = RVN_CF_SURFACE | RVN_CF_FOCUSABLE,
 	.init = rvn_tab_view_init,
 	.measure = rvn_tab_view_measure,
 	.arrange = rvn_tab_view_arrange,
 	.paint = rvn_tab_view_paint,
+	.paint_overlay = rvn_tab_view_paint_overlay,
 	.event = rvn_tab_view_event,
 	.set_attribute = rvn_tab_view_set_attribute,
 	.child_active = rvn_tab_view_child_active,
-	.children_changed = rvn_tab_view_children_changed
+	.children_changed = rvn_tab_view_children_changed,
+	.tab_stop = rvn_tab_view_tab_stop,
+	.click_focus = rvn_tab_view_click_focus
 };
 
 int Rtab_view_add_tab(Rid id, const char* title, Rid content) {
