@@ -105,6 +105,8 @@ typedef struct rvn_text_editor_t {
 	rvn_widget_t* complete;
 	RCompletionCallback completion_callback;
 	void* completion_user;
+	/** A widget the list must not cover (Rtext_editor_set_completion_clear_of), or R_INVALID_ID. */
+	Rid completion_clear_of;
 	Rid font;
 	float font_size;
 	/** Zoom of the text, a factor of the font size (0: 1). Ctrl + wheel, Ctrl + '+' / '-' / 0. */
@@ -2040,9 +2042,20 @@ static void rvn_ed_complete_update(rvn_widget_t* widget, int mode) {
 		rvn_ed_metrics(ed, &m);
 		rvn_ed_update_rows(ed, &m);
 		point = rvn_ed_pos_point(ed, &m, list->start);
-		rvn_window_open_popup(widget->window, ed->complete, widget,
-			rvn_rect(origin.x + m.area.x + point.x - ed->hbar.offset - 6.0f, origin.y + m.area.y + point.y - ed->vbar.offset,
-				10.0f, m.line_height + 3.0f), RVN_POPUP_BELOW, 0.0f);
+		{
+			rvn_rect_t anchor = rvn_rect(origin.x + m.area.x + point.x - ed->hbar.offset - 6.0f, origin.y + m.area.y + point.y - ed->vbar.offset,
+				10.0f, m.line_height + 3.0f);
+			rvn_widget_t* clear = ed->completion_clear_of != R_INVALID_ID ? rvn_widget_get(ed->completion_clear_of) : NULL;
+			/* the editor's corner radius for lists, so the list looks like the panels around it */
+			Rwidget_set_metric(ed->complete->id, R_METRIC_POPUP_RADIUS, rvn_widget_metric(widget, R_METRIC_POPUP_RADIUS));
+			if (clear && clear->window == widget->window && !rvn_widget_collapsed(clear)) {
+				/* below that widget, or above it when there is no room below, 8 clear of it either way */
+				rvn_vec2_t at = rvn_widget_origin(clear);
+				anchor.y = at.y - 8.0f;
+				anchor.h = clear->rect.h + 16.0f;
+			}
+			rvn_window_open_popup(widget->window, ed->complete, widget, anchor, RVN_POPUP_BELOW, 0.0f);
+		}
 	}
 	rvn_widget_invalidate_layout(ed->complete);
 	widget->window->needs_layout = R_TRUE;
@@ -2537,6 +2550,7 @@ static void rvn_text_editor_init(rvn_widget_t* widget) {
 	rvn_text_editor_t* ed = (rvn_text_editor_t*)widget;
 	ed->tab_size = 4;
 	ed->font = R_INVALID_ID;
+	ed->completion_clear_of = R_INVALID_ID;
 	ed->goal_x = -1.0f;
 	ed->blink_timer = R_INVALID_ID;
 	ed->rows_dirty = R_TRUE;
@@ -2939,6 +2953,11 @@ void Rtext_editor_set_completion_callback(Rid id, RCompletionCallback callback, 
 	RVN_EDITOR_VOID(ed, id);
 	ed->completion_callback = callback;
 	ed->completion_user = user_data;
+}
+
+void Rtext_editor_set_completion_clear_of(Rid id, Rid clear_of) {
+	RVN_EDITOR_VOID(ed, id);
+	ed->completion_clear_of = clear_of;
 }
 
 void Rtext_editor_add_completion(Rid id, const char* text, const char* detail) {
