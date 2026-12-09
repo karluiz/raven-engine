@@ -228,7 +228,8 @@ static void rvn_tab_view_paint_overlay(rvn_widget_t* widget, RPainter* painter) 
 	if (!(widget->flags & RVN_WF_FOCUSED) || !rvn_tab_view_focus_rect(widget, &rect)) return;
 	/* around the pill of glass; inside a flat tab, which touches its neighbours and the top of the bar */
 	if (!rvn_tab_documents(widget) && rvn_widget_glass(widget)) rvn_paint_focus_rect(widget, painter, rect, rect.h * 0.5f);
-	else rvn_paint_focus_inside(widget, painter, rect, rvn_minf(6.0f, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS)));
+	/* a square tab bar still gets a softly rounded ring, as every other focus ring is */
+	else rvn_paint_focus_inside(widget, painter, rect, 6.0f);
 }
 
 static int rvn_tab_view_event(rvn_widget_t* widget, const REvent* event) {
