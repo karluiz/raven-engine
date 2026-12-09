@@ -364,6 +364,8 @@ extern "C" {
 	 * keys are pressed in the window of its menu bar.
 	 */
 	RAVEN_API void Rmenu_item_set_shortcut(Rid item, RKey key, Ruint modifiers);
+	/** @brief Shows a quiet note where the shortcut would be: what the item is, not a key. Replaces the shortcut. */
+	RAVEN_API void Rmenu_item_set_detail(Rid item, const char* text);
 	RAVEN_API void Rmenu_item_set_checkable(Rid item, int checkable);
 	RAVEN_API void Rmenu_item_set_checked(Rid item, int checked);
 	/**

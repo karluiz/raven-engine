@@ -778,6 +778,16 @@ const char* Rmenu_item_get_text(Rid id) {
 	return ((rvn_menu_item_t*)widget)->text ? ((rvn_menu_item_t*)widget)->text : "";
 }
 
+void Rmenu_item_set_detail(Rid id, const char* text) {
+	rvn_menu_item_t* item;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_MENU_ITEM);
+	item = (rvn_menu_item_t*)widget;
+	item->key = 0;
+	item->modifiers = 0;
+	rvn_str_set(&item->shortcut_text, text && text[0] ? text : NULL);
+	rvn_widget_invalidate_layout(widget);
+}
+
 void Rmenu_item_set_shortcut(Rid id, RKey key, Ruint modifiers) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_MENU_ITEM);
 	rvn_menu_item_set_shortcut(widget, key, modifiers);

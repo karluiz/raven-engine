@@ -1696,17 +1696,45 @@ static float rvn_edc_pad(const rvn_widget_t* widget) {
 	return rvn_edc_rounded(widget) ? 5.0f : 1.0f;
 }
 
+/* The words are set in the font of the editor: code keeps its monospace, a prompt its text face. */
+static Rid rvn_edc_font_id(const rvn_ed_complete_t* list) {
+	return list->editor ? rvn_ed_font_id(list->editor) : g_rvn.mono_font;
+}
+
+/* The details start in one column, after the longest word (which may take at most two thirds of the list). */
+static float rvn_edc_detail_column(const rvn_ed_complete_t* list, rvn_font_t* font, float size, float width) {
+	float longest = 0.0f;
+	uint32_t i;
+	for (i = 0; i < list->count && i < 64; i++) {
+		longest = rvn_maxf(longest, rvn_text_width(font, size, list->items[i].text, -1));
+	}
+	return rvn_minf(longest, width * 0.66f) + 20.0f;
+}
+
+/* How many bytes of `text` fit in `width`, cut between characters. */
+static int rvn_edc_fit(rvn_font_t* font, float size, const char* text, float width) {
+	int length = (int)strlen(text), cut = 0, next;
+	while (cut < length) {
+		next = cut + 1;
+		while (next < length && ((unsigned char)text[next] & 0xC0) == 0x80) next++;
+		if (rvn_text_width(font, size, text, next) > width) break;
+		cut = next;
+	}
+	return cut;
+}
+
 static rvn_vec2_t rvn_edc_measure(rvn_widget_t* widget) {
 	rvn_ed_complete_t* list = (rvn_ed_complete_t*)widget;
-	rvn_font_t* font = rvn_font_resolve(g_rvn.mono_font);
-	float size = rvn_widget_font_size(widget, 0.0f), width = 0.0f;
+	rvn_font_t* font = rvn_font_resolve(rvn_edc_font_id(list));
+	float size = rvn_widget_font_size(widget, 0.0f), width = 0.0f, detail = 0.0f;
 	uint32_t i, rows = list->count < RVN_EDC_MAX_ROWS ? list->count : RVN_EDC_MAX_ROWS;
 	for (i = 0; i < list->count && i < 64; i++) {
-		float item = rvn_text_width(font, size, list->items[i].text, -1);
-		if (list->items[i].detail) item += rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, list->items[i].detail) + 28.0f;
-		if (item > width) width = item;
+		width = rvn_maxf(width, rvn_text_width(font, size, list->items[i].text, -1));
+		if (list->items[i].detail) {
+			detail = rvn_maxf(detail, rvn_widget_text_width(widget, R_INVALID_ID, size - 1.0f, list->items[i].detail) + 20.0f);
+		}
 	}
-	width = rvn_clampf(width + rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f + 14.0f, 180.0f, 460.0f);
+	width = rvn_clampf(width + detail + rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f + 14.0f, 180.0f, 520.0f);
 	return rvn_vec2(ceilf(width), rvn_edc_row_height(widget) * (float)(rows ? rows : 1) + rvn_edc_pad(widget) * 2.0f);
 }
 
@@ -1737,10 +1765,12 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 	float radius = rvn_widget_metric(widget, R_METRIC_POPUP_RADIUS), pad = rvn_edc_pad(widget);
 	float size = rvn_widget_font_size(widget, 0.0f);
 	float offset = rvn_scrollbar_shown(&list->bar, painter);
-	rvn_font_t* font = rvn_font_resolve(g_rvn.mono_font);
+	Rid font_id = rvn_edc_font_id(list);
+	rvn_font_t* font = rvn_font_resolve(font_id), *detail_font = rvn_font_resolve(R_INVALID_ID);
 	rvn_color_t text = rvn_widget_color(widget, R_COLOR_TEXT);
 	rvn_color_t accent = rvn_widget_color(widget, R_COLOR_ACCENT_HOVERED);
 	rvn_vec2_t origin = rvn_widget_origin(widget);
+	float column;
 	int first = (int)floorf(offset / row), last, i;
 
 	if (rvn_widget_glass(widget)) {
@@ -1761,24 +1791,34 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 	}
 	last = rvn_mini((int)list->count, first + (int)(list->bar.viewport / row) + 3);
+	column = rvn_edc_detail_column(list, font, size, rect.w - padding * 2.0f);
 	for (i = rvn_maxi(first, 0); i < last; i++) {
 		const rvn_edc_item_t* item = &list->items[i];
 		rvn_rect_t line = rvn_rect(padding, pad + row * (float)i - offset, rect.w - padding * 2.0f, row);
 		int typed = rvn_mini(list->prefix_length, (int)strlen(item->text));
 		float typed_width = rvn_text_width(font, size, item->text, typed);
+		float bar = list->bar.content > list->bar.viewport ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) + 4.0f : 0.0f;
 		/* what is already typed stands out from what choosing the word would add */
-		rvn_paint_text_in(painter, g_rvn.mono_font, size, line, 0.0f, item->text, typed, accent);
-		rvn_paint_text_in(painter, g_rvn.mono_font, size, rvn_rect(line.x + typed_width, line.y, line.w - typed_width, row), 0.0f,
+		rvn_paint_text_in(painter, font_id, size, line, 0.0f, item->text, typed, accent);
+		rvn_paint_text_in(painter, font_id, size, rvn_rect(line.x + typed_width, line.y, line.w - typed_width, row), 0.0f,
 			item->text + typed, -1, text);
 		if (item->detail) {
-			/* the detail takes what the word leaves, so a long one never runs over it */
-			float used = rvn_text_width(font, size, item->text, -1) + 18.0f;
-			float bar = list->bar.content > list->bar.viewport ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) + 4.0f : 0.0f;
+			/* the details read down one column; one too long for the row ends in an ellipsis, never starts cut */
+			float used = rvn_maxf(column, rvn_text_width(font, size, item->text, -1) + 20.0f);
 			rvn_rect_t room = rvn_rect(line.x + used, line.y, line.w - used - 6.0f - bar, row);
+			rvn_color_t quiet = rvn_color_fade(text, 0.62f);
 			if (room.w >= 40.0f) {
-				rvn_paint_push_clip(painter, room);
-				rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 1.0f, item->detail, -1, rvn_color_fade(text, 0.5f));
-				rvn_paint_pop_clip(painter);
+				if (rvn_text_width(detail_font, size - 1.0f, item->detail, -1) <= room.w) {
+					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 0.0f, item->detail, -1, quiet);
+				} else {
+					float dots = rvn_text_width(detail_font, size - 1.0f, "\xE2\x80\xA6", -1);
+					int cut = rvn_edc_fit(detail_font, size - 1.0f, item->detail, room.w - dots);
+					while (cut > 0 && item->detail[cut - 1] == ' ') cut--;
+					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 0.0f, item->detail, cut, quiet);
+					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f,
+						rvn_rect(room.x + rvn_text_width(detail_font, size - 1.0f, item->detail, cut), room.y, dots + 2.0f, row), 0.0f,
+						"\xE2\x80\xA6", -1, quiet);
+				}
 			}
 		}
 	}
