@@ -447,6 +447,7 @@ typedef enum RLanguageFlags {
 	R_LANGUAGE_IGNORE_CASE = 32,
 	R_LANGUAGE_EMBEDS = 64,
 	R_LANGUAGE_FORMATTED_TEXT = 128,
+	R_LANGUAGE_DIFF = 256,
 } RLanguageFlags;
 typedef enum RToken {
 	R_TOKEN_TEXT = 928,
@@ -464,6 +465,9 @@ typedef enum RToken {
 	R_TOKEN_STRONG = 940,
 	R_TOKEN_EMPHASIS = 941,
 	R_TOKEN_LINK = 942,
+	R_TOKEN_INSERTED = 943,
+	R_TOKEN_DELETED = 944,
+	R_TOKEN_HUNK = 945,
 } RToken;
 typedef enum RMarkerKind {
 	R_MARKER_ERROR = 848,
@@ -903,6 +907,7 @@ void Raction_set_default_handler(RActionCallback callback, void* user_data);
 int Ropen_url(const char* url);
 void Rclipboard_set_text(const char* text);
 const char* Rclipboard_get_text(void);
+uint8_t* Rclipboard_get_image(size_t* data_size);
 RError Rerror_get_last(const char** detail, RSeverity* severity);
 const char* Rerror_to_string(RError error);
 const char* Rseverity_to_string(RSeverity severity);
@@ -952,6 +957,7 @@ void* Rwindow_get_user_handle(Rid window);
 int Rwindow_get_native_handle(Rid window, RNativeWindow* native);
 uint8_t* Rwindow_capture(Rid window, int* width, int* height);
 Rid Rwindow_get_focused_widget(Rid window);
+int Rwindow_focus_next(Rid window, int direction);
 Rid Rwindow_get_hovered_widget(Rid window);
 void Rwindow_get_mouse_position(Rid window, float* x, float* y);
 int Rwindow_get_watermark_rect(Rid window, float* x, float* y, float* width, float* height);
@@ -1046,6 +1052,7 @@ void Rslot_set_halign(Rid child, RHAlign align);
 void Rslot_set_valign(Rid child, RVAlign align);
 void Rslot_set_auto(Rid child);
 void Rslot_set_fill(Rid child, float coefficient);
+float Rslot_get_fill(Rid child);
 void Rslot_set_max_size(Rid child, float max_size);
 void Rslot_set_grid(Rid child, int column, int row);
 void Rslot_set_grid_span(Rid child, int column_span, int row_span);
@@ -1075,6 +1082,7 @@ int Rwidget_is_hovered(Rid widget);
 void Rwidget_set_focusable(Rid widget, int focusable);
 void Rwidget_focus(Rid widget);
 int Rwidget_is_focused(Rid widget);
+int Rwidget_is_focus_visible(Rid widget);
 void Rwidget_set_user_handle(Rid widget, void* handle);
 void* Rwidget_get_user_handle(Rid widget);
 void Rwidget_set_destroy_callback(Rid widget, RWidgetDestroyCallback callback, void* user_data);
@@ -1118,6 +1126,8 @@ void Rsize_box_set_aspect_ratio(Rid size_box, float ratio);
 void Rspacer_set_size(Rid spacer, float width, float height);
 void Rscroll_box_set_orientation(Rid scroll_box, ROrientation orientation);
 void Rscroll_box_set_scroll_both(Rid scroll_box, int enabled);
+void Rscroll_box_set_keyboard_scroll(Rid scroll_box, int enabled);
+int Rscroll_box_get_keyboard_scroll(Rid scroll_box);
 void Rscroll_box_set_offset(Rid scroll_box, float x, float y);
 void Rscroll_box_get_offset(Rid scroll_box, float* x, float* y);
 void Rscroll_box_scroll_to_end(Rid scroll_box);
@@ -1341,6 +1351,8 @@ void Rtext_editor_set_language(Rid editor, const char* name);
 const char* Rtext_editor_get_language(Rid editor);
 void Rtext_editor_set_markdown(Rid editor, int enabled);
 int Rtext_editor_get_markdown(Rid editor);
+void Rtext_editor_set_live_markdown(Rid editor, int enabled);
+int Rtext_editor_get_live_markdown(Rid editor);
 RToken Rtext_editor_get_token(Rid editor, int line, int column);
 void Rtext_editor_set_completion(Rid editor, int enabled);
 void Rtext_editor_show_completions(Rid editor);
@@ -1361,6 +1373,7 @@ void Rheader_bar_set_buttons(Rid bar, Ruint buttons);
 void Rheader_bar_set_button_side(Rid bar, RHAlign side);
 void Rheader_bar_set_title_align(Rid bar, RHAlign align);
 void Rheader_bar_set_title_notch(Rid bar, int notch);
+void Rheader_bar_set_button_tooltips(Rid bar, const char* minimize, const char* maximize, const char* restore, const char* close);
 void Rheader_bar_set_background(Rid bar, int enabled);
 Rid Rdock_area_create(void);
 void Rdock_area_add_panel(Rid area, Rid panel, const char* title, RDockSide side, Rid relative, float size);

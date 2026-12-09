@@ -293,6 +293,10 @@ static const rvn_schema_attribute_t g_header_bar[] = {
 	C("ButtonSide", "Right|Left", "Where the window buttons are."),
 	C("TitleAlign", "Center|Left", "Where the title is."),
 	B("Background", "false leaves the bar without a surface, over what is behind."),
+	T("MinimizeTooltip", "Tooltip of the minimize button (default \"Minimize\"; \"\": none)."),
+	T("MaximizeTooltip", "Tooltip of the maximize button (default \"Maximize\")."),
+	T("RestoreTooltip", "Tooltip of the maximize button while the window is maximized (default \"Restore\")."),
+	T("CloseTooltip", "Tooltip of the close button (default \"Close\")."),
 };
 static const rvn_schema_attribute_t g_file_browser[] = {
 	T("Directory", "Folder shown first."),

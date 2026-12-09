@@ -199,6 +199,13 @@ public:
 
 	int is_focused() const { return Rwidget_is_focused(id_); }
 
+	/// R_TRUE when the widget has the keyboard focus and the focus ring
+	/// shows: the focus was last moved with the keyboard (Tab), not with the
+	/// mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
+	/// What the widgets of Raven draw their own ring by; for a widget that draws
+	/// itself (Custom) to do the same.
+	int is_focus_visible() const { return Rwidget_is_focus_visible(id_); }
+
 	void set_user_handle(void* handle) const { Rwidget_set_user_handle(id_, handle); }
 
 	void* get_user_handle() const { return Rwidget_get_user_handle(id_); }
@@ -374,6 +381,8 @@ public:
 	/// to `coefficient` (Slate FillWidth / FillHeight). VBox, HBox.
 	/// In a Splitter, the coefficient is the relative size of the pane.
 	void slot_set_fill(float coefficient) const { Rslot_set_fill(id_, coefficient); }
+
+	float slot_get_fill() const { return Rslot_get_fill(id_); }
 
 	/// Upper bound of the slot along the panel direction. 0 = none. VBox, HBox.
 	void slot_set_max_size(float max_size) const { Rslot_set_max_size(id_, max_size); }
@@ -988,6 +997,16 @@ public:
 	/// R_TRUE also scrolls across the stacking direction when the content is too large.
 	void set_scroll_both(int enabled) const { Rscroll_box_set_scroll_both(id_, enabled); }
 
+	/// R_TRUE: the box takes the keyboard focus (it becomes a stop of the
+	/// Tab key and shows the focus ring) and scrolls with the arrows, Page Up /
+	/// Page Down, Home / End and Space / Shift+Space. Tab only stops on it while
+	/// its content is larger than it. For content that is only read (a text, a
+	/// preview): a box of controls is walked by its controls.
+	/// Default: R_FALSE. XML: KeyboardScroll="true".
+	void set_keyboard_scroll(int enabled) const { Rscroll_box_set_keyboard_scroll(id_, enabled); }
+
+	int get_keyboard_scroll() const { return Rscroll_box_get_keyboard_scroll(id_); }
+
 	void set_offset(float x, float y) const { Rscroll_box_set_offset(id_, x, y); }
 
 	void get_offset(float* x, float* y) const { Rscroll_box_get_offset(id_, x, y); }
@@ -1216,6 +1235,11 @@ public:
 
 	int get_markdown() const { return Rtext_editor_get_markdown(id_); }
 
+	/// R_TRUE renders non-caret Markdown lines with native inline presentation.
+	void set_live_markdown(int enabled) const { Rtext_editor_set_live_markdown(id_, enabled); }
+
+	int get_live_markdown() const { return Rtext_editor_get_live_markdown(id_); }
+
 	/// What the language of the editor makes of the character at a
 	/// position: the colors come from it. R_TOKEN_TEXT without a language.
 	RToken get_token(int line, int column) const { return Rtext_editor_get_token(id_, line, column); }
@@ -1286,6 +1310,15 @@ public:
 	/// R_TRUE: the title sits in a dark tab hanging from the top edge of
 	/// the bar (slanted sides, round bottom corners). XML: TitleStyle="Notch".
 	void set_title_notch(int notch) const { Rheader_bar_set_title_notch(id_, notch); }
+
+	/// Texts of the tooltips of the window buttons. A button shows its
+	/// tooltip when the pointer rests on it and, under it, when the keyboard
+	/// focus comes to it. XML: MinimizeTooltip, MaximizeTooltip,
+	/// RestoreTooltip, CloseTooltip.
+	/// minimize,maximize,restore,close NULL: the default text
+	/// ("Minimize", "Maximize", "Restore", "Close"); "": no tooltip. `restore`
+	/// is the one of the maximize button while the window is maximized.
+	void set_button_tooltips(const char* minimize, const char* maximize, const char* restore, const char* close) const { Rheader_bar_set_button_tooltips(id_, minimize, maximize, restore, close); }
 
 	/// R_FALSE removes the background of the bar: for a header that
 	/// floats above the content (in an Overlay) or sits inside a glass panel.
@@ -1711,6 +1744,15 @@ public:
 
 	/// Widget that has the keyboard focus in the window, or R_INVALID_ID.
 	Rid get_focused_widget() const { return Rwindow_get_focused_widget(id_); }
+
+	/// Moves the keyboard focus along the Tab order, as the Tab key
+	/// (direction > 0) and Shift+Tab (direction <= 0) do: to the next or
+	/// previous focusable widget, around the ends, inside the dialog when one is
+	/// open. The focus ring shows, as after the key. Works whether or not Tab
+	/// navigation is enabled (Rwindow_set_tab_navigation), and from the event
+	/// callback of a widget that keeps the Tab key for itself.
+	/// Returns: R_FALSE when nothing can take the focus.
+	int focus_next(int direction) const { return Rwindow_focus_next(id_, direction); }
 
 	/// Deepest widget under the cursor, or R_INVALID_ID.
 	Rid get_hovered_widget() const { return Rwindow_get_hovered_widget(id_); }
@@ -2313,6 +2355,11 @@ inline void clipboard_set_text(const char* text) { Rclipboard_set_text(text); }
 
 /// Returns: The clipboard text, or "" when empty. Valid until the next call.
 inline const char* clipboard_get_text() { return Rclipboard_get_text(); }
+
+/// Returns: An encoded image (PNG, JPEG, BMP, or TGA) from the clipboard,
+/// allocated by Raven, or NULL when the clipboard has no supported image.
+/// Release it with Rmemory_free. `data_size` may be NULL.
+inline uint8_t* clipboard_get_image(size_t* data_size) { return Rclipboard_get_image(data_size); }
 
 /// Retrieves and clears the last recorded error.
 /// detail   Optional output: human-readable description.

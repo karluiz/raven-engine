@@ -17,6 +17,13 @@
  * which button. The lights at the left (macOS) are left to the pointer, as
  * the ones of the system. Focusable="false" takes the buttons out of the Tab
  * order.
+ *
+ * Tooltips: each window button has one ("Minimize", "Maximize" or "Restore",
+ * "Close"; MinimizeTooltip, MaximizeTooltip, RestoreTooltip, CloseTooltip
+ * give other texts, "" none). It shows as the tooltip of any widget when the
+ * pointer rests on the button, and under the button when the keyboard focus
+ * comes to it. The Tooltip attribute of the bar itself, when it has one,
+ * shows everywhere on the bar instead.
  */
 
 #include "common.h"
@@ -26,6 +33,9 @@
 #define RVN_HB_MINIMIZE 1
 #define RVN_HB_MAXIMIZE 2
 #define RVN_HB_COUNT 3
+/* texts of the tooltips: one per button, and the one of the maximize button of a maximized window */
+#define RVN_HB_TIP_RESTORE 3
+#define RVN_HB_TIP_COUNT 4
 
 typedef struct rvn_header_bar_t {
 	rvn_widget_t base;
@@ -49,6 +59,8 @@ typedef struct rvn_header_bar_t {
 	RSpring glyphs;
 	/** Space left free by the children, where the title goes (set by arrange). */
 	float gap_x0, gap_x1;
+	/** Tooltips of the buttons given by the application; NULL: the default text. */
+	char* tips[RVN_HB_TIP_COUNT];
 } rvn_header_bar_t;
 
 #define RVN_HB_SPACING 6.0f
@@ -64,7 +76,10 @@ static void rvn_header_bar_init(rvn_widget_t* widget) {
 }
 
 static void rvn_header_bar_destroy(rvn_widget_t* widget) {
-	rvn_free(((rvn_header_bar_t*)widget)->title);
+	rvn_header_bar_t* bar = (rvn_header_bar_t*)widget;
+	int i;
+	rvn_free(bar->title);
+	for (i = 0; i < RVN_HB_TIP_COUNT; i++) rvn_free(bar->tips[i]);
 }
 
 /* ---------------------------------------------------------------------------
@@ -172,6 +187,8 @@ static int rvn_header_bar_click_focus(rvn_widget_t* widget, rvn_widget_t* target
 	return R_FALSE;
 }
 
+static void rvn_header_bar_focus_tip(rvn_widget_t* widget);
+
 /* Tab and Shift+Tab while a button has the focus: the next one, or R_FALSE at the last. */
 static int rvn_header_bar_focus_step(rvn_widget_t* widget, int direction) {
 	rvn_header_bar_t* bar = (rvn_header_bar_t*)widget;
@@ -182,6 +199,7 @@ static int rvn_header_bar_focus_step(rvn_widget_t* widget, int direction) {
 		if (i + direction < 0 || i + direction >= count) return R_FALSE;
 		bar->focus = order[i + direction];
 		rvn_widget_invalidate_paint(widget);
+		rvn_header_bar_focus_tip(widget);
 		return R_TRUE;
 	}
 	return R_FALSE;
@@ -189,6 +207,30 @@ static int rvn_header_bar_focus_step(rvn_widget_t* widget, int direction) {
 
 static int rvn_header_bar_drag_at(rvn_widget_t* widget, float x, float y) {
 	return rvn_header_bar_button_at(widget, x, y) < 0;
+}
+
+/* The tooltip of a button: the text of the application, else what the button does now. "" when it has none. */
+static const char* rvn_header_bar_tip(const rvn_widget_t* widget, int button) {
+	const rvn_header_bar_t* bar = (const rvn_header_bar_t*)widget;
+	static const char* const defaults[RVN_HB_TIP_COUNT] = { "Close", "Minimize", "Maximize", "Restore" };
+	int tip = button;
+	if (button < 0 || button >= RVN_HB_COUNT) return "";
+	if (button == RVN_HB_MAXIMIZE && widget->window && widget->window->state == RVN_PWINDOW_MAXIMIZED) tip = RVN_HB_TIP_RESTORE;
+	return bar->tips[tip] ? bar->tips[tip] : defaults[tip];
+}
+
+static const char* rvn_header_bar_tooltip_at(rvn_widget_t* widget, float x, float y) {
+	int at = rvn_header_bar_button_at(widget, x, y);
+	return at < 0 ? NULL : rvn_header_bar_tip(widget, at);
+}
+
+/* The keyboard focus is on a button: its tooltip shows under it (the pointer may be anywhere). */
+static void rvn_header_bar_focus_tip(rvn_widget_t* widget) {
+	rvn_header_bar_t* bar = (rvn_header_bar_t*)widget;
+	rvn_rect_t rect;
+	if (!widget->window || bar->focus < 0 || !rvn_widget_focus_visible(widget)) return;
+	if (!rvn_header_bar_button_rect(widget, bar->focus, &rect)) return;
+	rvn_window_focus_tooltip(widget->window, widget, rvn_header_bar_tip(widget, bar->focus), rect);
 }
 
 /* ---------------------------------------------------------------------------
@@ -467,6 +509,8 @@ static int rvn_header_bar_event(rvn_widget_t* widget, const REvent* event) {
 			if (bar->hot != at) {
 				bar->hot = at;
 				rvn_widget_invalidate_paint(widget);
+				/* another button, another tooltip (the pointer did not leave the bar) */
+				if (widget->window && !widget->tooltip) rvn_window_rearm_tooltip(widget->window);
 			}
 			return bar->down >= 0;
 		case R_EVENT_MOUSE_LEAVE:
@@ -497,11 +541,16 @@ static int rvn_header_bar_event(rvn_widget_t* widget, const REvent* event) {
 			int count = rvn_header_bar_stops(widget, order);
 			bar->focus = count == 0 ? -1 : order[widget->window && widget->window->focus_direction < 0 ? count - 1 : 0];
 			rvn_widget_invalidate_paint(widget);
+			rvn_header_bar_focus_tip(widget);
 			return R_FALSE;
 		}
 		case R_EVENT_FOCUS_LOST:
 			bar->focus = -1;
 			rvn_widget_invalidate_paint(widget);
+			/* (the tooltip of the button that had the focus goes with it) */
+			if (widget->window && widget->window->tooltip_anchored && widget->window->tooltip_widget == widget) {
+				rvn_window_rearm_tooltip(widget->window);
+			}
 			return R_FALSE;
 		case R_EVENT_KEY_DOWN:
 			/* (not the keys that come up from a control of the bar) */
@@ -562,6 +611,14 @@ static int rvn_header_bar_set_attribute(rvn_widget_t* widget, const char* name, 
 	} else if (RVN_ATTR("Background")) {
 		if (!rvn_parse_bool(value, &flag)) return R_FALSE;
 		bar->no_background = !flag;
+	} else if (RVN_ATTR("CloseTooltip")) {
+		rvn_str_set(&bar->tips[RVN_HB_CLOSE], value);
+	} else if (RVN_ATTR("MinimizeTooltip")) {
+		rvn_str_set(&bar->tips[RVN_HB_MINIMIZE], value);
+	} else if (RVN_ATTR("MaximizeTooltip")) {
+		rvn_str_set(&bar->tips[RVN_HB_MAXIMIZE], value);
+	} else if (RVN_ATTR("RestoreTooltip")) {
+		rvn_str_set(&bar->tips[RVN_HB_TIP_RESTORE], value);
 	} else if (RVN_ATTR("TitleStyle")) {
 		if (rvn_stricmp(value, "Notch") == 0) bar->notch = R_TRUE;
 		else if (rvn_stricmp(value, "Plain") == 0) bar->notch = R_FALSE;
@@ -588,7 +645,8 @@ const rvn_widget_class_t rvn_class_header_bar = {
 	.window_drag_at = rvn_header_bar_drag_at,
 	.tab_stop = rvn_header_bar_tab_stop,
 	.focus_step = rvn_header_bar_focus_step,
-	.click_focus = rvn_header_bar_click_focus
+	.click_focus = rvn_header_bar_click_focus,
+	.tooltip_at = rvn_header_bar_tooltip_at
 };
 
 /* ---------------------------------------------------------------------------
@@ -686,6 +744,17 @@ void Rheader_bar_set_background(Rid id, int enabled) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_HEADER_BAR);
 	((rvn_header_bar_t*)widget)->no_background = !enabled;
 	rvn_widget_invalidate_paint(widget);
+}
+
+void Rheader_bar_set_button_tooltips(Rid id, const char* minimize, const char* maximize, const char* restore, const char* close) {
+	rvn_header_bar_t* bar;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_HEADER_BAR);
+	bar = (rvn_header_bar_t*)widget;
+	rvn_str_set(&bar->tips[RVN_HB_MINIMIZE], minimize);
+	rvn_str_set(&bar->tips[RVN_HB_MAXIMIZE], maximize);
+	rvn_str_set(&bar->tips[RVN_HB_TIP_RESTORE], restore);
+	rvn_str_set(&bar->tips[RVN_HB_CLOSE], close);
+	/* (a tooltip that shows now keeps its text until it shows again) */
 }
 
 void Rheader_bar_set_title_notch(Rid id, int notch) {

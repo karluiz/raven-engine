@@ -631,6 +631,14 @@ pub const R_LANGUAGE_EMBEDS: RLanguageFlags = 0x0040;
 /// marks included, with strong text in bold, emphasized text in italic
 /// and titles in bold: what will be formatted is seen while typing.
 pub const R_LANGUAGE_FORMATTED_TEXT: RLanguageFlags = 0x0080;
+/// A diff (a unified patch, as git and diff -u write it): each line is
+/// one thing, told by its first characters. '+' an added line, '-' a
+/// removed line, "@@" the header of a hunk, "diff ", "index ", "---"
+/// and "+++" the header of a file, anything else context. Added and
+/// removed lines also get a faint ground of their color over the whole
+/// width of the editor. The words and the comments of the description
+/// are not used.
+pub const R_LANGUAGE_DIFF: RLanguageFlags = 0x0100;
 
 /// What a part of the text is, for the language of the editor (Rtext_editor_get_token).
 pub const RToken = c_int;
@@ -655,6 +663,14 @@ pub const R_TOKEN_HEADING: RToken = 0x03AB;
 pub const R_TOKEN_STRONG: RToken = 0x03AC;
 pub const R_TOKEN_EMPHASIS: RToken = 0x03AD;
 pub const R_TOKEN_LINK: RToken = 0x03AE;
+/// A diff (the Diff language): an added line, a removed line, the header
+/// of a hunk ("@@ -1,4 +1,6 @@"). Unless the theme gives them a color
+/// (<Syntax Inserted="..." Deleted="..." Hunk="..."/>), they take
+/// R_COLOR_SUCCESS, R_COLOR_DANGER and R_COLOR_LINK. The header of a
+/// file ("diff ", "---", "+++") is R_TOKEN_COMMENT.
+pub const R_TOKEN_INSERTED: RToken = 0x03AF;
+pub const R_TOKEN_DELETED: RToken = 0x03B0;
+pub const R_TOKEN_HUNK: RToken = 0x03B1;
 
 /// What a marker says about the text it underlines.
 pub const RMarkerKind = c_int;
@@ -1450,6 +1466,10 @@ pub extern fn Ropen_url(url: ?[*:0]const u8) c_int;
 pub extern fn Rclipboard_set_text(text: ?[*:0]const u8) void;
 /// Returns: The clipboard text, or "" when empty. Valid until the next call.
 pub extern fn Rclipboard_get_text() ?[*:0]const u8;
+/// Returns: An encoded image (PNG, JPEG, BMP, or TGA) from the clipboard,
+/// allocated by Raven, or NULL when the clipboard has no supported image.
+/// Release it with Rmemory_free. `data_size` may be NULL.
+pub extern fn Rclipboard_get_image(data_size: ?*usize) ?[*]u8;
 /// Retrieves and clears the last recorded error.
 /// detail   Optional output: human-readable description.
 /// severity Optional output: severity of the error.
@@ -1549,6 +1569,14 @@ pub extern fn Rwindow_get_native_handle(window: Rid, native: ?*RNativeWindow) c_
 pub extern fn Rwindow_capture(window: Rid, width: ?*c_int, height: ?*c_int) ?[*]u8;
 /// Widget that has the keyboard focus in the window, or R_INVALID_ID.
 pub extern fn Rwindow_get_focused_widget(window: Rid) Rid;
+/// Moves the keyboard focus along the Tab order, as the Tab key
+/// (direction > 0) and Shift+Tab (direction <= 0) do: to the next or
+/// previous focusable widget, around the ends, inside the dialog when one is
+/// open. The focus ring shows, as after the key. Works whether or not Tab
+/// navigation is enabled (Rwindow_set_tab_navigation), and from the event
+/// callback of a widget that keeps the Tab key for itself.
+/// Returns: R_FALSE when nothing can take the focus.
+pub extern fn Rwindow_focus_next(window: Rid, direction: c_int) c_int;
 /// Deepest widget under the cursor, or R_INVALID_ID.
 pub extern fn Rwindow_get_hovered_widget(window: Rid) Rid;
 pub extern fn Rwindow_get_mouse_position(window: Rid, x: ?*f32, y: ?*f32) void;
@@ -1779,6 +1807,7 @@ pub extern fn Rslot_set_auto(child: Rid) void;
 /// to `coefficient` (Slate FillWidth / FillHeight). VBox, HBox.
 /// In a Splitter, the coefficient is the relative size of the pane.
 pub extern fn Rslot_set_fill(child: Rid, coefficient: f32) void;
+pub extern fn Rslot_get_fill(child: Rid) f32;
 /// Upper bound of the slot along the panel direction. 0 = none. VBox, HBox.
 pub extern fn Rslot_set_max_size(child: Rid, max_size: f32) void;
 /// Cell of the child. Grid, UniformGrid.
@@ -1835,6 +1864,12 @@ pub extern fn Rwidget_set_focusable(widget: Rid, focusable: c_int) void;
 /// Gives the keyboard focus to the widget.
 pub extern fn Rwidget_focus(widget: Rid) void;
 pub extern fn Rwidget_is_focused(widget: Rid) c_int;
+/// R_TRUE when the widget has the keyboard focus and the focus ring
+/// shows: the focus was last moved with the keyboard (Tab), not with the
+/// mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
+/// What the widgets of Raven draw their own ring by; for a widget that draws
+/// itself (Custom) to do the same.
+pub extern fn Rwidget_is_focus_visible(widget: Rid) c_int;
 pub extern fn Rwidget_set_user_handle(widget: Rid, handle: ?*anyopaque) void;
 pub extern fn Rwidget_get_user_handle(widget: Rid) ?*anyopaque;
 pub extern fn Rwidget_set_destroy_callback(widget: Rid, callback: RWidgetDestroyCallback, user_data: ?*anyopaque) void;
@@ -1936,6 +1971,14 @@ pub extern fn Rspacer_set_size(spacer: Rid, width: f32, height: f32) void;
 pub extern fn Rscroll_box_set_orientation(scroll_box: Rid, orientation: ROrientation) void;
 /// R_TRUE also scrolls across the stacking direction when the content is too large.
 pub extern fn Rscroll_box_set_scroll_both(scroll_box: Rid, enabled: c_int) void;
+/// R_TRUE: the box takes the keyboard focus (it becomes a stop of the
+/// Tab key and shows the focus ring) and scrolls with the arrows, Page Up /
+/// Page Down, Home / End and Space / Shift+Space. Tab only stops on it while
+/// its content is larger than it. For content that is only read (a text, a
+/// preview): a box of controls is walked by its controls.
+/// Default: R_FALSE. XML: KeyboardScroll="true".
+pub extern fn Rscroll_box_set_keyboard_scroll(scroll_box: Rid, enabled: c_int) void;
+pub extern fn Rscroll_box_get_keyboard_scroll(scroll_box: Rid) c_int;
 pub extern fn Rscroll_box_set_offset(scroll_box: Rid, x: f32, y: f32) void;
 pub extern fn Rscroll_box_get_offset(scroll_box: Rid, x: ?*f32, y: ?*f32) void;
 pub extern fn Rscroll_box_scroll_to_end(scroll_box: Rid) void;
@@ -2319,6 +2362,9 @@ pub extern fn Rtext_editor_get_language(editor: Rid) ?[*:0]const u8;
 /// formatted. R_FALSE removes the language.
 pub extern fn Rtext_editor_set_markdown(editor: Rid, enabled: c_int) void;
 pub extern fn Rtext_editor_get_markdown(editor: Rid) c_int;
+/// R_TRUE renders non-caret Markdown lines with native inline presentation.
+pub extern fn Rtext_editor_set_live_markdown(editor: Rid, enabled: c_int) void;
+pub extern fn Rtext_editor_get_live_markdown(editor: Rid) c_int;
 /// What the language of the editor makes of the character at a
 /// position: the colors come from it. R_TOKEN_TEXT without a language.
 pub extern fn Rtext_editor_get_token(editor: Rid, line: c_int, column: c_int) RToken;
@@ -2366,6 +2412,14 @@ pub extern fn Rheader_bar_set_title_align(bar: Rid, align_: RHAlign) void;
 /// R_TRUE: the title sits in a dark tab hanging from the top edge of
 /// the bar (slanted sides, round bottom corners). XML: TitleStyle="Notch".
 pub extern fn Rheader_bar_set_title_notch(bar: Rid, notch: c_int) void;
+/// Texts of the tooltips of the window buttons. A button shows its
+/// tooltip when the pointer rests on it and, under it, when the keyboard
+/// focus comes to it. XML: MinimizeTooltip, MaximizeTooltip,
+/// RestoreTooltip, CloseTooltip.
+/// minimize,maximize,restore,close NULL: the default text
+/// ("Minimize", "Maximize", "Restore", "Close"); "": no tooltip. `restore`
+/// is the one of the maximize button while the window is maximized.
+pub extern fn Rheader_bar_set_button_tooltips(bar: Rid, minimize: ?[*:0]const u8, maximize: ?[*:0]const u8, restore: ?[*:0]const u8, close: ?[*:0]const u8) void;
 /// R_FALSE removes the background of the bar: for a header that
 /// floats above the content (in an Overlay) or sits inside a glass panel.
 pub extern fn Rheader_bar_set_background(bar: Rid, enabled: c_int) void;

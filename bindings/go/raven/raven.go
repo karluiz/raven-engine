@@ -655,6 +655,7 @@ const (
 	R_LANGUAGE_IGNORE_CASE     RLanguageFlags = 0x0020
 	R_LANGUAGE_EMBEDS          RLanguageFlags = 0x0040
 	R_LANGUAGE_FORMATTED_TEXT  RLanguageFlags = 0x0080
+	R_LANGUAGE_DIFF            RLanguageFlags = 0x0100
 )
 
 // RToken: What a part of the text is, for the language of the editor (Rtext_editor_get_token).
@@ -676,6 +677,9 @@ const (
 	R_TOKEN_STRONG      RToken = 0x03AC
 	R_TOKEN_EMPHASIS    RToken = 0x03AD
 	R_TOKEN_LINK        RToken = 0x03AE
+	R_TOKEN_INSERTED    RToken = 0x03AF
+	R_TOKEN_DELETED     RToken = 0x03B0
+	R_TOKEN_HUNK        RToken = 0x03B1
 )
 
 // RMarkerKind: What a marker says about the text it underlines.
@@ -1269,6 +1273,15 @@ func WindowGetFocusedWidget(window ID) ID {
 	return ID(C.Rwindow_get_focused_widget(C.Rid(window)))
 }
 
+// WindowFocusNext: Moves the keyboard focus along the Tab order, as the Tab key (direction > 0) and Shift+Tab
+// (direction <= 0) do: to the next or previous focusable widget, around the ends, inside the dialog when one
+// is open. The focus ring shows, as after the key. Works whether or not Tab navigation is enabled
+// (Rwindow_set_tab_navigation), and from the event callback of a widget that keeps the Tab key for itself.
+// Returns: R_FALSE when nothing can take the focus.
+func WindowFocusNext(window ID, direction int) int {
+	return int(C.Rwindow_focus_next(C.Rid(window), C.int(direction)))
+}
+
 // WindowGetHoveredWidget: Deepest widget under the cursor, or R_INVALID_ID.
 func WindowGetHoveredWidget(window ID) ID {
 	return ID(C.Rwindow_get_hovered_widget(C.Rid(window)))
@@ -1807,6 +1820,10 @@ func SlotSetFill(child ID, coefficient float32) {
 	C.Rslot_set_fill(C.Rid(child), C.float(coefficient))
 }
 
+func SlotGetFill(child ID) float32 {
+	return float32(C.Rslot_get_fill(C.Rid(child)))
+}
+
 // SlotSetMaxSize: Upper bound of the slot along the panel direction. 0 = none. VBox, HBox.
 func SlotSetMaxSize(child ID, max_size float32) {
 	C.Rslot_set_max_size(C.Rid(child), C.float(max_size))
@@ -1963,6 +1980,14 @@ func WidgetFocus(widget ID) {
 
 func WidgetIsFocused(widget ID) int {
 	return int(C.Rwidget_is_focused(C.Rid(widget)))
+}
+
+// WidgetIsFocusVisible: R_TRUE when the widget has the keyboard focus and the focus ring shows: the focus was
+// last moved with the keyboard (Tab), not with the mouse, or the ring is always shown
+// (Raccessibility_set_focus_always_visible). What the widgets of Raven draw their own ring by; for a widget
+// that draws itself (Custom) to do the same.
+func WidgetIsFocusVisible(widget ID) int {
+	return int(C.Rwidget_is_focus_visible(C.Rid(widget)))
 }
 
 // WidgetSetAction: Name of the action fired by the main event of the widget: button click, value change, text
@@ -2183,6 +2208,18 @@ func ScrollBoxSetOrientation(scroll_box ID, orientation ROrientation) {
 // ScrollBoxSetScrollBoth: R_TRUE also scrolls across the stacking direction when the content is too large.
 func ScrollBoxSetScrollBoth(scroll_box ID, enabled int) {
 	C.Rscroll_box_set_scroll_both(C.Rid(scroll_box), C.int(enabled))
+}
+
+// ScrollBoxSetKeyboardScroll: R_TRUE: the box takes the keyboard focus (it becomes a stop of the Tab key and
+// shows the focus ring) and scrolls with the arrows, Page Up / Page Down, Home / End and Space / Shift+Space.
+// Tab only stops on it while its content is larger than it. For content that is only read (a text, a
+// preview): a box of controls is walked by its controls. Default: R_FALSE. XML: KeyboardScroll="true".
+func ScrollBoxSetKeyboardScroll(scroll_box ID, enabled int) {
+	C.Rscroll_box_set_keyboard_scroll(C.Rid(scroll_box), C.int(enabled))
+}
+
+func ScrollBoxGetKeyboardScroll(scroll_box ID) int {
+	return int(C.Rscroll_box_get_keyboard_scroll(C.Rid(scroll_box)))
 }
 
 func ScrollBoxSetOffset(scroll_box ID, x float32, y float32) {
@@ -3197,6 +3234,15 @@ func TextEditorGetMarkdown(editor ID) int {
 	return int(C.Rtext_editor_get_markdown(C.Rid(editor)))
 }
 
+// TextEditorSetLiveMarkdown: R_TRUE renders non-caret Markdown lines with native inline presentation.
+func TextEditorSetLiveMarkdown(editor ID, enabled int) {
+	C.Rtext_editor_set_live_markdown(C.Rid(editor), C.int(enabled))
+}
+
+func TextEditorGetLiveMarkdown(editor ID) int {
+	return int(C.Rtext_editor_get_live_markdown(C.Rid(editor)))
+}
+
 // TextEditorGetToken: What the language of the editor makes of the character at a position: the colors come
 // from it. R_TOKEN_TEXT without a language.
 func TextEditorGetToken(editor ID, line int, column int) RToken {
@@ -3311,6 +3357,23 @@ func HeaderBarSetTitleAlign(bar ID, align RHAlign) {
 // sides, round bottom corners). XML: TitleStyle="Notch".
 func HeaderBarSetTitleNotch(bar ID, notch int) {
 	C.Rheader_bar_set_title_notch(C.Rid(bar), C.int(notch))
+}
+
+// HeaderBarSetButtonTooltips: Texts of the tooltips of the window buttons. A button shows its tooltip when
+// the pointer rests on it and, under it, when the keyboard focus comes to it. XML: MinimizeTooltip,
+// MaximizeTooltip, RestoreTooltip, CloseTooltip. minimize,maximize,restore,close NULL: the default text
+// ("Minimize", "Maximize", "Restore", "Close"); "": no tooltip. `restore` is the one of the maximize button
+// while the window is maximized.
+func HeaderBarSetButtonTooltips(bar ID, minimize string, maximize string, restore string, close string) {
+	minimize_ := C.CString(minimize)
+	defer C.free(unsafe.Pointer(minimize_))
+	maximize_ := C.CString(maximize)
+	defer C.free(unsafe.Pointer(maximize_))
+	restore_ := C.CString(restore)
+	defer C.free(unsafe.Pointer(restore_))
+	close_ := C.CString(close)
+	defer C.free(unsafe.Pointer(close_))
+	C.Rheader_bar_set_button_tooltips(C.Rid(bar), minimize_, maximize_, restore_, close_)
 }
 
 // HeaderBarSetBackground: R_FALSE removes the background of the bar: for a header that floats above the
@@ -5148,18 +5211,18 @@ func AccessibilityIsScreenReaderActive() int {
 // Left to cgo (a pointer to a structure, a void* or a C callback among the parameters):
 // Rinit_ex, Rset_allocator, Rallocator_get_system, Rmemory_alloc, Rmemory_realloc, Rmemory_free
 // Rmemory_get_stats, Rset_frame_callback, Rtask_post, Rtask_run_async, Rparallel_for, Rtimer_create
-// Raction_bind, Raction_set_default_handler, Rerror_get_last, Rerror_set_callback, Rwindow_get_frame_stats
-// Rwindow_set_icon, Rwindow_set_close_callback, Rwindow_set_resize_callback, Rwindow_set_drop_callback
-// Rwindow_set_user_handle, Rwindow_get_user_handle, Rwindow_get_native_handle, Rwindow_capture
-// Rwindow_inject_drop, Rwindow_set_event_hook, Rtexture_create_from_pixels, Rtexture_update, Rimage_decode
-// Rpixels_free, Rwidget_set_user_handle, Rwidget_get_user_handle, Rwidget_set_destroy_callback
-// Rwidget_set_event_callback, Rwidget_set_drop_callback, Rtab_view_set_changed_callback
-// Rtab_view_set_close_callback, Rexpander_set_changed_callback, Rlabel_set_link_callback
-// Rbutton_set_clicked_callback, Rcheckbox_set_changed_callback, Rslider_set_changed_callback
-// Rtext_input_set_changed_callback, Rtext_input_set_committed_callback, Rspin_box_set_changed_callback
-// Rcombo_box_set_changed_callback, Rlist_view_set_virtual_items, Rlist_view_set_selection_changed_callback
-// Rlist_view_set_activated_callback, Rtree_item_set_user_handle, Rtree_item_get_user_handle
-// Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
+// Raction_bind, Raction_set_default_handler, Rclipboard_get_image, Rerror_get_last, Rerror_set_callback
+// Rwindow_get_frame_stats, Rwindow_set_icon, Rwindow_set_close_callback, Rwindow_set_resize_callback
+// Rwindow_set_drop_callback, Rwindow_set_user_handle, Rwindow_get_user_handle, Rwindow_get_native_handle
+// Rwindow_capture, Rwindow_inject_drop, Rwindow_set_event_hook, Rtexture_create_from_pixels, Rtexture_update
+// Rimage_decode, Rpixels_free, Rwidget_set_user_handle, Rwidget_get_user_handle
+// Rwidget_set_destroy_callback, Rwidget_set_event_callback, Rwidget_set_drop_callback
+// Rtab_view_set_changed_callback, Rtab_view_set_close_callback, Rexpander_set_changed_callback
+// Rlabel_set_link_callback, Rbutton_set_clicked_callback, Rcheckbox_set_changed_callback
+// Rslider_set_changed_callback, Rtext_input_set_changed_callback, Rtext_input_set_committed_callback
+// Rspin_box_set_changed_callback, Rcombo_box_set_changed_callback, Rlist_view_set_virtual_items
+// Rlist_view_set_selection_changed_callback, Rlist_view_set_activated_callback, Rtree_item_set_user_handle
+// Rtree_item_get_user_handle, Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
 // Rtree_view_set_context_callback, Rmenu_item_set_clicked_callback, Rtile_view_set_items
 // Rtile_view_set_drag_data_callback, Rtile_view_set_selection_changed_callback
 // Rtile_view_set_activated_callback, Rtile_view_set_context_callback, Rtext_editor_set_zoom_callback

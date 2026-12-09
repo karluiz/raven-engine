@@ -120,6 +120,16 @@ extern "C" {
 	 */
 	RAVEN_API void Rheader_bar_set_title_notch(Rid bar, int notch);
 	/**
+	 * @brief Texts of the tooltips of the window buttons. A button shows its
+	 * tooltip when the pointer rests on it and, under it, when the keyboard
+	 * focus comes to it. XML: MinimizeTooltip, MaximizeTooltip,
+	 * RestoreTooltip, CloseTooltip.
+	 * @param minimize,maximize,restore,close NULL: the default text
+	 * ("Minimize", "Maximize", "Restore", "Close"); "": no tooltip. `restore`
+	 * is the one of the maximize button while the window is maximized.
+	 */
+	RAVEN_API void Rheader_bar_set_button_tooltips(Rid bar, const char* minimize, const char* maximize, const char* restore, const char* close);
+	/**
 	 * @brief R_FALSE removes the background of the bar: for a header that
 	 * floats above the content (in an Overlay) or sits inside a glass panel.
 	 */

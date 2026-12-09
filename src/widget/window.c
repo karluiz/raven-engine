@@ -77,6 +77,14 @@ static void rvn_window_tooltip_hide(rvn_window_t* window) {
 		window->needs_paint = R_TRUE;
 	}
 	window->tooltip_widget = NULL;
+	window->tooltip_anchored = R_FALSE;
+	rvn_str_set(&window->tooltip_text, NULL);
+}
+
+/* The text the tooltip shows: the one of a part of the widget, else the one of the widget. */
+static const char* rvn_window_tooltip_text(const rvn_window_t* window) {
+	if (!window->tooltip_widget) return NULL;
+	return window->tooltip_text ? window->tooltip_text : window->tooltip_widget->tooltip;
 }
 
 static void rvn_window_tooltip_fire(Rid timer, void* user_data) {
@@ -84,11 +92,17 @@ static void rvn_window_tooltip_fire(Rid timer, void* user_data) {
 	RVN_UNUSED(timer);
 	if (!window) return;
 	window->tooltip_timer = R_INVALID_ID;
-	if (window->tooltip_widget && window->tooltip_widget->tooltip) {
+	if (rvn_window_tooltip_text(window)) {
 		window->tooltip_visible = R_TRUE;
 		memset(&window->tooltip_shown, 0, sizeof(window->tooltip_shown));
-		window->tooltip_x = window->mouse_x;
-		window->tooltip_y = window->mouse_y;
+		if (window->tooltip_anchored) {
+			/* (where it pops out from; the pointer takes over as soon as it moves) */
+			window->tooltip_x = window->tooltip_anchor.x + window->tooltip_anchor.w * 0.5f;
+			window->tooltip_y = window->tooltip_anchor.y + window->tooltip_anchor.h;
+		} else {
+			window->tooltip_x = window->mouse_x;
+			window->tooltip_y = window->mouse_y;
+		}
 		window->needs_paint = R_TRUE;
 	}
 }
@@ -96,15 +110,26 @@ static void rvn_window_tooltip_fire(Rid timer, void* user_data) {
 /* Arms the tooltip of the nearest widget with a tooltip text under the cursor. */
 static void rvn_window_tooltip_arm(rvn_window_t* window) {
 	rvn_widget_t* walk;
+	const char* part = NULL;
 	rvn_window_tooltip_hide(window);
 	for (walk = window->hover; walk; walk = walk->parent) {
 		if (walk->tooltip) break;
+		/* a part the widget paints itself: only for the widget the pointer is on, not through its children */
+		if (walk == window->hover && walk->cls->tooltip_at && window->mouse_inside) {
+			rvn_vec2_t origin = rvn_widget_origin(walk);
+			float x = window->mouse_x, y = window->mouse_y;
+			rvn_widget_to_virtual(walk, &x, &y);
+			part = walk->cls->tooltip_at(walk, x - origin.x, y - origin.y);
+			if (part && part[0]) break;
+			part = NULL;
+		}
 		if (walk->flags & RVN_WF_POPUP) {
 			walk = NULL;
 			break;
 		}
 	}
 	if (!walk) return;
+	if (part) rvn_str_set(&window->tooltip_text, part);
 	window->tooltip_widget = walk;
 	window->tooltip_timer = Rtimer_create(RVN_TOOLTIP_DELAY, R_FALSE, rvn_window_tooltip_fire,
 		(void*)(uintptr_t)window->id);
@@ -114,6 +139,20 @@ void rvn_window_rearm_tooltip(rvn_window_t* window) {
 	if (!window->dead) rvn_window_tooltip_arm(window);
 }
 
+void rvn_window_focus_tooltip(rvn_window_t* window, rvn_widget_t* widget, const char* text, rvn_rect_t rect) {
+	rvn_vec2_t origin;
+	if (window->dead) return;
+	rvn_window_tooltip_hide(window);
+	if (!text || !text[0]) return;
+	origin = rvn_widget_origin(widget);
+	rvn_str_set(&window->tooltip_text, text);
+	window->tooltip_widget = widget;
+	window->tooltip_anchored = R_TRUE;
+	window->tooltip_anchor = rvn_rect(origin.x + rect.x, origin.y + rect.y, rect.w, rect.h);
+	window->tooltip_timer = Rtimer_create(RVN_TOOLTIP_DELAY, R_FALSE, rvn_window_tooltip_fire,
+		(void*)(uintptr_t)window->id);
+}
+
 static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 	const char* text;
 	const char* line;
@@ -121,14 +160,14 @@ static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 	rvn_font_metrics_t metrics;
 	rvn_vec2_t size = rvn_window_size(window);
 	float font_size = RVN_THEME_METRIC(R_METRIC_FONT_SIZE);
-	float width = 0.0f, height, x, y, shown, opacity = painter->opacity;
+	float width = 0.0f, height, x, y, pivot_x, pivot_y, shown, opacity = painter->opacity;
 	uint32_t first_instance = painter->list->instance_count, first_command = painter->list->command_count;
 	int lines = 0;
 
-	if (!window->tooltip_visible || !window->tooltip_widget || !window->tooltip_widget->tooltip) return;
+	text = rvn_window_tooltip_text(window);
+	if (!window->tooltip_visible || !text) return;
 	shown = rvn_paint_spring_from(painter, &window->tooltip_shown, 1.0f, R_MOTION_BOUNCY);
 	painter->opacity *= rvn_clampf(shown * 2.0f, 0.0f, 1.0f);
-	text = window->tooltip_widget->tooltip;
 	font = rvn_font_resolve(R_INVALID_ID);
 	if (!font) return;
 	rvn_font_metrics(font, font_size, &metrics);
@@ -143,9 +182,21 @@ static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 	}
 	width += 16.0f;
 	height = metrics.line_height * (float)lines + 10.0f;
-	x = rvn_clampf(window->tooltip_x + 12.0f, 0.0f, rvn_maxf(0.0f, size.x - width));
-	y = window->tooltip_y + 20.0f;
-	if (y + height > size.y) y = window->tooltip_y - height - 6.0f;
+	if (window->tooltip_anchored) {
+		/* under what has the focus, centered, a little inside the window */
+		const rvn_rect_t anchor = window->tooltip_anchor;
+		x = rvn_clampf(floorf(anchor.x + (anchor.w - width) * 0.5f), 4.0f, rvn_maxf(4.0f, size.x - width - 4.0f));
+		y = anchor.y + anchor.h + 6.0f;
+		if (y + height > size.y) y = anchor.y - height - 6.0f;
+		pivot_x = anchor.x + anchor.w * 0.5f;
+		pivot_y = anchor.y + anchor.h;
+	} else {
+		x = rvn_clampf(window->tooltip_x + 12.0f, 0.0f, rvn_maxf(0.0f, size.x - width));
+		y = window->tooltip_y + 20.0f;
+		if (y + height > size.y) y = window->tooltip_y - height - 6.0f;
+		pivot_x = window->tooltip_x + 8.0f;
+		pivot_y = window->tooltip_y + 12.0f;
+	}
 	if (y < 0.0f) y = 0.0f;
 
 	if (g_rvn.theme.glass) {
@@ -175,10 +226,10 @@ static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 		if (!newline) break;
 		line = newline + 1;
 	}
-	/* pops out of the pointer */
+	/* pops out of the pointer, or of what has the focus */
 	painter->opacity = opacity;
 	rvn_drawlist_transform(painter->list, first_instance, first_command, 0.7f + 0.3f * shown, 0.7f + 0.3f * shown,
-		(window->tooltip_x + 8.0f) * painter->scale, (window->tooltip_y + 12.0f) * painter->scale, 0.0f, 0.0f, painter->clip);
+		pivot_x * painter->scale, pivot_y * painter->scale, 0.0f, 0.0f, painter->clip);
 }
 
 /* ---------------------------------------------------------------------------

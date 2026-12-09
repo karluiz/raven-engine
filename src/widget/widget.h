@@ -188,6 +188,12 @@ typedef struct rvn_widget_class_t {
 	 * itself or something inside it) gives it the keyboard focus. NULL: it does.
 	 */
 	int  (*click_focus)(rvn_widget_t* widget, rvn_widget_t* target);
+	/**
+	 * For a widget that paints parts of its own (the window buttons of a
+	 * header bar): the tooltip of the part at that point of the widget, or
+	 * NULL. Asked when the widget has no tooltip text of its own. NULL: none.
+	 */
+	const char* (*tooltip_at)(rvn_widget_t* widget, float x, float y);
 } rvn_widget_class_t;
 
 struct rvn_widget_t {
@@ -641,6 +647,11 @@ struct rvn_window_t {
 	Rid tooltip_timer;
 	int tooltip_visible;
 	float tooltip_x, tooltip_y;
+	/** Text of a part of the widget (tooltip_at, rvn_window_focus_tooltip); NULL: the tooltip of the widget. */
+	char* tooltip_text;
+	/** R_TRUE: shown under tooltip_anchor (the keyboard focus), not at the pointer. */
+	int tooltip_anchored;
+	rvn_rect_t tooltip_anchor;
 	RSpring tooltip_shown;
 
 	rvn_shortcut_t* shortcuts;
@@ -730,6 +741,13 @@ void rvn_window_open_popup(rvn_window_t* window, rvn_widget_t* root, rvn_widget_
 void rvn_window_close_popup(rvn_window_t* window, rvn_widget_t* root);
 /** The tooltip text of the widget under the pointer changed: the tooltip starts over. */
 void rvn_window_rearm_tooltip(rvn_window_t* window);
+/**
+ * The keyboard focus came to a part of `widget` (a window button of a header
+ * bar): its tooltip shows after the usual delay under `rect` (a rectangle of
+ * the widget), until a key, a button or the pointer says otherwise.
+ * `text` NULL or "": hides the tooltip.
+ */
+void rvn_window_focus_tooltip(rvn_window_t* window, rvn_widget_t* widget, const char* text, rvn_rect_t rect);
 /* ---- core/locale.c ---- */
 /** "@key" values of attributes: R_TRUE when handled (the result of the widget in *result). */
 int rvn_locale_attribute(rvn_widget_t* widget, const char* name, const char* value, int* result);

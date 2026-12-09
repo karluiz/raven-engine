@@ -227,6 +227,78 @@ static void test_header_variants(void) {
 	CHECK(!Rwindow_is_valid(window));
 }
 
+/*
+ * The window buttons have tooltips: under the pointer and, for the keyboard,
+ * under the button that has the focus. What shows cannot be read from here:
+ * this goes through every path with the timers running (texts of the
+ * application, none, the defaults; the bar or the window going away while a
+ * tooltip waits or shows).
+ */
+static void test_header_tooltips(void) {
+	Rid window = window_from(
+		"<Window Title=\"Tips\" Width=\"600\" Height=\"300\" CustomHeader=\"true\">"
+		"<VBox>"
+		"<HeaderBar Name=\"bar\" MinimizeTooltip=\"Minimise\" MaximizeTooltip=\"Maximise\" RestoreTooltip=\"Restore down\" CloseTooltip=\"\">"
+		"<Button Name=\"open\" Text=\"Open\" Tooltip=\"Open a file\"/>"
+		"</HeaderBar>"
+		"<Label Slot.Fill=\"1\">Body</Label>"
+		"</VBox></Window>");
+	Rid bar = Rwidget_find(window, "bar");
+	Rid open = Rwidget_find(window, "open");
+	float x, y, w, h;
+	double end;
+	int step;
+
+	Rwidget_get_rect(bar, &x, &y, &w, &h);
+	/* the bar has no tooltip of its own: the ones of the buttons are not its text */
+	CHECK_STR(Rwidget_get_tooltip(bar), "");
+
+	/* the pointer rests on minimize, goes to maximize, to close (no tooltip), to a child, and leaves */
+	for (step = 0; step < 5; step++) {
+		static const float at[5] = { 600.0f - 46.0f * 2.5f, 600.0f - 46.0f * 1.5f, 600.0f - 23.0f, 30.0f, 300.0f };
+		Rwindow_inject_mouse_move(window, at[step], step == 4 ? 200.0f : h * 0.5f);
+		end = Rget_time() + 0.75;
+		while (Rget_time() < end) Rwait_frame(0.02);
+		Rdraw_frame();
+		CHECK(Rwindow_is_valid(window));
+	}
+	CHECK_STR(Rwidget_get_tooltip(bar), "");
+	CHECK_STR(Rwidget_get_tooltip(open), "Open a file");
+
+	/* the keyboard: open, minimize, maximize (maximized with Enter while its tooltip waits), close */
+	for (step = 0; step < 4; step++) {
+		test_key(window, R_KEY_TAB, 0);
+		CHECK(Rwindow_get_focused_widget(window) == (step == 0 ? open : bar));
+		if (step == 2) {
+			test_key(window, R_KEY_ENTER, 0);
+			CHECK(Rwindow_is_maximized(window));
+			test_key(window, R_KEY_TAB, R_MOD_SHIFT);
+			test_key(window, R_KEY_TAB, 0);
+		}
+		end = Rget_time() + 0.75;
+		while (Rget_time() < end) Rwait_frame(0.02);
+		Rdraw_frame();
+	}
+	Rwindow_restore(window);
+
+	/* the texts by the API: NULL is the default, "" none */
+	Rheader_bar_set_button_tooltips(bar, NULL, "Bigger", NULL, "");
+	Rheader_bar_set_button_tooltips(bar, NULL, NULL, NULL, NULL);
+	EXPECT_ERRORS_BEGIN();
+	Rheader_bar_set_button_tooltips(open, "not", "a", "bar", NULL);
+	EXPECT_ERRORS_END(1);
+
+	/* a tooltip that waits under a button goes away with the bar, and one with the window */
+	test_key(window, R_KEY_TAB, R_MOD_SHIFT);
+	CHECK(Rwindow_get_focused_widget(window) == bar);
+	Rwidget_destroy(bar);
+	end = Rget_time() + 0.75;
+	while (Rget_time() < end) Rwait_frame(0.02);
+	Rdraw_frame();
+	CHECK(Rwindow_is_valid(window));
+	Rwindow_destroy(window);
+}
+
 /* ---------------------------------------------------------------------------
  *  Drag and drop
  * ------------------------------------------------------------------------- */
@@ -774,6 +846,7 @@ int main(void) {
 		return 1;
 	}
 	RUN(test_header_bar);
+	RUN(test_header_tooltips);
 	RUN(test_header_variants);
 	RUN(test_drop);
 	RUN(test_hit_test);

@@ -941,6 +941,7 @@ class RLanguageFlags(enum.IntFlag):
     R_LANGUAGE_IGNORE_CASE = 0x0020
     R_LANGUAGE_EMBEDS = 0x0040
     R_LANGUAGE_FORMATTED_TEXT = 0x0080
+    R_LANGUAGE_DIFF = 0x0100
 
 R_LANGUAGE_MARKUP = RLanguageFlags.R_LANGUAGE_MARKUP
 R_LANGUAGE_STYLE_SHEET = RLanguageFlags.R_LANGUAGE_STYLE_SHEET
@@ -950,6 +951,7 @@ R_LANGUAGE_INDENT_ON_COLON = RLanguageFlags.R_LANGUAGE_INDENT_ON_COLON
 R_LANGUAGE_IGNORE_CASE = RLanguageFlags.R_LANGUAGE_IGNORE_CASE
 R_LANGUAGE_EMBEDS = RLanguageFlags.R_LANGUAGE_EMBEDS
 R_LANGUAGE_FORMATTED_TEXT = RLanguageFlags.R_LANGUAGE_FORMATTED_TEXT
+R_LANGUAGE_DIFF = RLanguageFlags.R_LANGUAGE_DIFF
 
 class RToken(enum.IntEnum):
     """What a part of the text is, for the language of the editor (Rtext_editor_get_token)."""
@@ -968,6 +970,9 @@ class RToken(enum.IntEnum):
     R_TOKEN_STRONG = 0x03AC
     R_TOKEN_EMPHASIS = 0x03AD
     R_TOKEN_LINK = 0x03AE
+    R_TOKEN_INSERTED = 0x03AF
+    R_TOKEN_DELETED = 0x03B0
+    R_TOKEN_HUNK = 0x03B1
 
 R_TOKEN_TEXT = RToken.R_TOKEN_TEXT
 R_TOKEN_COMMENT = RToken.R_TOKEN_COMMENT
@@ -984,6 +989,9 @@ R_TOKEN_HEADING = RToken.R_TOKEN_HEADING
 R_TOKEN_STRONG = RToken.R_TOKEN_STRONG
 R_TOKEN_EMPHASIS = RToken.R_TOKEN_EMPHASIS
 R_TOKEN_LINK = RToken.R_TOKEN_LINK
+R_TOKEN_INSERTED = RToken.R_TOKEN_INSERTED
+R_TOKEN_DELETED = RToken.R_TOKEN_DELETED
+R_TOKEN_HUNK = RToken.R_TOKEN_HUNK
 
 class RMarkerKind(enum.IntEnum):
     """What a marker says about the text it underlines."""
@@ -2435,6 +2443,19 @@ def Rclipboard_get_text():
     return _r(_lib.Rclipboard_get_text())
 
 
+_lib.Rclipboard_get_image.argtypes = [ctypes.POINTER(ctypes.c_size_t)]
+_lib.Rclipboard_get_image.restype = ctypes.c_void_p
+
+
+def Rclipboard_get_image():
+    """Returns: An encoded image (PNG, JPEG, BMP, or TGA) from the clipboard,
+    allocated by Raven, or NULL when the clipboard has no supported image.
+    Release it with Rmemory_free. `data_size` may be NULL."""
+    data_size_ = ctypes.c_size_t()
+    result = _lib.Rclipboard_get_image(ctypes.byref(data_size_))
+    return (result, data_size_.value)
+
+
 _lib.Rerror_get_last.argtypes = [ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_int)]
 _lib.Rerror_get_last.restype = ctypes.c_int
 
@@ -2890,6 +2911,21 @@ _lib.Rwindow_get_focused_widget.restype = ctypes.c_uint32
 def Rwindow_get_focused_widget(window):
     """Widget that has the keyboard focus in the window, or R_INVALID_ID."""
     return _lib.Rwindow_get_focused_widget(window)
+
+
+_lib.Rwindow_focus_next.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rwindow_focus_next.restype = ctypes.c_int
+
+
+def Rwindow_focus_next(window, direction):
+    """Moves the keyboard focus along the Tab order, as the Tab key
+    (direction > 0) and Shift+Tab (direction <= 0) do: to the next or
+    previous focusable widget, around the ends, inside the dialog when one is
+    open. The focus ring shows, as after the key. Works whether or not Tab
+    navigation is enabled (Rwindow_set_tab_navigation), and from the event
+    callback of a widget that keeps the Tab key for itself.
+    Returns: R_FALSE when nothing can take the focus."""
+    return _lib.Rwindow_focus_next(window, direction)
 
 
 _lib.Rwindow_get_hovered_widget.argtypes = [ctypes.c_uint32]
@@ -3809,6 +3845,14 @@ def Rslot_set_fill(child, coefficient):
     _lib.Rslot_set_fill(child, coefficient)
 
 
+_lib.Rslot_get_fill.argtypes = [ctypes.c_uint32]
+_lib.Rslot_get_fill.restype = ctypes.c_float
+
+
+def Rslot_get_fill(child):
+    return _lib.Rslot_get_fill(child)
+
+
 _lib.Rslot_set_max_size.argtypes = [ctypes.c_uint32, ctypes.c_float]
 _lib.Rslot_set_max_size.restype = None
 
@@ -4074,6 +4118,19 @@ _lib.Rwidget_is_focused.restype = ctypes.c_int
 
 def Rwidget_is_focused(widget):
     return _lib.Rwidget_is_focused(widget)
+
+
+_lib.Rwidget_is_focus_visible.argtypes = [ctypes.c_uint32]
+_lib.Rwidget_is_focus_visible.restype = ctypes.c_int
+
+
+def Rwidget_is_focus_visible(widget):
+    """R_TRUE when the widget has the keyboard focus and the focus ring
+    shows: the focus was last moved with the keyboard (Tab), not with the
+    mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
+    What the widgets of Raven draw their own ring by; for a widget that draws
+    itself (Custom) to do the same."""
+    return _lib.Rwidget_is_focus_visible(widget)
 
 
 _lib.Rwidget_set_user_handle.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
@@ -4481,6 +4538,28 @@ _lib.Rscroll_box_set_scroll_both.restype = None
 def Rscroll_box_set_scroll_both(scroll_box, enabled):
     """R_TRUE also scrolls across the stacking direction when the content is too large."""
     _lib.Rscroll_box_set_scroll_both(scroll_box, enabled)
+
+
+_lib.Rscroll_box_set_keyboard_scroll.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rscroll_box_set_keyboard_scroll.restype = None
+
+
+def Rscroll_box_set_keyboard_scroll(scroll_box, enabled):
+    """R_TRUE: the box takes the keyboard focus (it becomes a stop of the
+    Tab key and shows the focus ring) and scrolls with the arrows, Page Up /
+    Page Down, Home / End and Space / Shift+Space. Tab only stops on it while
+    its content is larger than it. For content that is only read (a text, a
+    preview): a box of controls is walked by its controls.
+    Default: R_FALSE. XML: KeyboardScroll="true"."""
+    _lib.Rscroll_box_set_keyboard_scroll(scroll_box, enabled)
+
+
+_lib.Rscroll_box_get_keyboard_scroll.argtypes = [ctypes.c_uint32]
+_lib.Rscroll_box_get_keyboard_scroll.restype = ctypes.c_int
+
+
+def Rscroll_box_get_keyboard_scroll(scroll_box):
+    return _lib.Rscroll_box_get_keyboard_scroll(scroll_box)
 
 
 _lib.Rscroll_box_set_offset.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float]
@@ -6446,6 +6525,23 @@ def Rtext_editor_get_markdown(editor):
     return _lib.Rtext_editor_get_markdown(editor)
 
 
+_lib.Rtext_editor_set_live_markdown.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_set_live_markdown.restype = None
+
+
+def Rtext_editor_set_live_markdown(editor, enabled):
+    """R_TRUE renders non-caret Markdown lines with native inline presentation."""
+    _lib.Rtext_editor_set_live_markdown(editor, enabled)
+
+
+_lib.Rtext_editor_get_live_markdown.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_live_markdown.restype = ctypes.c_int
+
+
+def Rtext_editor_get_live_markdown(editor):
+    return _lib.Rtext_editor_get_live_markdown(editor)
+
+
 _lib.Rtext_editor_get_token.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
 _lib.Rtext_editor_get_token.restype = ctypes.c_int
 
@@ -6636,6 +6732,21 @@ def Rheader_bar_set_title_notch(bar, notch):
     """R_TRUE: the title sits in a dark tab hanging from the top edge of
     the bar (slanted sides, round bottom corners). XML: TitleStyle="Notch"."""
     _lib.Rheader_bar_set_title_notch(bar, notch)
+
+
+_lib.Rheader_bar_set_button_tooltips.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
+_lib.Rheader_bar_set_button_tooltips.restype = None
+
+
+def Rheader_bar_set_button_tooltips(bar, minimize, maximize, restore, close):
+    """Texts of the tooltips of the window buttons. A button shows its
+    tooltip when the pointer rests on it and, under it, when the keyboard
+    focus comes to it. XML: MinimizeTooltip, MaximizeTooltip,
+    RestoreTooltip, CloseTooltip.
+    minimize,maximize,restore,close NULL: the default text
+    ("Minimize", "Maximize", "Restore", "Close"); "": no tooltip. `restore`
+    is the one of the maximize button while the window is maximized."""
+    _lib.Rheader_bar_set_button_tooltips(bar, _s(minimize), _s(maximize), _s(restore), _s(close))
 
 
 _lib.Rheader_bar_set_background.argtypes = [ctypes.c_uint32, ctypes.c_int]

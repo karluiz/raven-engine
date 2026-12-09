@@ -940,6 +940,16 @@ namespace Raven
         /// and titles in bold: what will be formatted is seen while typing.
         /// </summary>
         R_LANGUAGE_FORMATTED_TEXT = 0x0080,
+        /// <summary>
+        /// A diff (a unified patch, as git and diff -u write it): each line is
+        /// one thing, told by its first characters. '+' an added line, '-' a
+        /// removed line, "@@" the header of a hunk, "diff ", "index ", "---"
+        /// and "+++" the header of a file, anything else context. Added and
+        /// removed lines also get a faint ground of their color over the whole
+        /// width of the editor. The words and the comments of the description
+        /// are not used.
+        /// </summary>
+        R_LANGUAGE_DIFF = 0x0100,
     }
 
     /// <summary>
@@ -980,6 +990,16 @@ namespace Raven
         R_TOKEN_STRONG = 0x03AC,
         R_TOKEN_EMPHASIS = 0x03AD,
         R_TOKEN_LINK = 0x03AE,
+        /// <summary>
+        /// A diff (the Diff language): an added line, a removed line, the header
+        /// of a hunk ("@@ -1,4 +1,6 @@"). Unless the theme gives them a color
+        /// (&lt;Syntax Inserted="..." Deleted="..." Hunk="..."/&gt;), they take
+        /// R_COLOR_SUCCESS, R_COLOR_DANGER and R_COLOR_LINK. The header of a
+        /// file ("diff ", "---", "+++") is R_TOKEN_COMMENT.
+        /// </summary>
+        R_TOKEN_INSERTED = 0x03AF,
+        R_TOKEN_DELETED = 0x03B0,
+        R_TOKEN_HUNK = 0x03B1,
     }
 
     /// <summary>
@@ -2583,6 +2603,14 @@ namespace Raven
         public static string Rclipboard_get_text() { return Text(Rclipboard_get_text_()); }
 
         /// <summary>
+        /// Returns: An encoded image (PNG, JPEG, BMP, or TGA) from the clipboard,
+        /// allocated by Raven, or NULL when the clipboard has no supported image.
+        /// Release it with Rmemory_free. `data_size` may be NULL.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr Rclipboard_get_image(out UIntPtr data_size);
+
+        /// <summary>
         /// Retrieves and clears the last recorded error.
         /// detail   Optional output: human-readable description.
         /// severity Optional output: severity of the error.
@@ -2832,6 +2860,18 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint Rwindow_get_focused_widget(uint window);
+
+        /// <summary>
+        /// Moves the keyboard focus along the Tab order, as the Tab key
+        /// (direction &gt; 0) and Shift+Tab (direction &lt;= 0) do: to the next or
+        /// previous focusable widget, around the ends, inside the dialog when one is
+        /// open. The focus ring shows, as after the key. Works whether or not Tab
+        /// navigation is enabled (Rwindow_set_tab_navigation), and from the event
+        /// callback of a widget that keeps the Tab key for itself.
+        /// Returns: R_FALSE when nothing can take the focus.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwindow_focus_next(uint window, int direction);
 
         /// <summary>
         /// Deepest widget under the cursor, or R_INVALID_ID.
@@ -3378,6 +3418,9 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rslot_set_fill(uint child, float coefficient);
 
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern float Rslot_get_fill(uint child);
+
         /// <summary>
         /// Upper bound of the slot along the panel direction. 0 = none. VBox, HBox.
         /// </summary>
@@ -3522,6 +3565,16 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rwidget_is_focused(uint widget);
+
+        /// <summary>
+        /// R_TRUE when the widget has the keyboard focus and the focus ring
+        /// shows: the focus was last moved with the keyboard (Tab), not with the
+        /// mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
+        /// What the widgets of Raven draw their own ring by; for a widget that draws
+        /// itself (Custom) to do the same.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rwidget_is_focus_visible(uint widget);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rwidget_set_user_handle(uint widget, IntPtr handle);
@@ -3768,6 +3821,20 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rscroll_box_set_scroll_both(uint scroll_box, int enabled);
+
+        /// <summary>
+        /// R_TRUE: the box takes the keyboard focus (it becomes a stop of the
+        /// Tab key and shows the focus ring) and scrolls with the arrows, Page Up /
+        /// Page Down, Home / End and Space / Shift+Space. Tab only stops on it while
+        /// its content is larger than it. For content that is only read (a text, a
+        /// preview): a box of controls is walked by its controls.
+        /// Default: R_FALSE. XML: KeyboardScroll="true".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rscroll_box_set_keyboard_scroll(uint scroll_box, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rscroll_box_get_keyboard_scroll(uint scroll_box);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rscroll_box_set_offset(uint scroll_box, float x, float y);
@@ -4828,6 +4895,15 @@ namespace Raven
         public static extern int Rtext_editor_get_markdown(uint editor);
 
         /// <summary>
+        /// R_TRUE renders non-caret Markdown lines with native inline presentation.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_set_live_markdown(uint editor, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_live_markdown(uint editor);
+
+        /// <summary>
         /// What the language of the editor makes of the character at a
         /// position: the colors come from it. R_TOKEN_TEXT without a language.
         /// </summary>
@@ -4941,6 +5017,18 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rheader_bar_set_title_notch(uint bar, int notch);
+
+        /// <summary>
+        /// Texts of the tooltips of the window buttons. A button shows its
+        /// tooltip when the pointer rests on it and, under it, when the keyboard
+        /// focus comes to it. XML: MinimizeTooltip, MaximizeTooltip,
+        /// RestoreTooltip, CloseTooltip.
+        /// minimize,maximize,restore,close NULL: the default text
+        /// ("Minimize", "Maximize", "Restore", "Close"); "": no tooltip. `restore`
+        /// is the one of the maximize button while the window is maximized.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rheader_bar_set_button_tooltips(uint bar, [MarshalAs(UnmanagedType.LPUTF8Str)] string minimize, [MarshalAs(UnmanagedType.LPUTF8Str)] string maximize, [MarshalAs(UnmanagedType.LPUTF8Str)] string restore, [MarshalAs(UnmanagedType.LPUTF8Str)] string close);
 
         /// <summary>
         /// R_FALSE removes the background of the bar: for a header that
