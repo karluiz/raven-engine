@@ -355,6 +355,15 @@ void Rscroll_box_scroll_to_end(Rid id) {
 	rvn_scroll_box_apply(widget);
 }
 
+void Rscroll_box_skip_motion(Rid id) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_SCROLL_BOX);
+	rvn_scroll_box_t* box = (rvn_scroll_box_t*)widget;
+	rvn_scroll_box_sync(widget);
+	rvn_spring_set(&box->main_bar.shown, box->main_bar.offset);
+	rvn_spring_set(&box->cross_bar.shown, box->cross_bar.offset);
+	rvn_widget_invalidate_paint(widget);
+}
+
 void Rwidget_scroll_into_view(Rid id) {
 	rvn_widget_t* ancestor;
 	rvn_widget_t* target;

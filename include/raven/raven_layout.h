@@ -135,6 +135,13 @@ extern "C" {
 	RAVEN_API void Rscroll_box_set_offset(Rid scroll_box, float x, float y);
 	RAVEN_API void Rscroll_box_get_offset(Rid scroll_box, float* x, float* y);
 	RAVEN_API void Rscroll_box_scroll_to_end(Rid scroll_box);
+	/**
+	 * @brief Draws the box at its offset from the next frame on, without the
+	 * glide that scrolling otherwise shows. For a view whose content was
+	 * replaced (another document, another conversation): moving to where it
+	 * is read is not a scroll the reader should watch.
+	 */
+	RAVEN_API void Rscroll_box_skip_motion(Rid scroll_box);
 	/** @brief Scrolls every ScrollBox above the widget so that the widget is visible. */
 	RAVEN_API void Rwidget_scroll_into_view(Rid widget);
 

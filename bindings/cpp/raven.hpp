@@ -1012,6 +1012,7 @@ public:
 	void get_offset(float* x, float* y) const { Rscroll_box_get_offset(id_, x, y); }
 
 	void scroll_to_end() const { Rscroll_box_scroll_to_end(id_); }
+	void skip_motion() const { Rscroll_box_skip_motion(id_); }
 };
 
 class Splitter : public Widget {
