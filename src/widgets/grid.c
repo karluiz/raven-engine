@@ -250,6 +250,11 @@ static void rvn_uniform_grid_cell(const rvn_uniform_grid_t* grid, uint32_t visib
 	}
 }
 
+/* A child placed by its slot may cover several cells; flowing children take one each. */
+static uint32_t rvn_uniform_grid_span(const rvn_uniform_grid_t* grid, int span) {
+	return grid->flow_columns > 0 || span < 1 ? 1u : (uint32_t)span;
+}
+
 static rvn_vec2_t rvn_uniform_grid_measure(rvn_widget_t* widget) {
 	rvn_uniform_grid_t* grid = (rvn_uniform_grid_t*)widget;
 	uint32_t i, visible = 0;
@@ -266,8 +271,8 @@ static rvn_vec2_t rvn_uniform_grid_measure(rvn_widget_t* widget) {
 		grid->cell.x = rvn_maxf(grid->cell.x, size.x);
 		grid->cell.y = rvn_maxf(grid->cell.y, size.y);
 		rvn_uniform_grid_cell(grid, visible++, child, &column, &row);
-		grid->columns = rvn_maxu(grid->columns, column + 1);
-		grid->rows = rvn_maxu(grid->rows, row + 1);
+		grid->columns = rvn_maxu(grid->columns, column + rvn_uniform_grid_span(grid, child->slot.column_span));
+		grid->rows = rvn_maxu(grid->rows, row + rvn_uniform_grid_span(grid, child->slot.row_span));
 	}
 	if (grid->columns == 0) return rvn_vec2(0.0f, 0.0f);
 	return rvn_vec2(grid->cell.x * (float)grid->columns + grid->spacing * (float)(grid->columns - 1),
@@ -285,11 +290,15 @@ static void rvn_uniform_grid_arrange(rvn_widget_t* widget) {
 	cell_h = (widget->rect.h - grid->spacing * (float)(grid->rows - 1)) / (float)grid->rows;
 	for (i = 0; i < widget->child_count; i++) {
 		rvn_widget_t* child = widget->children[i];
-		uint32_t column, row;
+		uint32_t column, row, columns_spanned, rows_spanned;
 		if (rvn_widget_collapsed(child)) continue;
 		rvn_uniform_grid_cell(grid, visible++, child, &column, &row);
+		columns_spanned = rvn_uniform_grid_span(grid, child->slot.column_span);
+		rows_spanned = rvn_uniform_grid_span(grid, child->slot.row_span);
 		rvn_widget_arrange_slot(child, rvn_rect((cell_w + grid->spacing) * (float)column,
-			(cell_h + grid->spacing) * (float)row, rvn_maxf(cell_w, 0.0f), rvn_maxf(cell_h, 0.0f)));
+			(cell_h + grid->spacing) * (float)row,
+			rvn_maxf(cell_w * (float)columns_spanned + grid->spacing * (float)(columns_spanned - 1), 0.0f),
+			rvn_maxf(cell_h * (float)rows_spanned + grid->spacing * (float)(rows_spanned - 1), 0.0f)));
 	}
 }
 

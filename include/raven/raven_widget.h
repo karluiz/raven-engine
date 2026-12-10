@@ -253,6 +253,7 @@ extern "C" {
 
 	/** @brief Cell of the child. Grid, UniformGrid. */
 	RAVEN_API void Rslot_set_grid(Rid child, int column, int row);
+	/** @brief Cells the child covers. Grid; UniformGrid when the child is placed by its slot (no Columns). */
 	RAVEN_API void Rslot_set_grid_span(Rid child, int column_span, int row_span);
 
 	/**

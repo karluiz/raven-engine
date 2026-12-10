@@ -10,7 +10,7 @@
  *   -------------  ----------------------------------------------------------
  *   VBox / HBox    padding, halign, valign, auto / fill, max size
  *   Grid           padding, halign, valign, grid cell, grid span
- *   UniformGrid    padding, halign, valign, grid cell
+ *   UniformGrid    padding, halign, valign, grid cell, grid span (cells given by the slot)
  *   Overlay        padding, halign, valign
  *   Border         padding, halign, valign                   (single child)
  *   SizeBox        padding, halign, valign                   (single child)
