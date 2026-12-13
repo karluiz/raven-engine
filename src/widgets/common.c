@@ -647,9 +647,14 @@ void rvn_scrollbar_paint(rvn_scrollbar_t* bar, const rvn_widget_t* widget, RPain
 		rvn_paint_part(painter, thumb, &grip);
 		return;
 	}
-	if (rvn_widget_glass(widget)) {
-		/* no track: a thin capsule over the content, thicker under the pointer, gone when nothing moves */
-		int active = hot || (widget->flags & RVN_WF_HOVERED) || rvn_spring_moving(&bar->shown, bar->offset);
+	if (rvn_widget_glass(widget) || g_rvn.overlay_scrollbars) {
+		/* no track: a thin capsule over the content, thicker under the pointer; it shows while the
+		 * content moves (or the pointer is on it, to grab it) and fades out a moment after */
+		const double now = rvn_clock_seconds();
+		int active;
+		if (bar->dragging || rvn_spring_moving(&bar->shown, bar->offset)) bar->moved_at = now;
+		active = hot || now - bar->moved_at < 0.8;
+		if (active && !hot) rvn_paint_keep_animating(painter);
 		float visible = rvn_clampf(rvn_paint_spring(painter, &bar->fade, active ? 1.0f : 0.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
 		float slim = hot ? 1.0f : 2.0f;
 		if (visible < 0.02f) return;

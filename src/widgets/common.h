@@ -552,6 +552,8 @@ typedef struct rvn_scrollbar_t {
 	RSpring shown;
 	/** Glass themes: the thumb only shows while the content moves or the pointer is near. */
 	RSpring fade;
+	/** When the content last moved (rvn_clock_seconds): an overlay thumb stays a moment after. */
+	double moved_at;
 	/** Windows: the hairline widens to a thumb over its track while the pointer is on it. */
 	RSpring expand;
 	/** What a finger moved that did not make a whole unit yet (rvn_scrollbar_pan). */

@@ -134,6 +134,16 @@ void Rspring_set(RSpring* spring, float value) {
  *  Settings
  * ------------------------------------------------------------------------- */
 
+void Rset_overlay_scrollbars(int enabled) {
+	RVN_API_GUARD_VOID();
+	g_rvn.overlay_scrollbars = enabled != 0;
+	rvn_repaint_all_windows();
+}
+
+int Rget_overlay_scrollbars(void) {
+	return g_rvn.overlay_scrollbars;
+}
+
 void Rset_animations_enabled(int enabled) {
 	RVN_API_GUARD_VOID();
 	g_rvn.animations_disabled = !enabled;

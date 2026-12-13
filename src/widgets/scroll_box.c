@@ -72,7 +72,8 @@ static void rvn_scroll_box_arrange(rvn_widget_t* widget) {
 	float cross_size, position;
 	uint32_t i;
 
-	/* a visible scrollbar takes its thickness from the other axis */
+	/* a visible scrollbar takes its thickness from the other axis; an overlay one takes nothing */
+	if (g_rvn.overlay_scrollbars) bar_size = 0.0f;
 	if (content.x > view_main + 0.5f) view_cross -= bar_size;
 	if (box->scroll_both && content.y > view_cross + 0.5f) {
 		view_main -= bar_size;

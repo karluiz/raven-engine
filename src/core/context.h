@@ -262,6 +262,8 @@ typedef struct rvn_context_t {
 
 	/* animations (widget/anim.c) */
 	int animations_disabled;
+	/** Scrollbars only while the content moves (Rset_overlay_scrollbars): drawn over it, taking no room. */
+	int overlay_scrollbars;
 	/** Multiplies the time of the animations; 0 = 1. */
 	float animation_speed;
 	/** When positive, every frame advances the animations by this many seconds, whatever the clock says. */

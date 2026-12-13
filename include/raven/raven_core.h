@@ -416,6 +416,16 @@ extern "C" {
 	RAVEN_API void Rset_animations_enabled(int enabled);
 	RAVEN_API int Rget_animations_enabled(void);
 
+	/**
+	 * @brief R_TRUE: the scrollbars of every theme show only while their content
+	 * moves (and while the pointer is on their thumb, to grab it), fading out a
+	 * moment after, drawn over the content; a scroll box then takes no room for
+	 * them, so its content never re-wraps when they come and go. The glass
+	 * themes always behave so. Default R_FALSE.
+	 */
+	RAVEN_API void Rset_overlay_scrollbars(int enabled);
+	RAVEN_API int Rget_overlay_scrollbars(void);
+
 	/** @brief Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion. */
 	RAVEN_API void Rset_animation_speed(float speed);
 	RAVEN_API float Rget_animation_speed(void);
