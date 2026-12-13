@@ -675,6 +675,16 @@ extern "C" {
 	typedef int (*RListItemColorCallback)(Rid list_view, int index, float* r, float* g, float* b, float* a, void* user_data);
 	RAVEN_API void Rlist_view_set_item_color_callback(Rid list_view, RListItemColorCallback callback, void* user_data);
 
+	/**
+	 * Puts an icon before the text of rows (the kind of a row): the list asks
+	 * for the texture of each row it draws and paints it `size` units square,
+	 * in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+	 * white icon follows the theme. Return R_INVALID_ID for a row without one;
+	 * every row keeps the room so the texts line up. NULL removes the icons.
+	 */
+	typedef Rid (*RListItemIconCallback)(Rid list_view, int index, void* user_data);
+	RAVEN_API void Rlist_view_set_item_icon_callback(Rid list_view, RListItemIconCallback callback, float size, float opacity, void* user_data);
+
 	/** @brief Selects a row. -1 selects nothing. */
 	RAVEN_API void Rlist_view_set_selected(Rid list_view, int index);
 	RAVEN_API int Rlist_view_get_selected(Rid list_view);

@@ -24,6 +24,11 @@ typedef struct rvn_list_view_t {
 	/* the color of the text of a row, asked of the application (NULL: the theme's) */
 	RListItemColorCallback color_callback;
 	void* color_user;
+	/* an icon before the text of a row, asked of the application (NULL: none) */
+	RListItemIconCallback icon_callback;
+	void* icon_user;
+	float icon_size;
+	float icon_opacity;
 
 	int selected;
 	int hot;
@@ -66,6 +71,22 @@ static rvn_color_t rvn_list_color(rvn_list_view_t* list, int index, rvn_color_t 
 	float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
 	if (!list->color_callback || !list->color_callback(list->base.id, index, &r, &g, &b, &a, list->color_user)) return fallback;
 	return a > 0.0f ? rvn_rgba(r, g, b, a) : fallback;
+}
+
+/*
+ * The icon of a row, drawn in the color of its text at the opacity asked for, and where the
+ * text then starts. With an icon callback every row keeps the room, icon or not, so the
+ * texts line up.
+ */
+static float rvn_list_paint_icon(RPainter* painter, rvn_list_view_t* list, int index, rvn_rect_t line, float x, rvn_color_t color) {
+	Rid texture;
+	if (!list->icon_callback) return x;
+	texture = list->icon_callback(list->base.id, index, list->icon_user);
+	if (texture != R_INVALID_ID) {
+		rvn_paint_image(painter, rvn_rect(x, floorf(line.y + (line.h - list->icon_size) * 0.5f), list->icon_size, list->icon_size),
+			texture, NULL, rvn_color_fade(color, list->icon_opacity), 0.0f);
+	}
+	return x + list->icon_size + 8.0f;
 }
 
 static float rvn_list_row_height(const rvn_widget_t* widget) {
@@ -172,9 +193,12 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 			rvn_color_t color;
 			if (i != list->selected && (states & RVN_STATE_HOVERED)) rvn_platform_paint_item(painter, widget, line, states, RVN_ITEM_LIST, 0.0f);
 			color = rvn_platform_item_foreground(widget, states | (i == list->selected ? RVN_STATE_SELECTED : 0), RVN_ITEM_LIST);
-			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-				rvn_rect(line.x + 11.0f, line.y, rvn_maxf(0.0f, line.w - 22.0f), line.h), 0.0f, rvn_list_text(list, i), -1,
-				rvn_list_color(list, i, rvn_color_a(color) ? color : text));
+			color = rvn_list_color(list, i, rvn_color_a(color) ? color : text);
+			{
+				float x = rvn_list_paint_icon(painter, list, i, line, line.x + 11.0f, color);
+				rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
+					rvn_rect(x, line.y, rvn_maxf(0.0f, line.x + line.w - 11.0f - x), line.h), 0.0f, rvn_list_text(list, i), -1, color);
+			}
 		}
 		rvn_paint_pop_clip(painter);
 		rvn_scrollbar_paint(&list->bar, widget, painter, rvn_list_track(widget), R_TRUE,
@@ -202,8 +226,12 @@ static void rvn_list_view_paint(rvn_widget_t* widget, RPainter* painter) {
 		} else if (i == list->hot && (widget->flags & RVN_WF_HOVERED) && painter->enabled) {
 			rvn_list_paint_row(painter, widget, line, rvn_widget_color(widget, R_COLOR_ROW_HOVERED));
 		}
-		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-			rvn_rect(line.x + padding, line.y, rvn_maxf(0.0f, line.w - padding * 2.0f), row), 0.0f, rvn_list_text(list, i), -1, rvn_list_color(list, i, text));
+		{
+			rvn_color_t color = rvn_list_color(list, i, text);
+			float x = rvn_list_paint_icon(painter, list, i, line, line.x + padding, color);
+			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
+				rvn_rect(x, line.y, rvn_maxf(0.0f, line.x + line.w - padding - x), row), 0.0f, rvn_list_text(list, i), -1, color);
+		}
 	}
 	rvn_paint_pop_clip(painter);
 	rvn_scrollbar_paint(&list->bar, widget, painter, rvn_list_track(widget), R_TRUE,
@@ -435,6 +463,17 @@ void Rlist_view_set_item_color_callback(Rid id, RListItemColorCallback callback,
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_LIST_VIEW);
 	((rvn_list_view_t*)widget)->color_callback = callback;
 	((rvn_list_view_t*)widget)->color_user = user_data;
+	rvn_widget_invalidate_paint(widget);
+}
+
+void Rlist_view_set_item_icon_callback(Rid id, RListItemIconCallback callback, float size, float opacity, void* user_data) {
+	rvn_list_view_t* list;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_LIST_VIEW);
+	list = (rvn_list_view_t*)widget;
+	list->icon_callback = callback;
+	list->icon_user = user_data;
+	list->icon_size = size > 0.0f ? size : 16.0f;
+	list->icon_opacity = opacity > 0.0f ? rvn_minf(opacity, 1.0f) : 1.0f;
 	rvn_widget_invalidate_paint(widget);
 }
 
