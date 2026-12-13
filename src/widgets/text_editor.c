@@ -5719,6 +5719,14 @@ int Rtext_editor_get_marker_count(Rid id) {
 	return (int)ed->marker_count;
 }
 
+void rvn_text_editor_swap_font(rvn_widget_t* widget, Rid from, Rid to) {
+	rvn_text_editor_t* ed = (rvn_text_editor_t*)widget;
+	if (ed->font == from) {
+		ed->font = to;
+		rvn_ed_relayout(ed);
+	}
+}
+
 void Rtext_editor_set_font(Rid id, Rid font, float size) {
 	RVN_EDITOR_VOID(ed, id);
 	ed->font = font;

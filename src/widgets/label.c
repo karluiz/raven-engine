@@ -729,6 +729,16 @@ const char* Rlabel_get_text(Rid id) {
 	return ((rvn_label_t*)widget)->text ? ((rvn_label_t*)widget)->text : "";
 }
 
+void rvn_label_swap_font(rvn_widget_t* widget, Rid from, Rid to) {
+	rvn_label_t* label = (rvn_label_t*)widget;
+	if (label->font == from) label->font = to;
+	if (label->md) {
+		/* (its code spans use the fixed-width font: the Markdown is laid out again) */
+		rvn_md_free(label->md);
+		label->md = NULL;
+	}
+}
+
 void Rlabel_set_font(Rid id, Rid font) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
 	if (font != R_INVALID_ID && !Rfont_is_valid(font)) {

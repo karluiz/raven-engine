@@ -8,6 +8,7 @@
 #include "bidi.h"
 #include "renderer.h"
 #include "../core/context.h"
+#include "../widgets/common.h"
 #include "../core/lfmap.h"
 
 #define RVN_ATLAS_SIZE 1024
@@ -571,6 +572,7 @@ void rvn_fonts_init(void) {
 	/* the fixed-width font of the text editors; characters it lacks come from the default font */
 	font = rvn_font_create((uint8_t*)(uintptr_t)rvn_mono_font_data, rvn_mono_font_size, R_FALSE);
 	g_rvn.mono_font = font ? font->id : R_INVALID_ID;
+	g_rvn.mono_embedded = g_rvn.mono_font;
 	if (font) font->fallback = g_rvn.default_font;
 }
 
@@ -971,7 +973,7 @@ void Rfont_destroy(Rid id) {
 		rvn_error(R_ERROR_INVALID_ID, R_SEVERITY_ERROR, "Rfont_destroy: invalid font");
 		return;
 	}
-	if (id == g_rvn.default_font || id == g_rvn.mono_font) {
+	if (id == g_rvn.default_font || id == g_rvn.mono_font || id == g_rvn.mono_embedded) {
 		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_WARNING, "Rfont_destroy: the built-in fonts cannot be deleted");
 		return;
 	}
@@ -1051,6 +1053,30 @@ Rid Rfont_get_default(void) {
 
 Rid Rfont_get_monospace(void) {
 	return g_rvn.initialized ? g_rvn.mono_font : R_INVALID_ID;
+}
+
+void Rfont_set_monospace(Rid font) {
+	Rid previous, next;
+	uint32_t i;
+	RVN_API_GUARD_VOID();
+	next = font == R_INVALID_ID ? g_rvn.mono_embedded : font;
+	if (!rvn_pool_get(&g_rvn.fonts, next)) {
+		rvn_error(R_ERROR_INVALID_ID, R_SEVERITY_ERROR, "Rfont_set_monospace: invalid font");
+		return;
+	}
+	previous = g_rvn.mono_font;
+	if (previous == next) return;
+	g_rvn.mono_font = next;
+	/* what wore the fixed-width font (Font="monospace", a code editor) wears the new one */
+	for (i = 0; i < g_rvn.widgets.used; i++) {
+		rvn_widget_t* widget = (rvn_widget_t*)rvn_pool_at(&g_rvn.widgets, i);
+		if (!widget) continue;
+		if (widget->font_own == previous) widget->font_own = next;
+		if (widget->cls->type == R_WIDGET_LABEL) rvn_label_swap_font(widget, previous, next);
+		else if (widget->cls->type == R_WIDGET_TEXT_EDITOR) rvn_text_editor_swap_font(widget, previous, next);
+		rvn_widget_invalidate_layout(widget);
+	}
+	rvn_repaint_all_windows();
 }
 
 void Rfont_set_fallback(Rid id, Rid fallback) {

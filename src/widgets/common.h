@@ -365,6 +365,9 @@ void rvn_mermaid_layout(struct rvn_mm_t* mm, Rid font, float size, Rid* bold);
 void rvn_mermaid_colors(const rvn_widget_t* widget, const struct rvn_mm_t* mm, rvn_color_t* colors);
 /** Paints a laid out diagram with its top left corner at (x, y), at a scale. */
 void rvn_mermaid_paint(const struct rvn_mm_t* mm, RPainter* painter, float x, float y, float scale, const rvn_color_t* colors, Rid font, Rid bold);
+/** Rfont_set_monospace: a label or a text editor that wore `from` wears `to` (widgets/label.c, text_editor.c). */
+void rvn_label_swap_font(rvn_widget_t* widget, Rid from, Rid to);
+void rvn_text_editor_swap_font(rvn_widget_t* widget, Rid from, Rid to);
 /** Closes PDFium when a PdfView opened it (widgets/pdf_view.c). */
 void rvn_pdf_shutdown(void);
 /** Releases what the file dialogs remember (widgets/dialogs.c). */

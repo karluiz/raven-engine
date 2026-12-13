@@ -58,6 +58,13 @@ extern "C" {
 	 * characters), used by default by the text editors. In XML: Font="monospace".
 	 */
 	RAVEN_API Rid Rfont_get_monospace(void);
+	/**
+	 * @brief Makes `font` the fixed-width font: what Font="monospace" names, the
+	 * default of code editors and of code in Markdown. What already wore the
+	 * previous one wears this one at once. R_INVALID_ID goes back to the
+	 * embedded Roboto Mono. Give the font a fallback for characters it lacks.
+	 */
+	RAVEN_API void Rfont_set_monospace(Rid font);
 
 	/**
 	 * @brief Font used for the characters missing from `font` (symbols, icons,

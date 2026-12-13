@@ -307,6 +307,8 @@ typedef struct rvn_context_t {
 	Rid* icons;
 	Rid default_font;
 	Rid mono_font;
+	/** The embedded fixed-width font, whatever Rfont_set_monospace chose (never deleted). */
+	Rid mono_embedded;
 	char* clipboard;
 	char* xml_base_path;
 } rvn_context_t;
