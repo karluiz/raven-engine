@@ -19,6 +19,8 @@ typedef struct rvn_label_t {
 	int wrap_chosen;
 	/** Width received at the last arrange, used to wrap; 0 before the first one. */
 	float wrap_width;
+	/** One line that takes the room it is given and ends in "…" when it does not fit (Rlabel_set_ellipsis). */
+	int ellipsis;
 
 	int markdown;
 	/** The ```mermaid blocks of the Markdown are shown as code, not as diagrams (Rlabel_set_mermaid). */
@@ -169,6 +171,10 @@ static rvn_vec2_t rvn_label_measure(rvn_widget_t* widget) {
 	if (!font) return rvn_vec2(0.0f, 0.0f);
 	if (label->markdown) return rvn_md_layout(rvn_label_md(label), widget, label->font, size, wraps ? label->wrap_width : 0.0f);
 	rvn_font_metrics(font, size, &metrics);
+	if (label->ellipsis && !wraps) {
+		/* it asks only for the room of the "…": the rest is what the parent gives it (Slot.Fill) */
+		return rvn_vec2(ceilf(rvn_text_width(font, size, "\xE2\x80\xA6", -1)), ceilf(metrics.line_height));
+	}
 	lines = rvn_label_lines(label, font, size, wraps ? label->wrap_width : 0.0f, &width, NULL, NULL);
 	/* a wrapped label keeps the width it was given, or it would be re-wrapped
 	 * narrower and narrower by a parent that sizes it to its content */
@@ -427,6 +433,27 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 	paint.to = rvn_label_sel_to(label);
 	paint.selection = rvn_widget_color(widget, R_COLOR_SELECTION);
 
+	if (label->ellipsis && !rvn_label_wraps(label)) {
+		/* the first line, cut where it stops fitting and closed with "…" */
+		const char* text = label->text;
+		int length = (int)strcspn(text, "\n");
+		float width = rvn_text_width(font, paint.size, text, length);
+		if (width > widget->rect.w + 0.5f) {
+			const char* mark = "\xE2\x80\xA6";
+			float room = rvn_maxf(0.0f, widget->rect.w - rvn_text_width(font, paint.size, mark, -1));
+			int fit = rvn_text_offset_at(font, paint.size, text, length, room);
+			/* (never in the middle of a character, and no space left before the mark) */
+			while (fit > 0 && ((unsigned char)text[fit] & 0xC0) == 0x80) fit--;
+			while (fit > 0 && text[fit - 1] == ' ') fit--;
+			if (fit > 0 && rvn_text_width(font, paint.size, text, fit) > room) fit--;
+			while (fit > 0 && ((unsigned char)text[fit] & 0xC0) == 0x80) fit--;
+			rvn_paint_push_clip(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h));
+			rvn_paint_text(painter, label->font, paint.size, 0.0f, 0.0f, text, fit, color);
+			rvn_paint_text(painter, label->font, paint.size, rvn_text_width(font, paint.size, text, fit), 0.0f, mark, -1, color);
+			rvn_paint_pop_clip(painter);
+			return;
+		}
+	}
 	if (clipped) rvn_paint_push_clip(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h));
 	rvn_label_lines(label, font, paint.size, rvn_label_wraps(label) ? widget->rect.w : 0.0f, NULL, rvn_label_paint_line, &paint);
 	if (clipped) rvn_paint_pop_clip(painter);
@@ -634,6 +661,10 @@ static int rvn_label_set_attribute(rvn_widget_t* widget, const char* name, const
 		else if (rvn_stricmp(value, "Center") == 0) label->align = R_TEXT_ALIGN_CENTER;
 		else if (rvn_stricmp(value, "Right") == 0) label->align = R_TEXT_ALIGN_RIGHT;
 		else return R_FALSE;
+	} else if (RVN_ATTR("Ellipsis")) {
+		if (!rvn_parse_bool(value, &label->ellipsis)) return R_FALSE;
+		rvn_widget_invalidate_layout(widget);
+		return R_TRUE;
 	} else if (RVN_ATTR("Wrap")) {
 		if (!rvn_parse_bool(value, &label->wrap)) return R_FALSE;
 		label->wrap_chosen = R_TRUE;
@@ -722,6 +753,12 @@ void Rlabel_set_text_align(Rid id, RTextAlign align) {
 	}
 	((rvn_label_t*)widget)->align = align;
 	rvn_widget_invalidate_paint(widget);
+}
+
+void Rlabel_set_ellipsis(Rid id, int ellipsis) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
+	((rvn_label_t*)widget)->ellipsis = ellipsis != 0;
+	rvn_widget_invalidate_layout(widget);
 }
 
 void Rlabel_set_wrap(Rid id, int wrap) {

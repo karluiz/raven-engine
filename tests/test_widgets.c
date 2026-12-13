@@ -991,6 +991,26 @@ static int consume_event(Rid widget, const REvent* event, void* user_data) {
 	return event->type == R_EVENT_MOUSE_DOWN;
 }
 
+static void test_label_ellipsis(void) {
+	Rid box = column();
+	Rid row = Rwidget_add_child(box, Rwidget_create(R_WIDGET_HBOX));
+	Rid head = Rwidget_add_child(row, Rlabel_create("Verb"));
+	Rid tail = Rwidget_add_child(row, Rlabel_create("T+00:04 \xC2\xB7 Connected \xC2\xB7 waiting for the agent to answer the question it was asked"));
+	float x, y, w, h, dw, dh;
+	Rwidget_set_size(row, 200.0f, -1.0f);
+	Rslot_set_halign(row, R_HALIGN_LEFT);
+	Rslot_set_fill(tail, 1.0f);
+	Rlabel_set_ellipsis(tail, R_TRUE);
+	Rwidget_get_rect(tail, &x, &y, &w, &h);
+	Rwidget_get_desired_size(tail, &dw, &dh);
+	/* it asks for the room of the mark only, and takes what is left of the row */
+	CHECK(dw > 0.0f && dw < 20.0f);
+	CHECK(x + w <= 200.0f + 0.5f);
+	CHECK(w > 100.0f);
+	CHECK(h > 0.0f);
+	(void)head;
+}
+
 static void test_scroll_box_keyboard(void) {
 	Rid box = column();
 	Rid scroll = Rwidget_add_child(box, Rwidget_create(R_WIDGET_SCROLL_BOX));
@@ -1712,6 +1732,7 @@ int main(void) {
 	RUN(test_shortcut_hints);
 	RUN(test_tabs_and_expander);
 	RUN(test_scroll_box_keyboard);
+	RUN(test_label_ellipsis);
 	RUN(test_tab_close_changed);
 	RUN(test_deletion_and_events);
 	RUN(test_set_content_descendant);

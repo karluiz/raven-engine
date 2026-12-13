@@ -295,6 +295,13 @@ extern "C" {
 	RAVEN_API void Rlabel_set_text_align(Rid label, RTextAlign align);
 	/** @brief R_TRUE wraps the text on the width given by the parent. */
 	RAVEN_API void Rlabel_set_wrap(Rid label, int wrap);
+	/**
+	 * @brief R_TRUE: one line that takes the width it is given and, when its
+	 * text is longer, is cut and closed with "…". It asks for no more width
+	 * than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+	 * Markdown. XML: Ellipsis="true".
+	 */
+	RAVEN_API void Rlabel_set_ellipsis(Rid label, int ellipsis);
 	/** @brief Text color (R_COLOR_TEXT of this widget). */
 	RAVEN_API void Rlabel_set_color(Rid label, float r, float g, float b, float a);
 
