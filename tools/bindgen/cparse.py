@@ -9,10 +9,11 @@ so that a new shape in a header is noticed instead of silently left out.
 
 import os
 import re
+from typing import Any, Tuple
 
 # The parts of the API that only make sense from C: writing a rendering
 # backend, and sharing the Vulkan device of Raven.
-SKIPPED_HEADERS = ("raven_vulkan.h", "raven_backend.h")
+SKIPPED_HEADERS = ("raven_vulkan.h", "raven_backend.h", "raven_emscripten.h")
 
 
 class Param:
@@ -296,9 +297,10 @@ SCALARS = {
 }
 
 
-def classify(ctype, api):
+def classify(ctype, api) -> Tuple[str, Any]:
     """
-    What a C type is, for the generators: a (kind, detail) pair.
+    What a C type is, for the generators: a (kind, detail) pair. What the detail
+    is depends on the kind, which a type cannot say, so it is left open.
 
       ("void", None)            ("scalar", "int" | "float" | "double" | "char" | "size_t" | "uint64" | "uintptr" | "uint32" | "id")
       ("enum", name)            ("callback", name)        ("fnptr", None)
@@ -309,6 +311,7 @@ def classify(ctype, api):
       ("ptr", None)             void*                     ("cptr", None)            const void*
       ("bytes", None)           uint8_t*                  ("cbytes", None)          const uint8_t*
       ("out", scalar | enum)    a pointer the function writes through: int*, float*, size_t*, RSeverity*
+      ("carray", scalar)        a pointer to numbers the function reads: const double* (an array, its length given apart)
       ("struct", name)          a structure by value (fields only)
       ("struct_ptr", name)      a structure the function may write       ("cstruct_ptr", name)   one it only reads
       ("opaque_ptr", name)      RPainter*
@@ -346,6 +349,8 @@ def classify(ctype, api):
         base = ctype[6:-1] if const else ctype[:-1]
         if base in SCALARS and not const:
             return ("out", ("scalar", SCALARS[base]))
+        if base in SCALARS and const:
+            return ("carray", SCALARS[base])
         if api.enum(base) and not const:
             return ("out", ("enum", base))
         if api.struct(base):

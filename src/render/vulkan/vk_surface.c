@@ -4,7 +4,7 @@
  *
  * The window-system headers are not included: the create-info structures of
  * the surface extensions are declared here with their exact layout, which
- * keeps <windows.h> and <X11/Xlib.h> out of the renderer.
+ * keeps <windows.h>, <X11/Xlib.h> and <wayland-client.h> out of the renderer.
  */
 
 #include "vk_backend.h"
@@ -37,6 +37,15 @@ typedef struct rvn_vk_xcb_surface_info_t {
 	uint32_t window;
 } rvn_vk_xcb_surface_info_t;
 
+/* VkWaylandSurfaceCreateInfoKHR */
+typedef struct rvn_vk_wayland_surface_info_t {
+	VkStructureType sType;
+	const void* pNext;
+	VkFlags flags;
+	void* display;
+	void* surface;
+} rvn_vk_wayland_surface_info_t;
+
 /* VkMetalSurfaceCreateInfoEXT: declared locally so Metal headers/platform macros stay out of the C renderer. */
 typedef struct rvn_vk_metal_surface_info_t {
 	VkStructureType sType;
@@ -44,6 +53,14 @@ typedef struct rvn_vk_metal_surface_info_t {
 	VkFlags flags;
 	const void* layer;
 } rvn_vk_metal_surface_info_t;
+
+/* VkAndroidSurfaceCreateInfoKHR */
+typedef struct rvn_vk_android_surface_info_t {
+	VkStructureType sType;
+	const void* pNext;
+	VkFlags flags;
+	void* window;
+} rvn_vk_android_surface_info_t;
 
 /* ---------------------------------------------------------------------------
  *  Native surface
@@ -59,12 +76,18 @@ static int rvn_vk_native_surface_create(const RNativeWindow* native, VkSurfaceKH
 		info.hinstance = native->display;
 		info.hwnd = (void*)native->window;
 		result = rvn_vk.CreateWin32SurfaceKHR(g_vk.instance, &info, NULL, out);
-	} else if (native->system == R_WINDOW_SYSTEM_COCOA && rvn_vk.CreateMetalSurfaceEXT) {
+	} else if ((native->system == R_WINDOW_SYSTEM_COCOA || native->system == R_WINDOW_SYSTEM_UIKIT) && rvn_vk.CreateMetalSurfaceEXT) {
 		rvn_vk_metal_surface_info_t info;
 		memset(&info, 0, sizeof(info));
 		info.sType = (VkStructureType)1000217000; /* VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT */
 		info.layer = (const void*)native->window;
 		result = rvn_vk.CreateMetalSurfaceEXT(g_vk.instance, &info, NULL, out);
+	} else if (native->system == R_WINDOW_SYSTEM_ANDROID && rvn_vk.CreateAndroidSurfaceKHR) {
+		rvn_vk_android_surface_info_t info;
+		memset(&info, 0, sizeof(info));
+		info.sType = (VkStructureType)1000008000; /* VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR */
+		info.window = (void*)native->window;
+		result = rvn_vk.CreateAndroidSurfaceKHR(g_vk.instance, &info, NULL, out);
 	} else if (native->system == R_WINDOW_SYSTEM_X11) {
 		if (rvn_vk.CreateXlibSurfaceKHR) {
 			rvn_vk_xlib_surface_info_t info;
@@ -99,6 +122,13 @@ static int rvn_vk_native_surface_create(const RNativeWindow* native, VkSurfaceKH
 				return R_FALSE;
 			}
 		}
+	} else if (native->system == R_WINDOW_SYSTEM_WAYLAND && rvn_vk.CreateWaylandSurfaceKHR) {
+		rvn_vk_wayland_surface_info_t info;
+		memset(&info, 0, sizeof(info));
+		info.sType = (VkStructureType)1000006000; /* VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR */
+		info.display = native->display;
+		info.surface = (void*)native->window;
+		result = rvn_vk.CreateWaylandSurfaceKHR(g_vk.instance, &info, NULL, out);
 	} else if (native->system == R_WINDOW_SYSTEM_NONE && rvn_vk.CreateHeadlessSurfaceEXT) {
 		/* no window system (headless runs): frames are rendered and can be captured */
 		VkHeadlessSurfaceCreateInfoEXT info;
@@ -133,9 +163,10 @@ void rvn_vk_wait_frames(void) {
 		for (f = 0; f < RVN_VK_FRAMES; f++) {
 			rvn_vk_frame_t* frame = &surface->frames[f];
 			if (!frame->submitted) continue;
-			rvn_vk.WaitForFences(g_vk.device, 1, &frame->fence, VK_TRUE, UINT64_MAX);
-			rvn_vk.ResetFences(g_vk.device, 1, &frame->fence);
 			frame->submitted = R_FALSE;
+			/* (a lost device signals nothing any more: there is nothing to wait for) */
+			if (g_vk.device_lost || rvn_vk_failed(rvn_vk.WaitForFences(g_vk.device, 1, &frame->fence, VK_TRUE, UINT64_MAX), "vkWaitForFences")) continue;
+			rvn_vk.ResetFences(g_vk.device, 1, &frame->fence);
 		}
 	}
 }
@@ -195,6 +226,15 @@ static VkPresentModeKHR rvn_vk_choose_present_mode(rvn_vk_surface_t* surface) {
 	return VK_PRESENT_MODE_FIFO_KHR;
 }
 
+#if defined(__ANDROID__)
+#include <android/log.h>
+static void rvn_log_android_caps(const VkSurfaceCapabilitiesKHR* caps, uint32_t width, uint32_t height) {
+	__android_log_print(ANDROID_LOG_INFO, "Raven", "swapchain: window %ux%u, currentExtent %ux%u, currentTransform 0x%x, min %ux%u max %ux%u",
+		width, height, caps->currentExtent.width, caps->currentExtent.height, (unsigned)caps->currentTransform,
+		caps->minImageExtent.width, caps->minImageExtent.height, caps->maxImageExtent.width, caps->maxImageExtent.height);
+}
+#endif
+
 int rvn_vk_swapchain_create(rvn_vk_surface_t* surface, uint32_t width, uint32_t height) {
 	VkSurfaceCapabilitiesKHR caps;
 	VkSwapchainCreateInfoKHR info;
@@ -223,6 +263,20 @@ int rvn_vk_swapchain_create(rvn_vk_surface_t* surface, uint32_t width, uint32_t 
 	surface->out_of_date = R_TRUE;
 
 	if (rvn_vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(g_vk.physical_device, surface->surface, &caps) < 0) return R_FALSE;
+#if defined(__ANDROID__)
+	/*
+	 * Android: currentExtent lags behind a rotation (seen on the emulator:
+	 * still 1080x2424 just after turning to landscape, still 2424x1080 just
+	 * after turning back to portrait, so the image was scaled into a window
+	 * of the other shape). Any size between min and max is accepted (the
+	 * compositor scales), so the swapchain takes the size of the
+	 * ANativeWindow as the platform reads it, and the compositor rotates
+	 * (preTransform IDENTITY below; presents then say VK_SUBOPTIMAL_KHR in
+	 * landscape, which is kept). SHORTCUT: no pre-rotation.
+	 */
+	rvn_log_android_caps(&caps, width, height);
+	if (width > 0 && height > 0) caps.currentExtent.width = UINT32_MAX;
+#endif
 	if (caps.currentExtent.width != UINT32_MAX) {
 		/* the window system dictates the size */
 		extent = caps.currentExtent;
@@ -245,12 +299,16 @@ int rvn_vk_swapchain_create(rvn_vk_surface_t* surface, uint32_t width, uint32_t 
 	/*
 	 * With the vertical synchronization (FIFO) every image more is one more
 	 * frame waiting to be shown: what the pointer did shows that much later.
-	 * The fewest images the system allows (two at least) keep the interface
-	 * close to the hand; without it (mailbox, immediate) one more image lets
-	 * the GPU work while the screen shows the previous one.
+	 * The fewest images the system allows keep the interface close to the
+	 * hand, but three at least: with two, a frame can only start once the
+	 * screen has taken the one before and must be finished before the next
+	 * refresh, so a frame a little too long (glass on a 120 Hz screen) waits
+	 * a whole refresh more and the window runs at half the rate of the
+	 * screen. Without it (mailbox, immediate) one more image lets the GPU
+	 * work while the screen shows the previous one.
 	 */
 	present_mode = rvn_vk_choose_present_mode(surface);
-	image_count = present_mode == VK_PRESENT_MODE_FIFO_KHR ? (caps.minImageCount > 2 ? caps.minImageCount : 2) : caps.minImageCount + 1;
+	image_count = present_mode == VK_PRESENT_MODE_FIFO_KHR ? (caps.minImageCount > 3 ? caps.minImageCount : 3) : caps.minImageCount + 1;
 	if (caps.maxImageCount > 0 && image_count > caps.maxImageCount) image_count = caps.maxImageCount;
 
 	memset(&info, 0, sizeof(info));
@@ -392,6 +450,9 @@ int rvn_vk_surface_create(Rid window, const RNativeWindow* native, Ruint width, 
 	uint32_t index = R_ID_INDEX(window), i;
 	rvn_vk_surface_t* surface;
 	VkBool32 supported = VK_FALSE;
+
+	/* the device is lost: the surface is made when Raven starts the backend again (render/device.c) */
+	if (!rvn_vk_usable()) return R_TRUE;
 
 	if (index >= g_vk.surface_cap) {
 		uint32_t cap = g_vk.surface_cap ? g_vk.surface_cap : 8;

@@ -146,6 +146,8 @@ typedef struct rvn_block_editor_t {
 	RSpring shown_zoom;
 	float palette_scroll;
 	float palette_height;
+	/** The finger that pans came down on the palette (it scrolls the palette, not the canvas). */
+	int touch_palette;
 	int palette_hidden;
 	int layout_dirty;
 	int painted;
@@ -431,6 +433,7 @@ static int rvn_be_attach(rvn_block_editor_t* e, rvn_be_block_t* b, rvn_be_block_
 		rvn_be_block_t* last;
 		int after;
 		if (rvn_be_is_value(kb->shape) || kb->shape == R_BLOCK_HAT || rvn_be_is_value(kt->shape)) return R_FALSE;
+		if (place != R_BLOCK_NEXT && place != R_BLOCK_BODY) return R_FALSE;
 		if (place == R_BLOCK_NEXT && !rvn_be_has_next(kt->shape)) return R_FALSE;
 		if (place == R_BLOCK_BODY && (kt->shape != R_BLOCK_C || index < 0 || index >= kt->sections)) return R_FALSE;
 		rvn_be_detach(e, b);
@@ -1695,11 +1698,16 @@ static int rvn_block_editor_event(rvn_widget_t* widget, const REvent* event) {
 				/* zoom around the pointer */
 				float before_x, before_y, after_x, after_y;
 				rvn_be_to_canvas(e, x, y, &before_x, &before_y);
-				e->zoom = rvn_clampf(e->zoom * (event->wheel_y > 0.0f ? 1.12f : 1.0f / 1.12f), 0.3f, 3.0f);
+				/* (as far as the wheel turned: the small turns of a trackpad zoom a little) */
+				e->zoom = rvn_clampf(e->zoom * powf(1.12f, rvn_clampf(event->wheel_y, -4.0f, 4.0f)), 0.3f, 3.0f);
 				rvn_spring_set(&e->shown_zoom, e->zoom);
 				rvn_be_to_canvas(e, x, y, &after_x, &after_y);
 				e->pan_x += before_x - after_x;
 				e->pan_y += before_y - after_y;
+			} else if (event->wheel_precise) {
+				/* a trackpad: the canvas follows the two fingers, both ways at once */
+				e->pan_x -= event->wheel_x * RVN_WHEEL_LINE / e->zoom;
+				e->pan_y -= event->wheel_y * RVN_WHEEL_LINE / e->zoom;
 			} else if (event->modifiers & R_MOD_SHIFT || event->wheel_x != 0.0f) {
 				e->pan_x -= (event->wheel_x != 0.0f ? event->wheel_x : event->wheel_y) * 48.0f / e->zoom;
 			} else {
@@ -1724,6 +1732,7 @@ static int rvn_block_editor_event(rvn_widget_t* widget, const REvent* event) {
 				/* a pan if it moves, the context menu otherwise (on release) */
 				if (rvn_be_in_palette(e, x)) return R_TRUE;
 				rvn_be_finish_field(e);
+				if (!rvn_widget_alive(widget)) return R_TRUE;
 				e->drag = RVN_BE_PRESS_RIGHT;
 				e->pan_from_x = e->pan_x;
 				e->pan_from_y = e->pan_y;
@@ -1732,8 +1741,11 @@ static int rvn_block_editor_event(rvn_widget_t* widget, const REvent* event) {
 			}
 			if (event->button != R_MOUSE_LEFT) return R_FALSE;
 			id = rvn_be_block_at(e, x, y, &slot);
-			b = rvn_be_block(e, id);
+			/* closing the field calls the application back, which may add or remove blocks:
+			 * look the pressed block up again afterwards */
 			rvn_be_finish_field(e);
+			if (!rvn_widget_alive(widget)) return R_TRUE;
+			b = rvn_be_block(e, id);
 			if (!b) {
 				if (rvn_be_in_palette(e, x)) return R_TRUE;
 				/* a selection rectangle (Ctrl / Shift : added to the selection) */
@@ -1873,6 +1885,42 @@ static int rvn_block_editor_set_attribute(rvn_widget_t* widget, const char* name
 /* <Kind Name="move" Label="move %n{10} steps" Shape="Statement" Category="Motion"/>, <Category Name="Motion" Color="#4C97FF"/> */
 static int rvn_block_editor_xml_child(rvn_widget_t* widget, const struct rvn_xml_node_t* element);
 
+/* A finger on the empty canvas (or the palette) moves it; on a block, it drags the block. */
+static int rvn_block_editor_pan(rvn_widget_t* widget, float dx, float dy, int coasting) {
+	rvn_block_editor_t* e = (rvn_block_editor_t*)widget;
+	float zoom = e->zoom > 0.0f ? e->zoom : 1.0f;
+	RVN_UNUSED(coasting);
+	if (e->drag != RVN_BE_NONE || (dx == 0.0f && dy == 0.0f)) return R_FALSE;
+	if (e->touch_palette) {
+		float most = rvn_maxf(0.0f, e->palette_height - widget->rect.h), before = e->palette_scroll;
+		e->palette_scroll = rvn_clampf(e->palette_scroll - dy, 0.0f, most);
+		return e->palette_scroll != before;
+	}
+	e->pan_x -= dx / zoom;
+	e->pan_y -= dy / zoom;
+	return R_TRUE;
+}
+
+static int rvn_block_editor_zoom(rvn_widget_t* widget, float factor, float x, float y) {
+	rvn_block_editor_t* e = (rvn_block_editor_t*)widget;
+	float before_x, before_y, after_x, after_y, before = e->zoom;
+	if (e->drag != RVN_BE_NONE || rvn_be_in_palette(e, x)) return R_FALSE;
+	rvn_be_to_canvas(e, x, y, &before_x, &before_y);
+	e->zoom = rvn_clampf((e->zoom > 0.0f ? e->zoom : 1.0f) * factor, 0.3f, 3.0f);
+	rvn_spring_set(&e->shown_zoom, e->zoom);
+	rvn_be_to_canvas(e, x, y, &after_x, &after_y);
+	e->pan_x += before_x - after_x;
+	e->pan_y += before_y - after_y;
+	return e->zoom != before;
+}
+
+static int rvn_block_editor_touch_drags(rvn_widget_t* widget, float x, float y) {
+	rvn_block_editor_t* e = (rvn_block_editor_t*)widget;
+	int slot;
+	e->touch_palette = rvn_be_in_palette(e, x);
+	return rvn_be_block_at(e, x, y, &slot) != 0;
+}
+
 const rvn_widget_class_t rvn_class_block_editor = {
 	.type = R_WIDGET_BLOCK_EDITOR,
 	.name = "BlockEditor",
@@ -1885,7 +1933,10 @@ const rvn_widget_class_t rvn_class_block_editor = {
 	.paint = rvn_block_editor_paint,
 	.event = rvn_block_editor_event,
 	.set_attribute = rvn_block_editor_set_attribute,
-	.xml_child = rvn_block_editor_xml_child
+	.xml_child = rvn_block_editor_xml_child,
+	.pan = rvn_block_editor_pan,
+	.zoom = rvn_block_editor_zoom,
+	.touch_drags = rvn_block_editor_touch_drags
 };
 
 /* ---------------------------------------------------------------------------
@@ -2016,6 +2067,10 @@ void Rblock_editor_clear(Rid id) {
 int Rblock_editor_attach(Rid id, int block, int target, RBlockPlace place, int index) {
 	rvn_be_block_t *b, *t;
 	RVN_BLOCK_EDITOR(e, id, R_FALSE);
+	if (place != R_BLOCK_NEXT && place != R_BLOCK_BODY && place != R_BLOCK_INPUT) {
+		rvn_error(R_ERROR_INVALID_ENUM, R_SEVERITY_ERROR, "Rblock_editor_attach: invalid place");
+		return R_FALSE;
+	}
 	b = rvn_be_block_checked(e, block, __func__);
 	t = b ? rvn_be_block_checked(e, target, __func__) : NULL;
 	if (!b || !t) return R_FALSE;

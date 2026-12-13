@@ -114,6 +114,44 @@ typedef enum RWidgetType{
 	/** Blocks that snap into each other, in the style of Scratch. */
 	R_WIDGET_BLOCK_EDITOR,
 
+	/* ---- raven_controls.h ---- */
+	/** Rows of cells under columns that can be resized and sorted, virtualized. */
+	R_WIDGET_TABLE,
+	/** A date, chosen in a calendar that drops down. */
+	R_WIDGET_DATE_PICKER,
+	/** A time of the day: hours, minutes, optionally seconds. */
+	R_WIDGET_TIME_PICKER,
+	/** A short message that rises for a few seconds, with an optional action ("Undo"). */
+	R_WIDGET_TOAST,
+	/** The path to the current place: links separated by chevrons. */
+	R_WIDGET_BREADCRUMB,
+	/** A score shown and chosen with stars. */
+	R_WIDGET_RATING,
+	/** Page numbers with previous and next. */
+	R_WIDGET_PAGINATION,
+	/** Curves of X / Y data: legend, line styles, markers, log axes, a second X and Y axis, pan and zoom. */
+	R_WIDGET_PLOT,
+	/** The pages of a PDF document, scrolled and zoomed (drawn by PDFium, loaded at run time). */
+	R_WIDGET_PDF_VIEW,
+	/** The charts of dashboards: pie, donut, gauge, heatmap, sparkline (RChartKind). */
+	R_WIDGET_CHART,
+	/** A map of slippy-map tiles given by the application (or read from files): panned, zoomed, with markers. */
+	R_WIDGET_MAP_VIEW,
+	/** Pages shown one at a time and swiped (a page view), with dots and arrows. */
+	R_WIDGET_CAROUSEL,
+	/** A web page shown by the engine of the system (WKWebView, WebView2) in a view kept over the widget. */
+	R_WIDGET_SYSTEM_WEB_VIEW,
+	/** The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h). */
+	R_WIDGET_DIFF_VIEW,
+	/** A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h). */
+	R_WIDGET_MERMAID_VIEW,
+	/** A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h). */
+	R_WIDGET_TREE_TABLE,
+	/** Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h). */
+	R_WIDGET_RICH_TEXT_EDITOR,
+	/** The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND). */
+	R_WIDGET_VIDEO_VIEW,
+
 	R_WIDGET_LAST_
 }RWidgetType;
 
@@ -195,6 +233,9 @@ extern "C" {
 	 * A widget that already has a parent is moved.
 	 * @return `child`, so calls can be nested:
 	 *         Rid ok = Rwidget_add_child(row, Rbutton_create("OK"));
+	 *         R_INVALID_ID when the child replaced in a single-child container
+	 *         had a destroy callback that destroyed the container or `child`;
+	 *         `child`, when it is still there, is then not added.
 	 */
 	RAVEN_API Rid Rwidget_add_child(Rid parent, Rid child);
 	RAVEN_API Rid Rwidget_insert_child(Rid parent, Rid child, int index);
@@ -305,7 +346,8 @@ extern "C" {
 	/** @brief R_TRUE clips the descendants to the bounds of the widget. */
 	RAVEN_API void Rwidget_set_clipping(Rid widget, int clip);
 
-	/** @brief Text shown when the cursor rests on the widget. NULL removes it. */
+	/** @brief Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise
+	 *  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble). */
 	RAVEN_API void Rwidget_set_tooltip(Rid widget, const char* text);
 	/** @return The tooltip text of the widget, "" when it has none. */
 	RAVEN_API const char* Rwidget_get_tooltip(Rid widget);
@@ -328,7 +370,7 @@ extern "C" {
 	RAVEN_API int Rwidget_is_hovered(Rid widget);
 
 	RAVEN_API void Rwidget_set_focusable(Rid widget, int focusable);
-	/** @brief Gives the keyboard focus to the widget. */
+	/** @brief Gives the keyboard focus to the widget, and scrolls it into view (Rwidget_scroll_into_view). */
 	RAVEN_API void Rwidget_focus(Rid widget);
 	RAVEN_API int Rwidget_is_focused(Rid widget);
 	/**
@@ -432,7 +474,11 @@ extern "C" {
 	/** @brief Overrides a theme metric for one widget. */
 	RAVEN_API void Rwidget_set_metric(Rid widget, RMetric metric, float value);
 	RAVEN_API void Rwidget_clear_metric(Rid widget, RMetric metric);
-	/** @return The metric the widget uses: its own, else the one of a style, else the one of its theme. */
+	/**
+	 * @return The metric the widget uses: its own, else the one of a style,
+	 * else the one of its theme; grown for larger text
+	 * (Raccessibility_set_text_scale) and for a finger (RTouchSettings::min_touch_size).
+	 */
 	RAVEN_API float Rwidget_get_metric(Rid widget, RMetric metric);
 
 	/**
@@ -459,6 +505,18 @@ extern "C" {
 	RAVEN_API int Rwidget_set_theme(Rid widget, const char* name);
 	/** @return Name of the theme the widget is drawn with. */
 	RAVEN_API const char* Rwidget_get_theme(Rid widget);
+
+	/**
+	 * @brief Gives the widget and everything inside it a font, for the texts
+	 * that have none of their own (a label given Rlabel_set_font keeps its
+	 * own): a tool whose panels wear one font while the interface it shows
+	 * keeps the font of the application. Menus and lists opened from inside
+	 * follow.
+	 * @param font R_INVALID_ID: the font of the parent (in the end, the one of the theme, Rtheme_set_font) again.
+	 */
+	RAVEN_API void Rwidget_set_font(Rid widget, Rid font);
+	/** @return The font given to the widget itself, or R_INVALID_ID. */
+	RAVEN_API Rid Rwidget_get_font(Rid widget);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -11,6 +11,10 @@
  *     Windows still moves, snaps and resizes them, from the answers to
  *     WM_NCHITTEST,
  *   - files dropped from the Explorer (WM_DROPFILES),
+ *   - clipboard formats and drags out of the windows (win32_transfer.c),
+ *   - the web view of the system, Microsoft Edge WebView2 (win32_web_view.c),
+ *   - precision touchpads through Direct Manipulation (win32_manipulation.c):
+ *     scrolling by pixels, its inertia and the pinch,
  *   - an event object so that other threads can wake the event loop.
  */
 
@@ -34,7 +38,13 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <shellapi.h>
+#include <imm.h>
+#include "../../widget/widget.h"
 #include "win32_uia.h"
+#include "win32_manipulation.h"
+#include "win32_taskbar.h"
+#include "win32_transfer.h"
+#include "win32_web_view.h"
 
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
@@ -51,6 +61,75 @@
 #ifndef PM_QS_SENDMESSAGE
 #define PM_QS_SENDMESSAGE (QS_SENDMESSAGE << 16)
 #endif
+
+/*
+ * Fingers and pens (Windows 8 and later): the WM_POINTER messages, declared
+ * here with names of their own (the headers of older SDKs and of MinGW may
+ * lack them), the functions looked up at run time. On Windows 7 the system
+ * turns fingers and pens into the mouse by itself.
+ */
+#define RVN_WM_POINTERUPDATE         0x0245
+#define RVN_WM_POINTERDOWN           0x0246
+#define RVN_WM_POINTERUP             0x0247
+#define RVN_WM_POINTERENTER          0x0249
+#define RVN_WM_POINTERLEAVE          0x024A
+#define RVN_WM_POINTERCAPTURECHANGED 0x024C
+#define RVN_PT_TOUCH 2
+#define RVN_PT_PEN   3
+#define RVN_POINTER_FLAG_INCONTACT    0x00000004
+#define RVN_POINTER_FLAG_SECONDBUTTON 0x00000020
+#define RVN_POINTER_FLAG_CANCELED     0x00008000
+#define RVN_POINTER_FLAG_DOWN         0x00010000
+#define RVN_POINTER_FLAG_UP           0x00040000
+#define RVN_PEN_FLAG_BARREL   0x00000001
+#define RVN_PEN_FLAG_INVERTED 0x00000002
+#define RVN_PEN_FLAG_ERASER   0x00000004
+#define RVN_PEN_MASK_PRESSURE 0x00000001
+#define RVN_PEN_MASK_ROTATION 0x00000002
+#define RVN_PEN_MASK_TILT_X   0x00000004
+#define RVN_PEN_MASK_TILT_Y   0x00000008
+#define RVN_TOUCH_MASK_CONTACTAREA 0x00000001
+#define RVN_TOUCH_MASK_PRESSURE    0x00000004
+
+/* POINTER_INFO, POINTER_TOUCH_INFO, POINTER_PEN_INFO of winuser.h, field for field */
+typedef struct rvn_win32_pointer_info_t {
+	DWORD type;
+	UINT32 id;
+	UINT32 frame_id;
+	DWORD flags;
+	HANDLE source_device;
+	HWND target;
+	POINT pixel;
+	POINT himetric;
+	POINT pixel_raw;
+	POINT himetric_raw;
+	DWORD time;
+	UINT32 history_count;
+	INT32 input_data;
+	DWORD key_states;
+	UINT64 performance_count;
+	int button_change;
+} rvn_win32_pointer_info_t;
+
+typedef struct rvn_win32_touch_info_t {
+	rvn_win32_pointer_info_t info;
+	DWORD touch_flags;
+	DWORD touch_mask;
+	RECT contact;
+	RECT contact_raw;
+	UINT32 orientation;
+	UINT32 pressure;
+} rvn_win32_touch_info_t;
+
+typedef struct rvn_win32_pen_info_t {
+	rvn_win32_pointer_info_t info;
+	DWORD pen_flags;
+	DWORD pen_mask;
+	UINT32 pressure;
+	UINT32 rotation;
+	INT32 tilt_x;
+	INT32 tilt_y;
+} rvn_win32_pen_info_t;
 
 #define RVN_WIN32_CLASS L"Raven_Window"
 #define RVN_WIN32_CHILD_CLASS L"Raven_Viewport"
@@ -87,6 +166,28 @@ struct rvn_pwindow_t {
 	rvn_pwindow_state_t state;
 	/** Created to be seen through, with a desktop that composes windows. */
 	int transparent;
+	/** Its precision touchpad (Direct Manipulation), or NULL: the touchpad is then the wheel. */
+	rvn_win32_manipulation_t* manipulation;
+	/** Picture in picture: the proportions it keeps, and what the window had before. */
+	int pip;
+	int pip_ratio_width, pip_ratio_height;
+	WINDOWPLACEMENT pip_placement;
+	int pip_was_custom, pip_was_topmost;
+	/** The progress on its taskbar button, given again when the button is made (0: none). */
+	int progress_state;
+	float progress_value;
+	/**
+	 * The input method (IMM32): turned off while the focus takes no text;
+	 * composing; where its windows were put (the caret of the field, pixels);
+	 * the scan codes of the keys it took (their key up is not sent either);
+	 * the text being composed, in UTF-8 (in the window: an event that waits in
+	 * the queue points to it).
+	 */
+	int ime_off;
+	int ime_composing;
+	RECT ime_rect;
+	unsigned char ime_keys[256];
+	char ime_text[1024];
 	struct rvn_pwindow_t* next;
 };
 
@@ -97,6 +198,9 @@ typedef UINT (WINAPI *rvn_win32_get_dpi_for_window_fn)(HWND);
 typedef BOOL (WINAPI *rvn_win32_adjust_rect_for_dpi_fn)(LPRECT, DWORD, BOOL, DWORD, UINT);
 typedef BOOL (WINAPI *rvn_win32_set_awareness_context_fn)(HANDLE);
 typedef BOOL (WINAPI *rvn_win32_set_dpi_aware_fn)(void);
+typedef BOOL (WINAPI *rvn_win32_get_pointer_type_fn)(UINT32, DWORD*);
+typedef BOOL (WINAPI *rvn_win32_get_pointer_touch_info_fn)(UINT32, rvn_win32_touch_info_t*);
+typedef BOOL (WINAPI *rvn_win32_get_pointer_pen_info_fn)(UINT32, rvn_win32_pen_info_t*);
 
 static struct {
 	HINSTANCE instance;
@@ -116,6 +220,13 @@ static struct {
 	/* Windows 10 1607+; NULL on older systems */
 	rvn_win32_get_dpi_for_window_fn get_dpi_for_window;
 	rvn_win32_adjust_rect_for_dpi_fn adjust_rect_for_dpi;
+	/* Windows 8+; NULL on older systems */
+	rvn_win32_get_pointer_type_fn get_pointer_type;
+	rvn_win32_get_pointer_touch_info_fn get_pointer_touch_info;
+	rvn_win32_get_pointer_pen_info_fn get_pointer_pen_info;
+	/** The hidden window that owns the icon of the notifications, and whether the icon was added. */
+	HWND notify_window;
+	int notify_icon;
 } g_win32;
 
 /* ---------------------------------------------------------------------------
@@ -169,9 +280,125 @@ static void rvn_win32_adjust(HWND handle, RECT* rect) {
 	if (GetPropW(handle, RVN_WIN32_CUSTOM_PROPERTY)) rect->top = top;
 }
 
-static void rvn_win32_emit(rvn_pwindow_t* window, rvn_pevent_t* event) {
-	event->user = window->user;
+/*
+ * Windows sends some messages at once, from inside the calls of the core:
+ * CreateWindow, ShowWindow, SetFocus, DestroyWindow, SetWindowPos answer with
+ * WM_SIZE, WM_ACTIVATE, WM_SETFOCUS, WM_KILLFOCUS... before they return. Told
+ * to the core then, they would run in the middle of what the core was doing
+ * (a window being destroyed, a click being handled, the dead widgets being
+ * collected), which the other systems never do: there the events wait in a
+ * queue. So does Win32 here: an event reaches the core at once only when it
+ * comes from the loop of messages (rvn_win32_pump) and no other event is being
+ * handled; otherwise it waits for the loop.
+ */
+#define RVN_WIN32_QUEUE_SIZE 256
+
+/* (core/context.c: what is deleted between the two is freed at the end) */
+void rvn_dispatch_begin(void);
+void rvn_dispatch_end(void);
+
+typedef struct rvn_win32_queued_t {
+	rvn_pwindow_t* window;
+	/** An event of the application, of no window (a tray icon, a menu of the system): `user` is its own. */
+	int app;
+	rvn_pevent_t event;
+} rvn_win32_queued_t;
+
+static struct {
+	/** Inside DispatchMessage of the loop of messages. */
+	int dispatching;
+	/** An event is being handled by the core. */
+	int handling;
+	rvn_win32_queued_t events[RVN_WIN32_QUEUE_SIZE];
+	/** The events waiting are events[head..count[ (a loop inside an event goes on from the same head). */
+	int head, count;
+} g_win32_queue;
+
+static void rvn_win32_deliver(rvn_pwindow_t* window, rvn_pevent_t* event) {
+	if (window) event->user = window->user;
+	g_win32_queue.handling++;
 	g_win32.handler(event);
+	g_win32_queue.handling--;
+}
+
+static void rvn_win32_flush_events(void);
+
+static void rvn_win32_emit(rvn_pwindow_t* window, rvn_pevent_t* event) {
+	rvn_win32_queued_t* queued;
+	int i;
+	if (g_win32_queue.dispatching && !g_win32_queue.handling) {
+		/* (what waited first goes first; it may have destroyed this window) */
+		if (g_win32_queue.head < g_win32_queue.count) {
+			rvn_pwindow_t* alive;
+			rvn_win32_flush_events();
+			for (alive = g_win32.windows; alive && alive != window; alive = alive->next) {}
+			if (!alive) return;
+		}
+		rvn_win32_deliver(window, event);
+		return;
+	}
+	/* a new size replaces the one still waiting */
+	if (event->type == RVN_PEVENT_RESIZE) {
+		for (i = g_win32_queue.head; i < g_win32_queue.count; i++) {
+			queued = &g_win32_queue.events[i];
+			if (queued->window == window && queued->event.type == RVN_PEVENT_RESIZE) {
+				queued->event = *event;
+				return;
+			}
+		}
+	}
+	if (g_win32_queue.count == RVN_WIN32_QUEUE_SIZE && g_win32_queue.head > 0) {
+		/* room at the front: what waits moves there */
+		memmove(g_win32_queue.events, g_win32_queue.events + g_win32_queue.head,
+			sizeof(rvn_win32_queued_t) * (size_t)(g_win32_queue.count - g_win32_queue.head));
+		g_win32_queue.count -= g_win32_queue.head;
+		g_win32_queue.head = 0;
+	}
+	/* what points into the memory of the caller is answered now (files dropped) */
+	if (event->drop_paths || event->drop_text || event->accepted || g_win32_queue.count == RVN_WIN32_QUEUE_SIZE) {
+		/* (the queue is full: a pointer that moved does not matter, the rest is told now) */
+		if (event->type == RVN_PEVENT_MOUSE_MOVE) return;
+		rvn_win32_deliver(window, event);
+		return;
+	}
+	queued = &g_win32_queue.events[g_win32_queue.count++];
+	queued->window = window;
+	queued->app = R_FALSE;
+	queued->event = *event;
+}
+
+/* An event of no window (win32_taskbar.c: a tray icon), in its turn with the others. */
+static void rvn_win32_emit_app(rvn_pevent_t* event) {
+	if ((g_win32_queue.dispatching && !g_win32_queue.handling) || g_win32_queue.count == RVN_WIN32_QUEUE_SIZE) {
+		if (g_win32_queue.head < g_win32_queue.count && !g_win32_queue.handling) rvn_win32_flush_events();
+		rvn_win32_deliver(NULL, event);
+		return;
+	}
+	g_win32_queue.events[g_win32_queue.count].window = NULL;
+	g_win32_queue.events[g_win32_queue.count].app = R_TRUE;
+	g_win32_queue.events[g_win32_queue.count].event = *event;
+	g_win32_queue.count++;
+}
+
+/* What waited reaches the core, in order (it may destroy windows: their events are dropped then). */
+static void rvn_win32_flush_events(void) {
+	if (g_win32_queue.handling) return;
+	g_win32_queue.dispatching++;
+	while (g_win32_queue.head < g_win32_queue.count) {
+		rvn_win32_queued_t queued = g_win32_queue.events[g_win32_queue.head++];
+		/* (the events told now may queue others: they go after) */
+		if (queued.window || queued.app) rvn_win32_deliver(queued.window, &queued.event);
+	}
+	g_win32_queue.head = g_win32_queue.count = 0;
+	g_win32_queue.dispatching--;
+}
+
+/* A window goes: what it still had to say is forgotten. */
+static void rvn_win32_forget_events(rvn_pwindow_t* window) {
+	int i;
+	for (i = g_win32_queue.head; i < g_win32_queue.count; i++) {
+		if (g_win32_queue.events[i].window == window) g_win32_queue.events[i].window = NULL;
+	}
 }
 
 static void rvn_win32_emit_resize(rvn_pwindow_t* window) {
@@ -186,9 +413,11 @@ static void rvn_win32_emit_resize(rvn_pwindow_t* window) {
 
 static void rvn_win32_emit_modal_tick(void) {
 	rvn_pevent_t event;
+	/* (a frame in the middle of an event is not drawn: the next tick will) */
+	if (!g_win32_queue.dispatching || g_win32_queue.handling) return;
 	memset(&event, 0, sizeof(event));
 	event.type = RVN_PEVENT_MODAL_TICK;
-	g_win32.handler(&event);
+	rvn_win32_deliver(NULL, &event);
 }
 
 static uint32_t rvn_win32_modifiers(void) {
@@ -270,9 +499,12 @@ static RKey rvn_win32_translate_key(WPARAM virtual_key, LPARAM info) {
  *  Window procedure
  * ------------------------------------------------------------------------- */
 
+static void rvn_win32_ime_complete(rvn_pwindow_t* window);
+
 static void rvn_win32_mouse_button(rvn_pwindow_t* window, RMouseButton button, int pressed, LPARAM position) {
 	rvn_pevent_t event;
 
+	if (pressed) rvn_win32_ime_complete(window);
 	/* keep receiving the mouse while a button is held, also outside the window (drags) */
 	if (pressed) {
 		if (window->buttons_down++ == 0) SetCapture(window->handle);
@@ -300,6 +532,193 @@ static void rvn_win32_key(rvn_pwindow_t* window, WPARAM virtual_key, LPARAM info
 	/* bit 30: the key was already down before this message */
 	event.repeat = pressed && ((info >> 30) & 1);
 	rvn_win32_emit(window, &event);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Input methods (IMM32: Chinese, Japanese, Korean)
+ *
+ * The composition is drawn by the field itself (RVN_PEVENT_COMPOSITION), not
+ * in the window of the input method; its candidate window is put at the caret
+ * (Rwindow_get_text_input_rect). The input method is turned off while the
+ * focus is not in a text field. imm32.dll is loaded at run time.
+ * ------------------------------------------------------------------------- */
+
+typedef HIMC (WINAPI *rvn_imm_get_context_fn)(HWND);
+typedef BOOL (WINAPI *rvn_imm_release_context_fn)(HWND, HIMC);
+typedef LONG (WINAPI *rvn_imm_get_composition_string_fn)(HIMC, DWORD, LPVOID, DWORD);
+typedef BOOL (WINAPI *rvn_imm_set_composition_window_fn)(HIMC, LPCOMPOSITIONFORM);
+typedef BOOL (WINAPI *rvn_imm_set_candidate_window_fn)(HIMC, LPCANDIDATEFORM);
+typedef BOOL (WINAPI *rvn_imm_associate_context_ex_fn)(HWND, HIMC, DWORD);
+typedef BOOL (WINAPI *rvn_imm_notify_ime_fn)(HIMC, DWORD, DWORD, DWORD);
+
+static struct {
+	int loaded;
+	rvn_imm_get_context_fn get_context;
+	rvn_imm_release_context_fn release_context;
+	rvn_imm_get_composition_string_fn get_composition_string;
+	rvn_imm_set_composition_window_fn set_composition_window;
+	rvn_imm_set_candidate_window_fn set_candidate_window;
+	rvn_imm_associate_context_ex_fn associate_context_ex;
+	rvn_imm_notify_ime_fn notify_ime;
+} g_imm;
+
+static int rvn_win32_imm(void) {
+	if (!g_imm.loaded) {
+		HMODULE imm = LoadLibraryW(L"imm32.dll");
+		g_imm.loaded = R_TRUE;
+		if (imm) {
+			g_imm.get_context = RVN_WIN32_FUNCTION(rvn_imm_get_context_fn, GetProcAddress(imm, "ImmGetContext"));
+			g_imm.release_context = RVN_WIN32_FUNCTION(rvn_imm_release_context_fn, GetProcAddress(imm, "ImmReleaseContext"));
+			g_imm.get_composition_string = RVN_WIN32_FUNCTION(rvn_imm_get_composition_string_fn, GetProcAddress(imm, "ImmGetCompositionStringW"));
+			g_imm.set_composition_window = RVN_WIN32_FUNCTION(rvn_imm_set_composition_window_fn, GetProcAddress(imm, "ImmSetCompositionWindow"));
+			g_imm.set_candidate_window = RVN_WIN32_FUNCTION(rvn_imm_set_candidate_window_fn, GetProcAddress(imm, "ImmSetCandidateWindow"));
+			g_imm.associate_context_ex = RVN_WIN32_FUNCTION(rvn_imm_associate_context_ex_fn, GetProcAddress(imm, "ImmAssociateContextEx"));
+			g_imm.notify_ime = RVN_WIN32_FUNCTION(rvn_imm_notify_ime_fn, GetProcAddress(imm, "ImmNotifyIME"));
+		}
+	}
+	return g_imm.get_context && g_imm.release_context && g_imm.get_composition_string && g_imm.set_composition_window &&
+		g_imm.set_candidate_window && g_imm.associate_context_ex && g_imm.notify_ime;
+}
+
+static Rid rvn_win32_core(const rvn_pwindow_t* window) {
+	const rvn_window_t* core = window ? (const rvn_window_t*)window->user : NULL;
+	return core ? core->id : R_INVALID_ID;
+}
+
+/* Puts the composition and candidate windows of the input method at the caret of the field (when it moved, or `force`). */
+static void rvn_win32_ime_place(rvn_pwindow_t* window, int force) {
+	Rid core = rvn_win32_core(window);
+	int x, y, width, height;
+	HIMC context;
+	COMPOSITIONFORM composition;
+	CANDIDATEFORM candidate;
+	if (!rvn_win32_imm() || core == R_INVALID_ID || !Rwindow_get_text_input_rect(core, &x, &y, &width, &height)) return;
+	if (!force && window->ime_rect.left == x && window->ime_rect.top == y &&
+		window->ime_rect.right == x + width && window->ime_rect.bottom == y + height) return;
+	SetRect(&window->ime_rect, x, y, x + width, y + height);
+	context = g_imm.get_context(window->handle);
+	if (!context) return;
+	memset(&composition, 0, sizeof(composition));
+	composition.dwStyle = CFS_POINT;
+	composition.ptCurrentPos.x = x;
+	composition.ptCurrentPos.y = y;
+	g_imm.set_composition_window(context, &composition);
+	/* the candidates below the caret, never over it */
+	memset(&candidate, 0, sizeof(candidate));
+	candidate.dwIndex = 0;
+	candidate.dwStyle = CFS_EXCLUDE;
+	candidate.ptCurrentPos.x = x;
+	candidate.ptCurrentPos.y = y + height;
+	candidate.rcArea = window->ime_rect;
+	g_imm.set_candidate_window(context, &candidate);
+	g_imm.release_context(window->handle, context);
+}
+
+/* A string of the composition (GCS_COMPSTR, GCS_RESULTSTR), and its length in UTF-16 units. Free with rvn_free. */
+static WCHAR* rvn_win32_ime_string(HIMC context, DWORD kind, int* count) {
+	LONG bytes = g_imm.get_composition_string(context, kind, NULL, 0);
+	WCHAR* text;
+	if (bytes < 0) bytes = 0;
+	text = (WCHAR*)rvn_calloc((size_t)bytes + sizeof(WCHAR));
+	if (bytes > 0) bytes = g_imm.get_composition_string(context, kind, text, (DWORD)bytes);
+	*count = bytes > 0 ? (int)(bytes / (LONG)sizeof(WCHAR)) : 0;
+	return text;
+}
+
+static void rvn_win32_emit_composition(rvn_pwindow_t* window, const char* text, int start, int end) {
+	rvn_pevent_t event;
+	memset(&event, 0, sizeof(event));
+	event.type = RVN_PEVENT_COMPOSITION;
+	event.composition = text;
+	event.composition_start = start;
+	event.composition_end = end;
+	rvn_win32_emit(window, &event);
+}
+
+static void rvn_win32_char(rvn_pwindow_t* window, WCHAR unit);
+
+/* WM_IME_COMPOSITION: the committed text (as characters), then the text being composed. */
+static void rvn_win32_ime_composition(rvn_pwindow_t* window, LPARAM flags) {
+	HIMC context = g_imm.get_context(window->handle);
+	WCHAR* text;
+	int count, i;
+	if (!context) return;
+	if (flags & GCS_RESULTSTR) {
+		text = rvn_win32_ime_string(context, GCS_RESULTSTR, &count);
+		/* (the text events end the composition in the core) */
+		window->ime_composing = R_FALSE;
+		for (i = 0; i < count; i++) rvn_win32_char(window, text[i]);
+		rvn_free(text);
+	}
+	if (flags & GCS_COMPSTR) {
+		LONG cursor = g_imm.get_composition_string(context, GCS_CURSORPOS, NULL, 0);
+		int start, end, bytes, room = (int)sizeof(window->ime_text) - 1;
+		text = rvn_win32_ime_string(context, GCS_COMPSTR, &count);
+		/* (what does not fit in the buffer is not shown; an input method composes far less) */
+		while (count > 0 && WideCharToMultiByte(CP_UTF8, 0, text, count, NULL, 0, NULL, NULL) > room) count--;
+		if (count > 0 && text[count - 1] >= 0xD800 && text[count - 1] <= 0xDBFF) count--;
+		start = end = cursor < 0 ? count : (cursor > count ? count : (int)cursor);
+		/* the clause being converted: the part the input method works on */
+		if (flags & GCS_COMPATTR) {
+			LONG length = g_imm.get_composition_string(context, GCS_COMPATTR, NULL, 0);
+			if (length > 0) {
+				BYTE* attributes = (BYTE*)rvn_calloc((size_t)length);
+				length = g_imm.get_composition_string(context, GCS_COMPATTR, attributes, (DWORD)length);
+				for (i = 0; i < count && i < (int)length; i++) {
+					if (attributes[i] != ATTR_TARGET_CONVERTED && attributes[i] != ATTR_TARGET_NOTCONVERTED) continue;
+					start = i;
+					while (i < count && i < (int)length && (attributes[i] == ATTR_TARGET_CONVERTED || attributes[i] == ATTR_TARGET_NOTCONVERTED)) i++;
+					end = i;
+					break;
+				}
+				rvn_free(attributes);
+			}
+		}
+		bytes = count > 0 ? WideCharToMultiByte(CP_UTF8, 0, text, count, window->ime_text, room, NULL, NULL) : 0;
+		window->ime_text[bytes > 0 ? bytes : 0] = '\0';
+		window->ime_composing = bytes > 0;
+		rvn_win32_emit_composition(window, bytes > 0 ? window->ime_text : NULL,
+			start > 0 ? WideCharToMultiByte(CP_UTF8, 0, text, start, NULL, 0, NULL, NULL) : 0,
+			end > 0 ? WideCharToMultiByte(CP_UTF8, 0, text, end, NULL, 0, NULL, NULL) : 0);
+		rvn_free(text);
+	}
+	g_imm.release_context(window->handle, context);
+}
+
+/* A click while composing: what was composed is committed first, where it was composed. */
+static void rvn_win32_ime_complete(rvn_pwindow_t* window) {
+	HIMC context;
+	if (!window->ime_composing || !rvn_win32_imm()) return;
+	context = g_imm.get_context(window->handle);
+	if (!context) return;
+	g_imm.notify_ime(context, NI_COMPOSITIONSTR, CPS_COMPLETE, 0);
+	g_imm.release_context(window->handle, context);
+}
+
+/*
+ * After the events: the input method on while the focus takes text, off
+ * elsewhere (keys then go to shortcuts and games as they are); its windows at
+ * the caret; and a composition the core ended (the focus moved) is cancelled.
+ */
+static void rvn_win32_ime_update(rvn_pwindow_t* window) {
+	Rid core = rvn_win32_core(window);
+	int wants;
+	if (window->is_child || core == R_INVALID_ID || !rvn_win32_imm()) return;
+	wants = Rwindow_wants_text_input(core);
+	if (window->ime_composing && !Rwindow_get_text_composition(core, NULL, NULL)) {
+		HIMC context = g_imm.get_context(window->handle);
+		window->ime_composing = R_FALSE;
+		if (context) {
+			g_imm.notify_ime(context, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+			g_imm.release_context(window->handle, context);
+		}
+	}
+	if (wants == window->ime_off) {
+		g_imm.associate_context_ex(window->handle, NULL, wants ? IACE_DEFAULT : 0);
+		window->ime_off = !wants;
+		if (wants) memset(&window->ime_rect, 0, sizeof(window->ime_rect));
+	}
+	if (wants) rvn_win32_ime_place(window, R_FALSE);
 }
 
 static void rvn_win32_char(rvn_pwindow_t* window, WCHAR unit) {
@@ -394,6 +813,126 @@ static LRESULT rvn_win32_custom_hit_test(rvn_pwindow_t* window, WPARAM wparam, L
 	return HTCLIENT;
 }
 
+/*
+ * A WM_POINTER message of a finger or a pen: sent to the core as such, and
+ * answered so that Windows does not make mouse messages of it as well.
+ * R_FALSE for the mouse and the touchpad, which stay WM_MOUSE messages.
+ */
+static int rvn_win32_pointer(rvn_pwindow_t* window, UINT message, WPARAM wparam) {
+	UINT32 id = (UINT32)LOWORD(wparam);
+	DWORD type = 0;
+	rvn_pevent_t event;
+	POINT point;
+
+	if (!g_win32.get_pointer_type || !g_win32.get_pointer_type(id, &type)) return R_FALSE;
+	memset(&event, 0, sizeof(event));
+	event.modifiers = rvn_win32_modifiers();
+
+	if (type == RVN_PT_TOUCH && g_win32.get_pointer_touch_info) {
+		rvn_win32_touch_info_t touch;
+		memset(&touch, 0, sizeof(touch));
+		if (!g_win32.get_pointer_touch_info(id, &touch)) return R_FALSE;
+		if (message == RVN_WM_POINTERENTER || message == RVN_WM_POINTERLEAVE) return R_TRUE;
+		event.type = RVN_PEVENT_TOUCH;
+		event.touch_id = (int)id;
+		if (message == RVN_WM_POINTERCAPTURECHANGED || (touch.info.flags & RVN_POINTER_FLAG_CANCELED)) event.phase = R_TOUCH_CANCEL;
+		else if (message == RVN_WM_POINTERDOWN) event.phase = R_TOUCH_DOWN;
+		else if (message == RVN_WM_POINTERUP) event.phase = R_TOUCH_UP;
+		else event.phase = R_TOUCH_MOVE;
+		point = touch.info.pixel;
+		ScreenToClient(window->handle, &point);
+		event.fx = (float)point.x;
+		event.fy = (float)point.y;
+		event.pressure = (touch.touch_mask & RVN_TOUCH_MASK_PRESSURE) ? (float)touch.pressure / 1024.0f : 1.0f;
+		if (touch.touch_mask & RVN_TOUCH_MASK_CONTACTAREA) {
+			event.contact_w = (float)(touch.contact.right - touch.contact.left);
+			event.contact_h = (float)(touch.contact.bottom - touch.contact.top);
+		}
+		rvn_win32_emit(window, &event);
+		return R_TRUE;
+	}
+	if (type == RVN_PT_PEN && g_win32.get_pointer_pen_info) {
+		rvn_win32_pen_info_t pen;
+		int contact;
+		memset(&pen, 0, sizeof(pen));
+		if (!g_win32.get_pointer_pen_info(id, &pen)) return R_FALSE;
+		contact = (pen.info.flags & RVN_POINTER_FLAG_INCONTACT) != 0;
+		event.type = RVN_PEVENT_PEN;
+		if (message == RVN_WM_POINTERLEAVE || message == RVN_WM_POINTERCAPTURECHANGED || (pen.info.flags & RVN_POINTER_FLAG_CANCELED)) event.phase = R_PEN_LEAVE;
+		else if (message == RVN_WM_POINTERDOWN || (pen.info.flags & RVN_POINTER_FLAG_DOWN)) event.phase = R_PEN_DOWN;
+		else if (message == RVN_WM_POINTERUP || (pen.info.flags & RVN_POINTER_FLAG_UP)) event.phase = R_PEN_UP;
+		else event.phase = contact ? R_PEN_MOVE : R_PEN_HOVER;
+		point = pen.info.pixel;
+		ScreenToClient(window->handle, &point);
+		event.fx = (float)point.x;
+		event.fy = (float)point.y;
+		/* (the pressure goes from 0 to 1024; a pen without one presses fully) */
+		event.pressure = (pen.pen_mask & RVN_PEN_MASK_PRESSURE) ? (float)pen.pressure / 1024.0f : (contact ? 1.0f : 0.0f);
+		if (event.phase == R_PEN_UP) event.pressure = 0.0f;
+		if (pen.pen_mask & RVN_PEN_MASK_TILT_X) event.tilt_x = (float)pen.tilt_x;
+		if (pen.pen_mask & RVN_PEN_MASK_TILT_Y) event.tilt_y = (float)pen.tilt_y;
+		if (pen.pen_mask & RVN_PEN_MASK_ROTATION) event.rotation = (float)pen.rotation;
+		event.eraser = (pen.pen_flags & (RVN_PEN_FLAG_ERASER | RVN_PEN_FLAG_INVERTED)) != 0;
+		if (pen.pen_flags & RVN_PEN_FLAG_BARREL) event.pen_buttons |= R_PEN_BUTTON_BARREL;
+		if (pen.info.flags & RVN_POINTER_FLAG_SECONDBUTTON) event.pen_buttons |= R_PEN_BUTTON_BARREL2;
+		rvn_win32_emit(window, &event);
+		return R_TRUE;
+	}
+	return R_FALSE;
+}
+
+/* What the precision touchpad did (win32_manipulation.c): a precise wheel, or a pinch, where the pointer is. */
+static void rvn_win32_on_manipulation(void* user, const rvn_win32_manipulation_event_t* manipulation) {
+	rvn_pwindow_t* window = (rvn_pwindow_t*)user;
+	float scale = window->scale > 0.0f ? window->scale : 1.0f;
+	rvn_pevent_t event;
+	POINT cursor;
+	memset(&event, 0, sizeof(event));
+	event.modifiers = rvn_win32_modifiers();
+	if (manipulation->scroll) {
+		/* (the content follows the fingers: down and right are positive, as the wheel up and left) */
+		event.type = RVN_PEVENT_MOUSE_WHEEL;
+		event.wheel_x = manipulation->dx / scale / RVN_WHEEL_LINE;
+		event.wheel_y = manipulation->dy / scale / RVN_WHEEL_LINE;
+		event.wheel_precise = R_TRUE;
+	} else {
+		event.type = RVN_PEVENT_GESTURE;
+		event.gesture_kind = R_GESTURE_PINCH;
+		event.gesture_fingers = 2;
+		event.phase = manipulation->pinch_phase;
+		event.gesture_scale = manipulation->scale;
+		if (GetCursorPos(&cursor) && ScreenToClient(window->handle, &cursor)) {
+			event.fx = (float)cursor.x;
+			event.fy = (float)cursor.y;
+		}
+	}
+	rvn_win32_emit(window, &event);
+}
+
+/*
+ * The surface Windows keeps for the GDI drawing of a window (its
+ * redirection surface) lies under what the renderer presents. Raven never
+ * drew in it, and Windows fills it with white. On the screen a window seen
+ * through does not show it (the alpha of the frame is what counts), but the
+ * copies of the screen that Snipping Tool and Win + Print Screen take
+ * compose the frame over it: there, everything the window lets through was
+ * white (issue #53). Painted black it is fully transparent (GDI writes an
+ * alpha of 0, which the desktop keeps once rvn_win32_set_alpha is on), so
+ * the copies show what the screen shows. Opaque windows are left alone: the
+ * frame covers the surface, and erasing would only flicker.
+ *
+ * A device context of the cache, not the own one of the window (CS_OWNDC):
+ * the driver may present through that one, from the thread that renders.
+ */
+static void rvn_win32_clear_surface(rvn_pwindow_t* window) {
+	RECT client;
+	HDC dc = GetDCEx(window->handle, NULL, DCX_CACHE);
+	if (!dc) return;
+	GetClientRect(window->handle, &client);
+	FillRect(dc, &client, (HBRUSH)GetStockObject(BLACK_BRUSH));
+	ReleaseDC(window->handle, dc);
+}
+
 static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM wparam, LPARAM lparam) {
 	rvn_pwindow_t* window = (rvn_pwindow_t*)GetWindowLongPtrW(handle, GWLP_USERDATA);
 	rvn_pevent_t event;
@@ -420,10 +959,18 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 				PostMessageW(handle, WM_CLOSE, 0, 0);
 				return 0;
 			case WM_ERASEBKGND:
+				if (window->transparent) rvn_win32_clear_surface(window);
 				return 1;
 			default:
 				return DefWindowProcW(handle, message, wparam, lparam);
 		}
+	}
+
+	/* the taskbar button of the window exists (again, when Explorer restarted): what it shows is given now */
+	if (message == rvn_win32_taskbar_created_message() && message != 0) {
+		if (window->progress_state) rvn_win32_taskbar_progress(handle, window->progress_state, window->progress_value);
+		rvn_win32_taskbar_overlay(handle);
+		return 0;
 	}
 
 	/* screen readers (win32_uia.c) */
@@ -443,7 +990,31 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 			return 0;
 
 		case WM_NCHITTEST:
-			if (window->flags & R_WINDOW_CUSTOM_HEADER) return rvn_win32_custom_hit_test(window, wparam, lparam);
+			if ((window->flags & R_WINDOW_CUSTOM_HEADER) || window->pip) return rvn_win32_custom_hit_test(window, wparam, lparam);
+			break;
+
+		case WM_SIZING:
+			/* picture in picture: the edge the user drags decides, the other side follows the proportions */
+			if (window->pip && window->pip_ratio_width > 0 && window->pip_ratio_height > 0) {
+				RECT* rect = (RECT*)lparam;
+				RECT frame;
+				int extra_width, extra_height, width, height;
+				frame.left = frame.top = frame.right = frame.bottom = 0;
+				rvn_win32_adjust(handle, &frame);
+				extra_width = frame.right - frame.left;
+				extra_height = frame.bottom - frame.top;
+				width = rect->right - rect->left - extra_width;
+				height = rect->bottom - rect->top - extra_height;
+				if (wparam == WMSZ_TOP || wparam == WMSZ_BOTTOM) {
+					width = MulDiv(height, window->pip_ratio_width, window->pip_ratio_height);
+					rect->right = rect->left + width + extra_width;
+				} else {
+					height = MulDiv(width, window->pip_ratio_height, window->pip_ratio_width);
+					if (wparam == WMSZ_TOPLEFT || wparam == WMSZ_TOPRIGHT) rect->top = rect->bottom - height - extra_height;
+					else rect->bottom = rect->top + height + extra_height;
+				}
+				return TRUE;
+			}
 			break;
 
 		case WM_DROPFILES:
@@ -466,6 +1037,8 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 			if (width != window->width || height != window->height) {
 				window->width = width;
 				window->height = height;
+				/* the part of the surface that is new is white again (rvn_win32_clear_surface) */
+				if (window->transparent) rvn_win32_clear_surface(window);
 				rvn_win32_emit_resize(window);
 				/* live resize: the loop of the application is not running, draw the new size now */
 				if (g_win32.modal_loop) rvn_win32_emit_modal_tick();
@@ -498,10 +1071,12 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 			break;
 
 		case WM_ERASEBKGND:
-			/* the renderer covers the whole client area: erasing would only flicker */
+			/* the renderer covers the whole client area: erasing would only flicker (seen through: see rvn_win32_clear_surface) */
+			if (window->transparent) rvn_win32_clear_surface(window);
 			return 1;
 
 		case WM_PAINT:
+			if (window->transparent) rvn_win32_clear_surface(window);
 			ValidateRect(handle, NULL);
 			event.type = RVN_PEVENT_EXPOSE;
 			rvn_win32_emit(window, &event);
@@ -527,6 +1102,15 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 				rvn_win32_emit_modal_tick();
 				return 0;
 			}
+			if (wparam == RVN_WIN32_MANIPULATION_TIMER) {
+				rvn_win32_manipulation_tick(window->manipulation);
+				return 0;
+			}
+			break;
+
+		/* a contact of the touchpad begins: Direct Manipulation takes it (and Windows makes no wheel of it) */
+		case RVN_DM_POINTERHITTEST:
+			if (window->manipulation && rvn_win32_manipulation_hit_test(window->manipulation, wparam)) return 0;
 			break;
 
 		case WM_MOUSEMOVE:
@@ -545,6 +1129,15 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 			event.modifiers = rvn_win32_modifiers();
 			rvn_win32_emit(window, &event);
 			return 0;
+
+		case RVN_WM_POINTERDOWN:
+		case RVN_WM_POINTERUPDATE:
+		case RVN_WM_POINTERUP:
+		case RVN_WM_POINTERENTER:
+		case RVN_WM_POINTERLEAVE:
+		case RVN_WM_POINTERCAPTURECHANGED:
+			if (!window->is_child && rvn_win32_pointer(window, message, wparam)) return 0;
+			break;
 
 		case WM_MOUSELEAVE:
 			window->tracking = R_FALSE;
@@ -582,9 +1175,18 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 		}
 
 		case WM_KEYDOWN:
+			/* a key the input method takes: not a key for the core, nor its key up */
+			if (wparam == VK_PROCESSKEY) {
+				window->ime_keys[(lparam >> 16) & 0xFF] = 1;
+				return 0;
+			}
 			rvn_win32_key(window, wparam, lparam, R_TRUE);
 			return 0;
 		case WM_KEYUP:
+			if (window->ime_keys[(lparam >> 16) & 0xFF]) {
+				window->ime_keys[(lparam >> 16) & 0xFF] = 0;
+				return 0;
+			}
 			rvn_win32_key(window, wparam, lparam, R_FALSE);
 			return 0;
 		case WM_SYSKEYDOWN:
@@ -597,6 +1199,26 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 
 		case WM_CHAR:
 			rvn_win32_char(window, (WCHAR)wparam);
+			return 0;
+
+		case WM_IME_SETCONTEXT:
+			/* the field draws the composition: not the window of the input method (its candidates stay) */
+			if (wparam) lparam &= ~(LPARAM)ISC_SHOWUICOMPOSITIONWINDOW;
+			return DefWindowProcW(handle, message, wparam, lparam);
+		case WM_IME_STARTCOMPOSITION:
+			rvn_win32_ime_place(window, R_TRUE);
+			return 0;
+		case WM_IME_COMPOSITION:
+			if (!rvn_win32_imm()) break;
+			/* (handled here: Windows then sends no WM_IME_CHAR / WM_CHAR for the committed text) */
+			rvn_win32_ime_composition(window, lparam);
+			rvn_win32_ime_place(window, R_FALSE);
+			return 0;
+		case WM_IME_ENDCOMPOSITION:
+			if (window->ime_composing) {
+				window->ime_composing = R_FALSE;
+				rvn_win32_emit_composition(window, NULL, 0, 0);
+			}
 			return 0;
 		case WM_SYSCHAR:
 			/* Alt+letter would beep; Alt+Space still opens the system menu */
@@ -613,6 +1235,7 @@ static LRESULT CALLBACK rvn_win32_window_proc(HWND handle, UINT message, WPARAM 
 			rvn_win32_emit(window, &event);
 			return 0;
 		case WM_KILLFOCUS:
+			memset(window->ime_keys, 0, sizeof(window->ime_keys));
 			if (window->buttons_down > 0) {
 				window->buttons_down = 0;
 				ReleaseCapture();
@@ -676,6 +1299,7 @@ static int rvn_win32_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t re
 
 	memset(&g_win32, 0, sizeof(g_win32));
 	g_win32.handler = handler;
+	rvn_win32_tray_set_emit(rvn_win32_emit_app);
 	g_win32.regions = regions;
 	g_win32.instance = GetModuleHandleW(NULL);
 	g_win32.thread_id = GetCurrentThreadId();
@@ -691,6 +1315,9 @@ static int rvn_win32_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t re
 	}
 	g_win32.get_dpi_for_window = RVN_WIN32_FUNCTION(rvn_win32_get_dpi_for_window_fn, rvn_win32_user32("GetDpiForWindow"));
 	g_win32.adjust_rect_for_dpi = RVN_WIN32_FUNCTION(rvn_win32_adjust_rect_for_dpi_fn, rvn_win32_user32("AdjustWindowRectExForDpi"));
+	g_win32.get_pointer_type = RVN_WIN32_FUNCTION(rvn_win32_get_pointer_type_fn, rvn_win32_user32("GetPointerType"));
+	g_win32.get_pointer_touch_info = RVN_WIN32_FUNCTION(rvn_win32_get_pointer_touch_info_fn, rvn_win32_user32("GetPointerTouchInfo"));
+	g_win32.get_pointer_pen_info = RVN_WIN32_FUNCTION(rvn_win32_get_pointer_pen_info_fn, rvn_win32_user32("GetPointerPenInfo"));
 
 	for (i = 0; i < RVN_WIN32_CURSOR_COUNT; i++) g_win32.cursors[i] = cursor_names[i] ? LoadCursorW(NULL, cursor_names[i]) : NULL;
 
@@ -727,12 +1354,144 @@ static int rvn_win32_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t re
 	return R_TRUE;
 }
 
+/* ---------------------------------------------------------------------------
+ *  Notifications: a balloon of an icon of the notification area, which
+ *  Windows 10 and 11 show as a toast (and keep in the notification center).
+ * ------------------------------------------------------------------------- */
+
+static void rvn_win32_copy_wide(WCHAR* out, size_t capacity, const char* text) {
+	WCHAR* wide = rvn_win32_widen(text);
+	size_t i = 0;
+	if (wide) {
+		for (; i + 1 < capacity && wide[i]; i++) out[i] = wide[i];
+		rvn_free(wide);
+	}
+	out[i] = 0;
+}
+
+/* The message of the notification icon: a click on a balloon (or on the
+ * notification Windows makes of it). */
+#define RVN_WM_NOTIFY_ICON (WM_APP + 0x52)
+#ifndef NIN_BALLOONUSERCLICK
+#define NIN_BALLOONUSERCLICK (WM_USER + 5)
+#endif
+
+static WNDPROC g_rvn_notify_static_proc;
+/* The tag of the balloon shown (one at a time: a new one takes its place), or NULL. */
+static char* g_rvn_notify_tag;
+
+void rvn_win32_balloon_clicked(void) {
+	/* (the core may hear of it after the balloon was replaced: the tag of the one clicked is kept) */
+	char* tag = g_rvn_notify_tag;
+	g_rvn_notify_tag = NULL;
+	if (tag) rvn_notification_event(tag, R_NOTIFICATION_ACTIVATED, NULL);
+	rvn_free(tag);
+}
+
+static LRESULT CALLBACK rvn_win32_notify_proc(HWND handle, UINT message, WPARAM wparam, LPARAM lparam) {
+	if (message == RVN_WM_NOTIFY_ICON) {
+		/* the event is lparam (or its low word, with NOTIFYICON_VERSION_4) */
+		if (LOWORD(lparam) == NIN_BALLOONUSERCLICK) rvn_win32_balloon_clicked();
+		return 0;
+	}
+	return CallWindowProcW(g_rvn_notify_static_proc, handle, message, wparam, lparam);
+}
+
+static void rvn_win32_notify_shutdown(void);
+
+/* Shows the balloon (empty texts: takes it away) on the tray icon of the application, else on an icon of its own. */
+static int rvn_win32_balloon(const char* title, const char* body, DWORD info_flags, const char* app) {
+	NOTIFYICONDATAW data;
+	{
+		/* the application has a tray icon: the notification is shown on it
+		 * (one icon in the notification area, not two) */
+		WCHAR info_title[64], info_text[256];
+		rvn_win32_copy_wide(info_title, RVN_COUNT_OF(info_title), title);
+		rvn_win32_copy_wide(info_text, RVN_COUNT_OF(info_text), body);
+		if (rvn_win32_tray_balloon(info_title, info_text, info_flags)) {
+			/* (an icon of its own made before the tray icon came: gone) */
+			if (g_win32.notify_icon) rvn_win32_notify_shutdown();
+			return R_TRUE;
+		}
+	}
+	if (!*body && !g_win32.notify_icon) return R_TRUE;
+	if (!g_win32.notify_window) {
+		/* a message-only window: never shown, it only owns the icon and hears its clicks */
+		g_win32.notify_window = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, g_win32.instance, NULL);
+		if (!g_win32.notify_window) return R_FALSE;
+		g_rvn_notify_static_proc = (WNDPROC)SetWindowLongPtrW(g_win32.notify_window, GWLP_WNDPROC, (LONG_PTR)rvn_win32_notify_proc);
+	}
+	memset(&data, 0, sizeof(data));
+	data.cbSize = sizeof(data);
+	data.hWnd = g_win32.notify_window;
+	data.uID = 1;
+	if (!g_win32.notify_icon) {
+		data.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
+		data.uCallbackMessage = RVN_WM_NOTIFY_ICON;
+		data.hIcon = g_win32.app_icon_small ? g_win32.app_icon_small : (g_win32.app_icon ? g_win32.app_icon : LoadIconW(NULL, IDI_APPLICATION));
+		rvn_win32_copy_wide(data.szTip, RVN_COUNT_OF(data.szTip), app);
+		if (!Shell_NotifyIconW(NIM_ADD, &data)) return R_FALSE;
+		g_win32.notify_icon = R_TRUE;
+	}
+	data.uFlags = NIF_INFO;
+	rvn_win32_copy_wide(data.szInfoTitle, RVN_COUNT_OF(data.szInfoTitle), title);
+	rvn_win32_copy_wide(data.szInfo, RVN_COUNT_OF(data.szInfo), body);
+	data.dwInfoFlags = info_flags;
+	return Shell_NotifyIconW(NIM_MODIFY, &data) ? R_TRUE : R_FALSE;
+}
+
+/* (no buttons and no image of its own: a balloon has neither; the newest one replaces the one shown) */
+static int rvn_win32_notify(const rvn_notification_t* notification) {
+	int urgency = notification->urgency;
+	/* low: no sound; critical: the error sign */
+	DWORD info_flags = urgency <= 0 ? (NIIF_NONE | NIIF_NOSOUND) : urgency >= 2 ? NIIF_ERROR : NIIF_INFO;
+	if (!rvn_win32_balloon(notification->title[0] ? notification->title : notification->app,
+		notification->body[0] ? notification->body : " ", info_flags, notification->app)) return R_FALSE;
+	rvn_str_set(&g_rvn_notify_tag, notification->tag);
+	return R_TRUE;
+}
+
+static void rvn_win32_notify_close(const char* tag) {
+	if (!g_rvn_notify_tag || strcmp(g_rvn_notify_tag, tag) != 0) return;
+	/* an empty text takes the balloon away */
+	rvn_win32_balloon("", "", NIIF_NONE, "");
+	rvn_free(g_rvn_notify_tag);
+	g_rvn_notify_tag = NULL;
+}
+
+static unsigned rvn_win32_notify_features(void) {
+	return R_NOTIFICATION_FEATURE_REPLACE | R_NOTIFICATION_FEATURE_CLOSE | R_NOTIFICATION_FEATURE_ACTIVATED;
+}
+
+static void rvn_win32_notify_shutdown(void) {
+	if (g_win32.notify_icon) {
+		NOTIFYICONDATAW data;
+		memset(&data, 0, sizeof(data));
+		data.cbSize = sizeof(data);
+		data.hWnd = g_win32.notify_window;
+		data.uID = 1;
+		Shell_NotifyIconW(NIM_DELETE, &data);
+	}
+	if (g_win32.notify_window) DestroyWindow(g_win32.notify_window);
+	g_win32.notify_window = NULL;
+	g_win32.notify_icon = R_FALSE;
+	rvn_free(g_rvn_notify_tag);
+	g_rvn_notify_tag = NULL;
+}
+
 static void rvn_win32_shutdown(void) {
+	rvn_win32_notify_shutdown();
+	rvn_wv2_shutdown();
 	rvn_uia_shutdown();
+	rvn_win32_manipulation_shutdown();
+	rvn_win32_taskbar_shutdown();
+	rvn_win32_tray_shutdown();
+	rvn_win32_transfer_shutdown();
 	if (g_win32.wake_event) CloseHandle(g_win32.wake_event);
 	UnregisterClassW(RVN_WIN32_CHILD_CLASS, g_win32.instance);
 	UnregisterClassW(RVN_WIN32_CLASS, g_win32.instance);
 	memset(&g_win32, 0, sizeof(g_win32));
+	memset(&g_win32_queue, 0, sizeof(g_win32_queue));
 }
 
 static void* rvn_win32_native_display(void) {
@@ -779,7 +1538,9 @@ static rvn_pwindow_t* rvn_win32_window_create(const rvn_pwindow_desc_t* desc) {
 
 	window->user = desc->user;
 	window->flags = desc->flags;
-	window->handle = CreateWindowExW(WS_EX_APPWINDOW, RVN_WIN32_CLASS, title, style, CW_USEDEFAULT, CW_USEDEFAULT,
+	/* (a splash screen is a tool window: out of the taskbar and of Alt+Tab) */
+	window->handle = CreateWindowExW((desc->flags & R_WINDOW_SPLASH_SCREEN) ? WS_EX_TOOLWINDOW : WS_EX_APPWINDOW,
+		RVN_WIN32_CLASS, title, style, CW_USEDEFAULT, CW_USEDEFAULT,
 		CW_USEDEFAULT, CW_USEDEFAULT, NULL, NULL, g_win32.instance, NULL);
 	rvn_free(title);
 	if (!window->handle) {
@@ -808,6 +1569,7 @@ static rvn_pwindow_t* rvn_win32_window_create(const rvn_pwindow_desc_t* desc) {
 	SetWindowLongPtrW(window->handle, GWLP_USERDATA, (LONG_PTR)window);
 	window->next = g_win32.windows;
 	g_win32.windows = window;
+	window->manipulation = rvn_win32_manipulation_create(window->handle, rvn_win32_on_manipulation, window);
 	return window;
 }
 
@@ -937,6 +1699,8 @@ static int rvn_win32_window_set_backdrop(rvn_pwindow_t* window, int backdrop, in
 
 	if (backdrop == (int)R_BACKDROP_MICA && g_dwm.build < 22000u) given = backdrop = (int)R_BACKDROP_ACRYLIC;
 	rvn_win32_set_alpha(window, backdrop != (int)R_BACKDROP_NONE);
+	/* the surface under the frame no longer white: the copies of the screen show the backdrop, not white */
+	if (backdrop != (int)R_BACKDROP_NONE) rvn_win32_clear_surface(window);
 	rvn_win32_set_accent(window, 0, 0);
 
 	if (backdrop == (int)R_BACKDROP_BLUR) {
@@ -986,6 +1750,99 @@ static int rvn_win32_window_set_topmost(rvn_pwindow_t* window, int topmost) {
 		SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) != 0;
 }
 
+/*
+ * An owned window stays above its owner, is minimized with it and has no button
+ * of its own in the taskbar (an owned window without WS_EX_APPWINDOW). The
+ * taskbar reads the style when the window is shown: a shown window is hidden
+ * while it changes.
+ */
+static int rvn_win32_window_set_owner(rvn_pwindow_t* window, rvn_pwindow_t* owner) {
+	LONG_PTR style = GetWindowLongPtrW(window->handle, GWL_EXSTYLE);
+	int shown = IsWindowVisible(window->handle);
+	if (shown) ShowWindow(window->handle, SW_HIDE);
+	SetWindowLongPtrW(window->handle, GWLP_HWNDPARENT, (LONG_PTR)(owner ? owner->handle : NULL));
+	if (owner) style &= ~(LONG_PTR)WS_EX_APPWINDOW;
+	else if (!(window->flags & R_WINDOW_SPLASH_SCREEN)) style |= WS_EX_APPWINDOW;
+	SetWindowLongPtrW(window->handle, GWL_EXSTYLE, style);
+	if (shown) ShowWindow(window->handle, SW_SHOWNA);
+	return R_TRUE;
+}
+
+/*
+ * Picture in picture. The title bar goes as for a custom header (the borders,
+ * the shadow and the resizing stay, the core answers the regions); the window
+ * stays on top, in a corner of the work area of its monitor.
+ */
+static int rvn_win32_window_set_picture_in_picture(rvn_pwindow_t* window, int enabled, int width, int height, int corner) {
+	HWND handle = window->handle;
+	if (enabled) {
+		MONITORINFO info;
+		RECT frame;
+		int left = corner == (int)R_PIP_BOTTOM_LEFT || corner == (int)R_PIP_TOP_LEFT;
+		int top = corner == (int)R_PIP_TOP_RIGHT || corner == (int)R_PIP_TOP_LEFT;
+		int margin, frame_width, frame_height, x, y;
+		if (!window->pip) {
+			window->pip_placement.length = sizeof(window->pip_placement);
+			if (!GetWindowPlacement(handle, &window->pip_placement)) return R_FALSE;
+			window->pip_was_topmost = (GetWindowLongW(handle, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+			window->pip_was_custom = GetPropW(handle, RVN_WIN32_CUSTOM_PROPERTY) != NULL;
+			/* a maximized or minimized window first becomes a normal one */
+			if (IsZoomed(handle) || IsIconic(handle)) ShowWindow(handle, SW_RESTORE);
+			if (!window->pip_was_custom && !(window->flags & R_WINDOW_BORDERLESS)) {
+				SetPropW(handle, RVN_WIN32_CUSTOM_PROPERTY, (HANDLE)(INT_PTR)1);
+			}
+			window->pip = R_TRUE;
+		}
+		window->pip_ratio_width = rvn_maxi(width, 1);
+		window->pip_ratio_height = rvn_maxi(height, 1);
+		info.cbSize = sizeof(info);
+		if (!GetMonitorInfoW(MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST), &info)) return R_TRUE;
+		frame.left = frame.top = 0;
+		frame.right = width;
+		frame.bottom = height;
+		rvn_win32_adjust(handle, &frame);
+		frame_width = frame.right - frame.left;
+		frame_height = frame.bottom - frame.top;
+		margin = (int)(16.0f * window->scale + 0.5f);
+		x = left ? info.rcWork.left + margin : info.rcWork.right - frame_width - margin;
+		y = top ? info.rcWork.top + margin : info.rcWork.bottom - frame_height - margin;
+		SetWindowPos(handle, HWND_TOPMOST, x, y, frame_width, frame_height, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+		return R_TRUE;
+	}
+	if (!window->pip) return R_TRUE;
+	window->pip = R_FALSE;
+	if (!window->pip_was_custom) RemovePropW(handle, RVN_WIN32_CUSTOM_PROPERTY);
+	SetWindowPos(handle, window->pip_was_topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+		SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	/* the place, the size and the state it had (maximized too) */
+	SetWindowPlacement(handle, &window->pip_placement);
+	return R_TRUE;
+}
+
+/* ---- the taskbar (win32_taskbar.c) ---- */
+
+static int rvn_win32_window_set_progress(rvn_pwindow_t* window, int state, float value) {
+	if (window->is_child) return R_FALSE;
+	window->progress_state = state;
+	window->progress_value = value;
+	return rvn_win32_taskbar_progress(window->handle, state, value);
+}
+
+static int rvn_win32_window_request_attention(rvn_pwindow_t* window, int critical) {
+	if (window->is_child) return R_FALSE;
+	return rvn_win32_taskbar_flash(window->handle, critical);
+}
+
+/* The badge goes on the button of every window of the application. */
+static int rvn_win32_app_set_badge(const char* text) {
+	rvn_pwindow_t* window;
+	if (!rvn_win32_taskbar_set_badge(text)) return R_FALSE;
+	for (window = g_win32.windows; window; window = window->next) {
+		if (!window->is_child && !rvn_win32_taskbar_overlay(window->handle)) return R_FALSE;
+	}
+	return R_TRUE;
+}
+
 static void rvn_win32_window_center(rvn_pwindow_t* window) {
 	MONITORINFO info;
 	RECT rect;
@@ -1000,6 +1857,96 @@ static void rvn_win32_window_center(rvn_pwindow_t* window) {
 	}
 }
 
+/* ---- the monitors, for windows put back where they were (widget/window_state.c) ---- */
+
+typedef HRESULT (WINAPI *rvn_win32_get_dpi_for_monitor_fn)(HMONITOR, int, UINT*, UINT*);
+
+typedef struct rvn_win32_monitor_walk_t {
+	rvn_pmonitor_t* monitors;
+	int max;
+	int count;
+	rvn_win32_get_dpi_for_monitor_fn get_dpi;
+} rvn_win32_monitor_walk_t;
+
+static BOOL CALLBACK rvn_win32_monitor_found(HMONITOR handle, HDC dc, LPRECT rect, LPARAM data) {
+	rvn_win32_monitor_walk_t* walk = (rvn_win32_monitor_walk_t*)data;
+	MONITORINFO info;
+	rvn_pmonitor_t monitor;
+	UINT dpi_x = 0, dpi_y = 0;
+	int index;
+	(void)dc;
+	(void)rect;
+	info.cbSize = sizeof(info);
+	if (!GetMonitorInfoW(handle, &info)) return TRUE;
+	/* MDT_EFFECTIVE_DPI */
+	if (!walk->get_dpi || walk->get_dpi(handle, 0, &dpi_x, &dpi_y) != S_OK || dpi_x == 0) dpi_x = rvn_win32_dpi(NULL);
+	monitor.x = info.rcMonitor.left;
+	monitor.y = info.rcMonitor.top;
+	monitor.width = info.rcMonitor.right - info.rcMonitor.left;
+	monitor.height = info.rcMonitor.bottom - info.rcMonitor.top;
+	monitor.work_x = info.rcWork.left;
+	monitor.work_y = info.rcWork.top;
+	monitor.work_width = info.rcWork.right - info.rcWork.left;
+	monitor.work_height = info.rcWork.bottom - info.rcWork.top;
+	monitor.scale = monitor.unit = (float)dpi_x / (float)USER_DEFAULT_SCREEN_DPI;
+	if (walk->count >= walk->max) {
+		walk->count++;
+		return TRUE;
+	}
+	/* the primary one first */
+	index = (info.dwFlags & MONITORINFOF_PRIMARY) ? 0 : walk->count;
+	if (index < walk->count) memmove(&walk->monitors[index + 1], &walk->monitors[index], sizeof(rvn_pmonitor_t) * (size_t)(walk->count - index));
+	walk->monitors[index] = monitor;
+	walk->count++;
+	return TRUE;
+}
+
+static int rvn_win32_monitors(rvn_pmonitor_t* monitors, int max) {
+	rvn_win32_monitor_walk_t walk;
+	HMODULE shcore = LoadLibraryW(L"shcore.dll");
+	walk.monitors = monitors;
+	walk.max = max;
+	walk.count = 0;
+	walk.get_dpi = shcore ? RVN_WIN32_FUNCTION(rvn_win32_get_dpi_for_monitor_fn, GetProcAddress(shcore, "GetDpiForMonitor")) : NULL;
+	EnumDisplayMonitors(NULL, NULL, rvn_win32_monitor_found, (LPARAM)&walk);
+	if (shcore) FreeLibrary(shcore);
+	return walk.count;
+}
+
+/* The title bar must stay on the work area (the borders of Windows 10 and 11 are mostly invisible: left out). */
+static void rvn_win32_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+	RECT rect;
+	rect.left = rect.top = rect.right = rect.bottom = 0;
+	rvn_win32_adjust(window->handle, &rect);
+	frame[0] = rvn_maxi((int)(rect.left - rect.top), 0);
+	frame[1] = frame[2] = frame[3] = 0;
+}
+
+/* Where the window goes when it is restored (GetWindowPlacement), as a client area in screen coordinates. */
+static int rvn_win32_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+	WINDOWPLACEMENT placement;
+	MONITORINFO info;
+	RECT normal, frame;
+	if (window->pip) return R_FALSE;
+	placement.length = sizeof(placement);
+	if (!GetWindowPlacement(window->handle, &placement)) return R_FALSE;
+	normal = placement.rcNormalPosition;
+	/* (workspace coordinates: counted from the work area of the monitor, except for tool windows) */
+	if (!((DWORD)GetWindowLongW(window->handle, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) {
+		info.cbSize = sizeof(info);
+		if (GetMonitorInfoW(MonitorFromRect(&normal, MONITOR_DEFAULTTONEAREST), &info)) {
+			OffsetRect(&normal, info.rcWork.left - info.rcMonitor.left, info.rcWork.top - info.rcMonitor.top);
+		}
+	}
+	frame.left = frame.top = frame.right = frame.bottom = 0;
+	rvn_win32_adjust(window->handle, &frame);
+	*x = (int)(normal.left - frame.left);
+	*y = (int)(normal.top - frame.top);
+	*width = (int)((normal.right - normal.left) - (frame.right - frame.left));
+	*height = (int)((normal.bottom - normal.top) - (frame.bottom - frame.top));
+	return *width > 0 && *height > 0;
+}
+
 static void rvn_win32_window_destroy(rvn_pwindow_t* window) {
 	rvn_pwindow_t** link;
 	for (link = &g_win32.windows; *link; link = &(*link)->next) {
@@ -1010,8 +1957,11 @@ static void rvn_win32_window_destroy(rvn_pwindow_t* window) {
 	}
 	/* the screen readers forget its providers */
 	rvn_uia_window_destroyed(window->handle);
+	rvn_win32_manipulation_destroy(window->manipulation);
+	window->manipulation = NULL;
 	/* DestroyWindow sends messages: they must not reach the core any more */
 	SetWindowLongPtrW(window->handle, GWLP_USERDATA, 0);
+	rvn_win32_forget_events(window);
 	RemovePropW(window->handle, RVN_WIN32_CUSTOM_PROPERTY);
 	DestroyWindow(window->handle);
 	if (window->icon) DestroyIcon(window->icon);
@@ -1065,7 +2015,23 @@ static void rvn_win32_window_show(rvn_pwindow_t* window, int visible) {
 	if (visible) window->shown_once = R_TRUE;
 }
 
+/* Rwindow_focus (and a click on a notification, after which Windows lets the application come to the
+ * front): out of the taskbar if minimized, in front, with the keyboard. */
+static void rvn_win32_window_focus(rvn_pwindow_t* window) {
+	if (IsIconic(window->handle)) ShowWindow(window->handle, SW_RESTORE);
+	else if (!IsWindowVisible(window->handle)) ShowWindow(window->handle, SW_SHOW);
+	window->shown_once = R_TRUE;
+	BringWindowToTop(window->handle);
+	SetForegroundWindow(window->handle);
+}
+
 static void rvn_win32_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
+	if (!window->shown_once && state != RVN_PWINDOW_MINIMIZED && !IsWindowVisible(window->handle)) {
+		/* not shown yet: kept for its first show (rvn_win32_window_show), which ShowWindow would do now */
+		if (state == RVN_PWINDOW_MAXIMIZED) window->flags |= R_WINDOW_MAXIMIZED;
+		else window->flags &= ~(uint32_t)R_WINDOW_MAXIMIZED;
+		return;
+	}
 	switch (state) {
 		case RVN_PWINDOW_MINIMIZED: ShowWindow(window->handle, SW_MINIMIZE); break;
 		case RVN_PWINDOW_MAXIMIZED: ShowWindow(window->handle, SW_MAXIMIZE); break;
@@ -1251,6 +2217,28 @@ static char* rvn_win32_clipboard_get(void) {
 	return text;
 }
 
+/*
+ * A drag out of the window: DoDragDrop runs it and returns at its end. It
+ * takes the release of the button itself: the window lets the mouse go.
+ * The end reaches the core in its turn with the other events.
+ */
+static int rvn_win32_drag_begin(rvn_pwindow_t* window, const RDataItem* items, int count, uint32_t operations,
+	const uint8_t* rgba, int width, int height) {
+	rvn_pevent_t event;
+	int operation = R_DRAG_OPERATION_NONE;
+	if (!window || !window->handle) return R_FALSE;
+	if (window->buttons_down) {
+		window->buttons_down = 0;
+		ReleaseCapture();
+	}
+	if (!rvn_win32_drag(window->handle, items, count, operations, rgba, width, height, &operation)) return R_FALSE;
+	memset(&event, 0, sizeof(event));
+	event.type = RVN_PEVENT_DRAG_END;
+	event.operation = operation;
+	rvn_win32_emit_app(&event);
+	return R_TRUE;
+}
+
 /* ---------------------------------------------------------------------------
  *  Events
  * ------------------------------------------------------------------------- */
@@ -1258,6 +2246,9 @@ static char* rvn_win32_clipboard_get(void) {
 static void rvn_win32_pump(double timeout_seconds) {
 	rvn_pwindow_t* window;
 	MSG message;
+	/* a loop inside an event (a dialog of Raven waits for its answer): its own events are told at once */
+	int handling = g_win32_queue.handling;
+	g_win32_queue.handling = 0;
 
 	if (timeout_seconds != 0.0) {
 		DWORD timeout = timeout_seconds < 0.0 ? INFINITE : (DWORD)(timeout_seconds * 1000.0 + 0.999);
@@ -1265,7 +2256,18 @@ static void rvn_win32_pump(double timeout_seconds) {
 		MsgWaitForMultipleObjectsEx(g_win32.wake_event ? 1 : 0, &g_win32.wake_event, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
 	}
 
+	/*
+	 * Until the loop is done, what the events delete (widgets, windows) stays
+	 * in memory: the window procedure goes on using its window after it told
+	 * the core, and Windows may still be inside it (a window moved, a menu).
+	 */
+	rvn_dispatch_begin();
+
+	/* what Windows said while the core was busy */
+	rvn_win32_flush_events();
+
 	/* sizes that changed while the core could not be told */
+	g_win32_queue.dispatching++;
 	for (window = g_win32.windows; window; window = window->next) {
 		if (window->size_dirty) {
 			int width = window->width, height = window->height;
@@ -1278,13 +2280,20 @@ static void rvn_win32_pump(double timeout_seconds) {
 			}
 		}
 	}
+	g_win32_queue.dispatching--;
 
 	while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
 		/* WM_QUIT is not used: the application stops with Rquit */
 		if (message.message == WM_QUIT) continue;
 		TranslateMessage(&message);
+		g_win32_queue.dispatching++;
 		DispatchMessageW(&message);
+		g_win32_queue.dispatching--;
+		rvn_win32_flush_events();
 	}
+	for (window = g_win32.windows; window; window = window->next) rvn_win32_ime_update(window);
+	g_win32_queue.handling = handling;
+	rvn_dispatch_end();
 }
 
 static void rvn_win32_wake(void) {
@@ -1316,6 +2325,11 @@ static void rvn_win32_a11y_announce(rvn_pwindow_t* window, const char* text, int
 	rvn_uia_announce(window->handle, window->user, text, assertive);
 }
 
+/* The web view of the system (win32_web_view.c) goes into the client area of the window. */
+static void rvn_win32_web_view_set_parent(rvn_pweb_view_t* view, rvn_pwindow_t* parent) {
+	rvn_wv2_set_parent_window(view, parent ? (void*)parent->handle : NULL);
+}
+
 const rvn_platform_t* rvn_platform_win32(void) {
 	static const rvn_platform_t platform = {
 		.name = "Win32",
@@ -1333,6 +2347,7 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.window_get_position = rvn_win32_window_get_position,
 		.window_get_scale = rvn_win32_window_get_scale,
 		.window_show = rvn_win32_window_show,
+		.window_focus = rvn_win32_window_focus,
 		.window_set_state = rvn_win32_window_set_state,
 		.window_get_state = rvn_win32_window_get_state,
 		.window_begin_move = rvn_win32_window_begin_move,
@@ -1341,7 +2356,21 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.window_set_backdrop = rvn_win32_window_set_backdrop,
 		.window_set_opacity = rvn_win32_window_set_opacity,
 		.window_set_topmost = rvn_win32_window_set_topmost,
+		.window_set_owner = rvn_win32_window_set_owner,
+		.window_set_picture_in_picture = rvn_win32_window_set_picture_in_picture,
+		.window_set_progress = rvn_win32_window_set_progress,
+		.window_request_attention = rvn_win32_window_request_attention,
+		.app_set_badge = rvn_win32_app_set_badge,
+		.app_set_jump_list = rvn_win32_taskbar_jump_list,
+		.tray_create = rvn_win32_tray_create,
+		.tray_destroy = rvn_win32_tray_destroy,
+		.tray_set_icon = rvn_win32_tray_set_icon,
+		.tray_set_tooltip = rvn_win32_tray_set_tooltip,
+		.tray_set_menu = rvn_win32_tray_set_menu,
 		.window_center = rvn_win32_window_center,
+		.monitors = rvn_win32_monitors,
+		.window_get_normal_rect = rvn_win32_window_get_normal_rect,
+		.window_get_frame = rvn_win32_window_get_frame,
 		.window_set_icon = rvn_win32_window_set_icon,
 		.window_set_cursor = rvn_win32_window_set_cursor,
 		.window_get_native = rvn_win32_window_get_native,
@@ -1351,11 +2380,24 @@ const rvn_platform_t* rvn_platform_win32(void) {
 		.wake = rvn_win32_wake,
 		.clipboard_set = rvn_win32_clipboard_set,
 		.clipboard_get = rvn_win32_clipboard_get,
+		.clipboard_set_data = rvn_win32_clipboard_set_data,
+		.clipboard_has_data = rvn_win32_clipboard_has_data,
+		.clipboard_get_data = rvn_win32_clipboard_get_data,
+		.drag_begin = rvn_win32_drag_begin,
 		.wait_service = rvn_win32_wait_service,
 		.a11y_event = rvn_win32_a11y_event,
 		.a11y_announce = rvn_win32_a11y_announce,
 		.a11y_active = rvn_uia_active,
-		.a11y_settings = rvn_uia_settings
+		.a11y_settings = rvn_uia_settings,
+		.notify = rvn_win32_notify,
+		.notify_close = rvn_win32_notify_close,
+		.notify_features = rvn_win32_notify_features,
+		.web_view_supported = rvn_wv2_supported, .web_view_create = rvn_wv2_create,
+		.web_view_destroy = rvn_wv2_destroy, .web_view_set_parent = rvn_win32_web_view_set_parent,
+		.web_view_set_rect = rvn_wv2_set_rect, .web_view_load_url = rvn_wv2_load_url,
+		.web_view_load_html = rvn_wv2_load_html, .web_view_command = rvn_wv2_command,
+		.web_view_can = rvn_wv2_can, .web_view_run_javascript = rvn_wv2_run_javascript,
+		.web_view_focus = rvn_wv2_focus, .web_view_native = rvn_wv2_native
 	};
 	return &platform;
 }

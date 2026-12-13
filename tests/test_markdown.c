@@ -5,6 +5,8 @@
 
 #include "test.h"
 
+#include <stdlib.h>
+
 static int g_links;
 static char g_link[256];
 static int g_actions;
@@ -86,6 +88,27 @@ static void test_blocks(void) {
 	CHECK_STR(plain("~~~\n``` not a fence\n~~~"), "``` not a fence");
 	CHECK_STR(plain("a\n\n---\n\nb"), "a\n\nb");
 	CHECK_STR(plain("| A | B |\n|---|:-:|\n| 1 | **2** |\n| 3 | 4 |\n\nend"), "A\tB\n1\t2\n3\t4\nend");
+	/* a table of more rows than 16 bits can count keeps them all */
+	{
+		const int rows = 65537;
+		size_t length = 0;
+		int r, lines = 1;
+		char* text = (char*)malloc((size_t)rows * 6 + 16);
+		const char* out;
+		memcpy(text, "| h |\n|---|\n", 12);
+		length = 12;
+		for (r = 1; r < rows; r++) {
+			memcpy(text + length, "| r |\n", 6);
+			length += 6;
+		}
+		text[length] = 0;
+		label = markdown_label(text);
+		out = Rlabel_get_plain_text(label);
+		for (; *out; out++) lines += *out == '\n';
+		CHECK(lines == rows);
+		CHECK(height_of(label) > 100000.0f);
+		free(text);
+	}
 	/* indented with the XML element it is written in */
 	CHECK_STR(plain("\n\t\t# Title\n\n\t\t- item\n\t\t  - inner\n\t"), "Title\nitem\ninner");
 
@@ -182,6 +205,43 @@ static void test_links(void) {
 		CHECK_STR(g_action, "file.save");
 		Raction_unbind("file.save");
 	}
+	/* the tooltip tells where the link under the pointer goes (not for an action link), and goes after */
+	label = markdown_label("See [the notes](D:/docs/notes.md), [save](action:file.save) or [the site](https://example.com/page).");
+	Rwidget_get_rect(label, &x, &y, &w, &h);
+	CHECK_STR(Rwidget_get_tooltip(label), "");
+	{
+		float at;
+		int saw_notes = 0, saw_site = 0, saw_action = 0;
+		for (at = 4.0f; at < w; at += 3.0f) {
+			const char* tip;
+			Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+			tip = Rwidget_get_tooltip(label);
+			if (strcmp(tip, "D:/docs/notes.md") == 0) saw_notes = 1;
+			else if (strcmp(tip, "https://example.com/page") == 0) saw_site = 1;
+			else if (tip[0]) saw_action = 1;
+		}
+		CHECK(saw_notes && saw_site && !saw_action);
+		Rwindow_inject_mouse_move(g_window, x + 2.0f, y + h * 0.5f);
+		CHECK_STR(Rwidget_get_tooltip(label), "");
+		/* over a link again, then away from the label */
+		for (at = 4.0f; at < w && !Rwidget_get_tooltip(label)[0]; at += 3.0f) Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+		CHECK_STR(Rwidget_get_tooltip(label), "D:/docs/notes.md");
+		Rwindow_inject_mouse_move(g_window, x + at, y + h + 40.0f);
+		CHECK_STR(Rwidget_get_tooltip(label), "");
+		/* a tooltip of the application stays, over a link too */
+		Rwidget_set_tooltip(label, "Notes");
+		for (at = 4.0f; at < w; at += 3.0f) {
+			Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+			if (strcmp(Rwidget_get_tooltip(label), "Notes") != 0) break;
+		}
+		CHECK(at >= w);
+		/* the text changes under a hovered link: its address goes with it */
+		Rwidget_set_tooltip(label, NULL);
+		for (at = 4.0f; at < w && !Rwidget_get_tooltip(label)[0]; at += 3.0f) Rwindow_inject_mouse_move(g_window, x + at, y + h * 0.5f);
+		CHECK(Rwidget_get_tooltip(label)[0] != 0);
+		Rlabel_set_text(label, "no links now");
+		CHECK_STR(Rwidget_get_tooltip(label), "");
+	}
 	/* a label without links lets the mouse through, as labels do */
 	label = markdown_label("no link *here*");
 	Rwidget_get_rect(label, &x, &y, &w, &h);
@@ -274,6 +334,45 @@ static void test_editor(void) {
 	Rdraw_frame();
 }
 
+/*
+ * Marks that close nothing ("*a *a *a ..."): each one looked for a closer to
+ * the end of the text, so a long line took a time that grows with its square
+ * (seconds for these 90 KB, on every frame in the editor). The text is
+ * still the text, and both stay fast.
+ */
+static void test_unclosed_marks(void) {
+	static const char* const units[] = { "**a ", "__a ", "~~a ", "*a ", "_a " };
+	const int repeat = 5000;
+	size_t u, length = 0, unit_length;
+	char* text = (char*)malloc((size_t)repeat * 5 * 4 + 1);
+	Rid label, editor;
+	double start;
+	int r;
+	for (u = 0; u < sizeof(units) / sizeof(units[0]); u++) {
+		unit_length = strlen(units[u]);
+		for (r = 0; r < repeat; r++) {
+			memcpy(text + length, units[u], unit_length);
+			length += unit_length;
+		}
+	}
+	text[length - 1] = 0;
+
+	start = Rget_time();
+	label = markdown_label(text);
+	CHECK_STR(Rlabel_get_plain_text(label), text);
+	editor = Rwidget_create(R_WIDGET_TEXT_EDITOR);
+	Rtext_editor_set_markdown(editor, R_TRUE);
+	Rwindow_set_content(g_window, editor);
+	Rtext_editor_set_text(editor, text);
+	Rdraw_frame();
+	Rtext_editor_insert_text(editor, "x");
+	Rdraw_frame();
+	CHECK(Rtext_editor_get_token(editor, 0, 1) == R_TOKEN_TEXT);
+	CHECK(Rtext_editor_get_token(editor, 0, (int)length - 3) == R_TOKEN_TEXT);
+	CHECK(Rget_time() - start < 2.0);
+	free(text);
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("test_markdown: cannot initialize Raven\n");
@@ -285,6 +384,7 @@ int main(void) {
 	RUN(test_links);
 	RUN(test_fonts);
 	RUN(test_editor);
+	RUN(test_unclosed_marks);
 	Rwindow_destroy(g_window);
 	Rshutdown();
 	return test_report("test_markdown");

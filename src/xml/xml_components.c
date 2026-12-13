@@ -31,6 +31,8 @@
 #include "../widgets/common.h"
 
 #define RVN_XC_MAX_DEPTH 48
+/** Nesting inside one expression: parentheses, ?:, arguments, and operators in front of a value. */
+#define RVN_XE_MAX_DEPTH 64
 
 typedef struct rvn_component_t {
 	char* name;
@@ -44,6 +46,14 @@ static struct {
 	uint32_t cap;
 	/** Number of instances made so far: the value of {Instance}. */
 	uint32_t instances;
+	/**
+	 * Declarations replaced while a document is being expanded: what is being
+	 * expanded may be one of them (a <Widget> declared again inside its own
+	 * body, or inside a use of it). They are freed once the expansion is over.
+	 */
+	rvn_component_t* retired;
+	uint32_t retired_count, retired_cap;
+	int expanding;
 } g_components;
 
 typedef struct rvn_xc_var_t {
@@ -95,6 +105,8 @@ static rvn_xml_node_t* rvn_xc_node(rvn_arena_t* arena, const rvn_xml_node_t* lik
 	if (like) {
 		node->line = like->line;
 		node->column = like->column;
+		node->text_line = like->text_line;
+		node->text_column = like->text_column;
 		node->source = like->source;
 	}
 	return node;
@@ -172,16 +184,34 @@ static void rvn_component_release(rvn_component_t* component) {
 	rvn_xml_free(&component->document);
 }
 
+/* A declaration goes away: at once, or after the expansion that may be reading it. */
+static void rvn_component_retire(rvn_component_t* component) {
+	if (g_components.expanding <= 0) {
+		rvn_component_release(component);
+		return;
+	}
+	RVN_ARRAY_RESERVE(g_components.retired, g_components.retired_cap, g_components.retired_count + 1);
+	g_components.retired[g_components.retired_count++] = *component;
+}
+
+static void rvn_components_free_retired(void) {
+	uint32_t i;
+	for (i = 0; i < g_components.retired_count; i++) rvn_component_release(&g_components.retired[i]);
+	g_components.retired_count = 0;
+}
+
 void rvn_xml_components_shutdown(void) {
 	uint32_t i;
 	for (i = 0; i < g_components.count; i++) rvn_component_release(&g_components.items[i]);
+	rvn_components_free_retired();
+	rvn_free(g_components.retired);
 	rvn_free(g_components.items);
 	memset(&g_components, 0, sizeof(g_components));
 }
 
 static int rvn_xc_reserved(const char* name) {
 	static const char* const reserved[] = {
-		"Window", "Widget", "Widgets", "Children", "Repeat", "ForEach", "If", "Include", "Strings", "Shortcut", "Item", "Separator"
+		"Window", "Widget", "Widgets", "Children", "Repeat", "ForEach", "If", "Include", "Strings", "Shortcut", "Item", "Separator", "Script"
 	};
 	size_t i;
 	for (i = 0; i < RVN_COUNT_OF(reserved); i++) {
@@ -224,7 +254,7 @@ static void rvn_xc_register(rvn_xc_t* ctx, const rvn_xml_node_t* definition) {
 	}
 	component = rvn_component_find(name);
 	if (component) {
-		rvn_component_release(component);
+		rvn_component_retire(component);
 	} else {
 		RVN_ARRAY_RESERVE(g_components.items, g_components.cap, g_components.count + 1);
 		component = &g_components.items[g_components.count++];
@@ -477,16 +507,22 @@ static rvn_xv_t rvn_xe_primary(rvn_xe_t* e) {
 }
 
 static rvn_xv_t rvn_xe_unary(rvn_xe_t* e) {
+	rvn_xv_t value;
+	int negate;
 	rvn_xe_space(e);
-	if (e->cursor < e->end && *e->cursor == '!' && !(e->cursor + 1 < e->end && e->cursor[1] == '=')) {
-		e->cursor++;
-		return rvn_xv_bool(!rvn_xv_truth(rvn_xe_unary(e)));
+	if (e->cursor < e->end && *e->cursor == '!' && !(e->cursor + 1 < e->end && e->cursor[1] == '=')) negate = R_FALSE;
+	else if (e->cursor < e->end && *e->cursor == '-') negate = R_TRUE;
+	else return rvn_xe_primary(e);
+	e->cursor++;
+	/* ("!!!!...x": one call per operator, counted like the other nestings) */
+	if (++e->depth > RVN_XE_MAX_DEPTH) {
+		rvn_xe_fail(e, "nested too deeply");
+		e->depth--;
+		return rvn_xv_text("");
 	}
-	if (e->cursor < e->end && *e->cursor == '-') {
-		e->cursor++;
-		return rvn_xv_number(e, -rvn_xe_unary(e).number);
-	}
-	return rvn_xe_primary(e);
+	value = rvn_xe_unary(e);
+	e->depth--;
+	return negate ? rvn_xv_number(e, -value.number) : rvn_xv_bool(!rvn_xv_truth(value));
 }
 
 static rvn_xv_t rvn_xe_product(rvn_xe_t* e) {
@@ -574,7 +610,7 @@ static rvn_xv_t rvn_xe_or(rvn_xe_t* e) {
 
 static rvn_xv_t rvn_xe_expression(rvn_xe_t* e) {
 	rvn_xv_t condition;
-	if (++e->depth > 64) {
+	if (++e->depth > RVN_XE_MAX_DEPTH) {
 		rvn_xe_fail(e, "nested too deeply");
 		e->depth--;
 		return rvn_xv_text("");
@@ -682,12 +718,10 @@ static const char* rvn_xc_attribute(rvn_xc_t* ctx, const rvn_xml_node_t* node, c
 static void rvn_xc_repeat(rvn_xc_t* ctx, const rvn_xml_node_t* node, const rvn_xc_scope_t* scope, rvn_xml_node_t* holder) {
 	const char* count_text = rvn_xc_attribute(ctx, node, scope, "Count");
 	const char* var = rvn_xml_attribute(node, "Var");
-	int count = count_text ? (int)strtod(count_text, NULL) : 0, i;
+	double requested = count_text ? strtod(count_text, NULL) : 0.0;
+	int count = requested >= 1.0 ? (int)(requested < 10000.0 ? requested : 10000.0) : 0, i;
 	if (!count_text) rvn_xc_report(node, R_SEVERITY_WARNING, "<Repeat> needs Count=\"...\"");
-	if (count > 10000) {
-		rvn_xc_report(node, R_SEVERITY_WARNING, "<Repeat Count=\"%d\">: limited to 10000", count);
-		count = 10000;
-	}
+	if (requested >= 10001.0) rvn_xc_report(node, R_SEVERITY_WARNING, "<Repeat Count=\"%s\">: limited to 10000", count_text);
 	for (i = 0; i < count && !ctx->failed; i++) {
 		rvn_xc_scope_t frame;
 		rvn_xc_scope_inside(&frame, scope);
@@ -757,7 +791,9 @@ static void rvn_xc_instantiate(rvn_xc_t* ctx, const rvn_component_t* component, 
 	const rvn_xc_scope_t* scope, rvn_xml_node_t* holder) {
 
 	rvn_arena_t* arena = &ctx->document->arena;
+	/* (taken now: the array of declarations may grow while the body is expanded, and `component` move) */
 	const rvn_xml_node_t* definition = component->document.root;
+	const char* name = component->name;
 	const rvn_xml_attribute_t* attribute;
 	rvn_xml_node_t* extra = rvn_xc_node(arena, use, "extra");
 	rvn_xml_node_t* out = rvn_xc_node(arena, use, "out");
@@ -797,7 +833,7 @@ static void rvn_xc_instantiate(rvn_xc_t* ctx, const rvn_component_t* component, 
 	if (ctx->failed) return;
 	root = out->first_child;
 	if (!root || root->next) {
-		rvn_xc_report(use, R_SEVERITY_ERROR, "<%.60s>: a <Widget> stands for exactly one element, this one gives %s", component->name,
+		rvn_xc_report(use, R_SEVERITY_ERROR, "<%.60s>: a <Widget> stands for exactly one element, this one gives %s", name,
 			root ? "several (wrap them in a panel)" : "none");
 		ctx->failed = R_TRUE;
 		return;
@@ -898,10 +934,16 @@ static void rvn_xc_expand(rvn_xc_t* ctx, const rvn_xml_node_t* node, const rvn_x
 		else if (rvn_xv_truth(rvn_xv_text(test))) rvn_xc_expand_children(ctx, node, scope, holder);
 	} else if ((component = rvn_component_find(node->name)) != NULL) {
 		rvn_xc_instantiate(ctx, component, node, scope, holder);
+	} else if (!rvn_widget_class_by_name(node->name) && !rvn_xml_tag_find(node->name) && !rvn_xc_reserved(node->name) &&
+		rvn_xml_discover_widget(node->name) && (component = rvn_component_find(node->name)) != NULL) {
+		/* a tag that names nothing yet: declared by the file <Tag>.xml found where files are looked for */
+		rvn_xc_instantiate(ctx, component, node, scope, holder);
 	} else {
 		/* an ordinary element: itself, with what is inside rewritten */
 		copy = rvn_xc_node(arena, node, node->name);
-		copy->text = rvn_xc_text(ctx, scope, node, node->text);
+		/* (the code of a <Script> is not a text with {parameters}: its braces are its blocks) */
+		if (rvn_xml_is_script(node->name)) copy->text = rvn_arena_strndup(arena, node->text, strlen(node->text));
+		else copy->text = rvn_xc_text(ctx, scope, node, node->text);
 		for (attribute = node->attributes; attribute; attribute = attribute->next) {
 			if (rvn_stricmp(attribute->name, "If") == 0) continue;
 			rvn_xc_set_attribute(arena, copy, attribute->name, rvn_xc_text(ctx, scope, node, attribute->value));
@@ -912,7 +954,17 @@ static void rvn_xc_expand(rvn_xc_t* ctx, const rvn_xml_node_t* node, const rvn_x
 	ctx->depth--;
 }
 
+static int rvn_xml_expand_document(rvn_xml_document_t* document, int* registered);
+
 int rvn_xml_expand(rvn_xml_document_t* document, int* registered) {
+	int ok;
+	g_components.expanding++;
+	ok = rvn_xml_expand_document(document, registered);
+	if (--g_components.expanding == 0) rvn_components_free_retired();
+	return ok;
+}
+
+static int rvn_xml_expand_document(rvn_xml_document_t* document, int* registered) {
 	rvn_xc_t ctx;
 	rvn_xml_node_t* holder;
 
@@ -945,6 +997,7 @@ int Rxml_register_widgets(const char* xml, size_t size) {
 	rvn_xml_document_t document;
 	int registered = 0;
 	RVN_API_GUARD(0);
+	rvn_xml_search_autoload();
 	if (!xml) {
 		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rxml_register_widgets: NULL text");
 		return 0;
@@ -980,7 +1033,7 @@ void Rxml_unregister_widget(const char* name) {
 	RVN_API_GUARD_VOID();
 	component = name ? rvn_component_find(name) : NULL;
 	if (!component) return;
-	rvn_component_release(component);
+	rvn_component_retire(component);
 	*component = g_components.items[--g_components.count];
 }
 

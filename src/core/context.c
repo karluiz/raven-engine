@@ -6,8 +6,10 @@
 #include "context.h"
 #include "heap.h"
 #include "fs_watch.h"
+#include "transfer.h"
 #include "../widgets/common.h"
 #include "../render/renderer.h"
+#include "../media/media.h"
 
 rvn_context_t g_rvn;
 
@@ -30,6 +32,9 @@ int rvn_api_check(const char* function) {
 			"%s must be called from the UI thread (use Rtask_post from other threads)", function);
 		return R_FALSE;
 	}
+#if defined(RAVEN_PLATFORM_EMSCRIPTEN)
+	rvn_web_loop_poke();
+#endif
 	return R_TRUE;
 }
 
@@ -41,8 +46,15 @@ void rvn_dispatch_end(void) {
 	if (--g_rvn.dispatch_depth > 0) return;
 	g_rvn.dispatch_depth = 0;
 	/* nobody up the stack holds pointers any more: release what was deleted */
-	if (g_rvn.dead_widget_count) rvn_widgets_collect();
-	if (g_rvn.dead_window_count) rvn_windows_collect();
+	rvn_collect_dead();
+}
+
+void rvn_collect_dead(void) {
+	/* (freeing a widget can close a window, and a window going takes widgets with it) */
+	while (g_rvn.dead_widget_count || g_rvn.dead_window_count) {
+		rvn_widgets_collect();
+		rvn_windows_collect();
+	}
 }
 
 void rvn_wake(void) {
@@ -77,8 +89,26 @@ static const RBackendVTable* rvn_select_backend(RBackend backend) {
 			rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "Raven was built without the Vulkan backend");
 			return NULL;
 #endif
-		case R_BACKEND_NULL:
+		        case R_BACKEND_WEBGL:
+#if defined(RAVEN_BACKEND_WEBGL_ENABLED)
+            return rvn_backend_webgl();
+#else
+            rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL,
+                      "Raven was built without the WebGL backend");
+            return NULL;
+#endif
+		case R_BACKEND_METAL:
+#if defined(RAVEN_BACKEND_METAL_ENABLED)
+			return rvn_backend_metal();
+#else
+			rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "Raven was built without the Metal backend");
+			return NULL;
+#endif
+        case R_BACKEND_NULL:
 			return rvn_backend_null();
+		case R_BACKEND_DEFAULT:
+			/* (resolved by Rinit_ex before) */
+			break;
 		case R_BACKEND_CUSTOM:
 			if (!g_custom_backend_set) {
 				rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "R_BACKEND_CUSTOM needs Rbackend_register first");
@@ -97,11 +127,20 @@ int Rinit(RBackend backend) {
 	return Rinit_ex(&desc);
 }
 
+/* A run driven by the environment without a GPU that works (a Linux machine without a Vulkan driver): the tree still can be read. */
+static int rvn_init_null_fallback(const RBackendVTable** backend, RBackendInitInfo* info, int threaded) {
+	fprintf(stderr, "raven: the %s backend cannot start: the run goes on with the null backend (the tree, no pictures)\n", (*backend)->name);
+	*backend = rvn_backend_null();
+	g_rvn.backend = R_BACKEND_NULL;
+	info->vsync = rvn_present_vsync();
+	return rvn_renderer_init(*backend, info, threaded);
+}
+
 int Rinit_ex(const RInitDesc* user_desc) {
 	RInitDesc desc;
 	RBackendInitInfo info;
 	const RBackendVTable* backend;
-	int workers, threaded;
+	int workers, threaded, driven;
 
 	if (g_rvn.initialized) {
 		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_WARNING, "Rinit: already initialized");
@@ -109,9 +148,31 @@ int Rinit_ex(const RInitDesc* user_desc) {
 	}
 	memset(&desc, 0, sizeof(desc));
 	if (user_desc) desc = *user_desc;
-	if (desc.backend == 0) desc.backend = R_BACKEND_VULKAN;
+	/* RAVEN_HEADLESS, RAVEN_SCRIPT...: the application is driven from outside (widget/headless.c) */
+	driven = rvn_headless_configure(&desc);
+	if (desc.backend == R_BACKEND_DEFAULT) {
+#if defined(RAVEN_BACKEND_WEBGL_ENABLED)
+        desc.backend = R_BACKEND_WEBGL;
+#elif defined(RAVEN_BACKEND_METAL_ENABLED)
+		desc.backend = R_BACKEND_METAL;
+#else
+        desc.backend = R_BACKEND_VULKAN;
+#endif
+    }
+#if defined(__EMSCRIPTEN__)
+    /* DOM and WebGL contexts belong to the browser main thread. */
+    desc.disable_render_thread = R_TRUE;
+#if !defined(__EMSCRIPTEN_PTHREADS__)
+    desc.worker_threads = -1;
+#endif
+#endif
 
 	backend = rvn_select_backend(desc.backend);
+	if (!backend && driven && desc.backend != R_BACKEND_NULL && rvn_headless_allows_null_fallback()) {
+		fprintf(stderr, "raven: no GPU backend: the run goes on with the null backend (the tree, no pictures)\n");
+		desc.backend = R_BACKEND_NULL;
+		backend = rvn_select_backend(desc.backend);
+	}
 	if (!backend) return R_FALSE;
 
 	memset(&g_rvn, 0, sizeof(g_rvn));
@@ -154,27 +215,34 @@ int Rinit_ex(const RInitDesc* user_desc) {
 
 	/* rendering */
 	memset(&info, 0, sizeof(info));
-	info.app_name = desc.app_name ? desc.app_name : "Raven application";
+	g_rvn.app_name = rvn_strdup(desc.app_name ? desc.app_name : "Raven application");
+	g_rvn.enable_validation = desc.enable_validation;
+	info.app_name = g_rvn.app_name;
 	info.enable_validation = desc.enable_validation;
-	info.vsync = g_rvn.vsync;
+	info.vsync = rvn_present_vsync();
 	info.window_system = g_rvn.platform->system;
 	info.native_display = g_rvn.platform->native_display();
-	if (!rvn_renderer_init(backend, &info, threaded)) {
+	if (!rvn_renderer_init(backend, &info, threaded) &&
+		!(driven && desc.backend != R_BACKEND_NULL && rvn_headless_allows_null_fallback() && rvn_init_null_fallback(&backend, &info, threaded))) {
 		rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "Rinit: cannot initialize the %s backend", backend->name);
 		goto fail_renderer;
 	}
 	rvn_renderer_set_wait_service(g_rvn.platform->wait_service);
 
 	g_rvn.initialized = R_TRUE;
+	rvn_services_init();
 	rvn_paint_init();
 	rvn_themes_init();
 	rvn_theme_apply(R_THEME_DARK);
 	rvn_fonts_init();
 	g_rvn.theme.font = g_rvn.default_font;
 	g_rvn.last_update_time = rvn_clock_seconds();
+	if (driven) rvn_headless_start();
 	return R_TRUE;
 
 fail_renderer:
+	rvn_free(g_rvn.app_name);
+	g_rvn.app_name = NULL;
 	rvn_jobs_shutdown();
 	g_rvn.platform->shutdown();
 fail_platform:
@@ -192,21 +260,39 @@ fail_platform:
 	return R_FALSE;
 }
 
+#if defined(__EMSCRIPTEN__)
+void rvn_web_images_shutdown(void);
+#endif
 void Rshutdown(void) {
 	uint32_t i;
+	int headless_exit;
 	if (!rvn_api_check(__func__)) return;
 
-	/* Stop native filesystem notifications before draining posted UI tasks. */
+	/* a run driven by the environment ends here when the application ends first: its pictures and its tree, while the windows are there */
+	headless_exit = rvn_headless_shutdown();
+
+	#if defined(__EMSCRIPTEN__)
+    rvn_web_images_shutdown();
+#endif
+    /* Stop native filesystem notifications before draining posted UI tasks. */
 	rvn_fs_watch_stop();
+	/* the answers of the system still coming are dropped: no callback of the application while everything goes */
+	rvn_services_shutdown();
 	/* windows first: this deletes every widget that is shown */
+	/* (the inspectors first: they are windows that follow other windows) */
+	rvn_inspector_shutdown();
 	rvn_windows_destroy_all();
+	/* what the windows remembered is written (they saved themselves as they closed) */
+	rvn_window_state_shutdown();
 	/* then the widgets the application created but never attached */
 	for (i = 0; i < g_rvn.widgets.used; i++) {
 		rvn_widget_t* widget = (rvn_widget_t*)rvn_pool_at(&g_rvn.widgets, i);
 		/* internal widgets are destroyed by the widget that owns them */
 		if (widget && !widget->parent && !(widget->flags & RVN_WF_INTERNAL)) rvn_widget_destroy(widget);
 	}
-	rvn_widgets_collect();
+	rvn_collect_dead();
+	/* the players the application did not delete, and the sounds still playing */
+	rvn_media_shutdown();
 
 	/* let the running jobs finish and deliver their results */
 	rvn_jobs_shutdown();
@@ -220,12 +306,21 @@ void Rshutdown(void) {
 		}
 	}
 
+	/* (the scripts before the XML: their actions are unbound, their memory goes) */
+	rvn_script_shutdown();
 	rvn_xml_shutdown();
+	rvn_taskbar_shutdown();
+	rvn_tray_shutdown();
+	rvn_notify_shutdown();
 	rvn_locale_shutdown();
+	rvn_timezone_shutdown();
 	rvn_a11y_shutdown();
 	rvn_themes_shutdown();
+	rvn_look_shutdown();
 	rvn_dialogs_shutdown();
 	rvn_islands_shutdown();
+	rvn_pdf_shutdown();
+	rvn_spell_shutdown();
 	rvn_languages_shutdown();
 	rvn_fonts_shutdown();
 	rvn_shaders_shutdown();
@@ -238,10 +333,13 @@ void Rshutdown(void) {
 	for (i = 0; i < g_rvn.action_count; i++) rvn_free(g_rvn.actions[i].name);
 	rvn_free(g_rvn.actions);
 	rvn_free(g_rvn.tasks);
+	rvn_free(g_rvn.icons);
 	rvn_free(g_rvn.dead_widgets);
 	rvn_free(g_rvn.dead_windows);
+	rvn_free(g_rvn.window_order);
 	rvn_free(g_rvn.clipboard);
 	rvn_free(g_rvn.xml_base_path);
+	rvn_free(g_rvn.app_name);
 	rvn_mutex_destroy(&g_rvn.task_mutex);
 	rvn_pool_free(&g_rvn.windows);
 	rvn_pool_free(&g_rvn.widgets);
@@ -255,6 +353,12 @@ void Rshutdown(void) {
 	memset(&g_rvn, 0, sizeof(g_rvn));
 	/* nothing is allocated any more: the regions of the heap return to the OS */
 	rvn_heap_trim();
+	/* a script that failed fails the process, whatever main returns after */
+	if (headless_exit != 0) {
+		fflush(stdout);
+		fflush(stderr);
+		exit(headless_exit);
+	}
 }
 
 int Ris_initialized(void) {
@@ -306,7 +410,7 @@ void rvn_tasks_run(void) {
 	rvn_free(tasks);
 }
 
-static int rvn_tasks_pending(void) {
+int rvn_tasks_pending(void) {
 	int pending;
 	rvn_mutex_lock(&g_rvn.task_mutex);
 	pending = g_rvn.task_count > 0;
@@ -480,11 +584,27 @@ void Raction_fire(const char* name, Rid sender) {
 	rvn_free(copy);
 }
 
+int rvn_action_lookup(const char* name, RActionCallback* callback, void** user_data) {
+	rvn_action_t* action = name ? rvn_action_find(name) : NULL;
+	if (!action) return R_FALSE;
+	if (callback) *callback = action->callback;
+	if (user_data) *user_data = action->user_data;
+	return R_TRUE;
+}
+
 void Raction_set_default_handler(RActionCallback callback, void* user_data) {
 	RVN_API_GUARD_VOID();
 	g_rvn.default_action = callback;
 	g_rvn.default_action_user = user_data;
 }
+
+void Raction_set_builtins(int enabled) {
+	RVN_API_GUARD_VOID();
+	g_rvn.builtins_off = !enabled;
+}
+
+/* (widget/actions.c: "app.quit", "show:name"...) */
+int rvn_builtin_action(Rid sender, const char* name);
 
 void rvn_fire_action(Rid sender, const char* name) {
 	rvn_action_t* action;
@@ -495,6 +615,8 @@ void rvn_fire_action(Rid sender, const char* name) {
 		RActionCallback callback = action->callback;
 		void* user_data = action->user_data;
 		callback(sender, name, user_data);
+	} else if (!g_rvn.builtins_off && rvn_builtin_action(sender, name)) {
+		/* one of the actions Raven knows by itself */
 	} else if (g_rvn.default_action) {
 		g_rvn.default_action(sender, name, g_rvn.default_action_user);
 	}
@@ -509,6 +631,24 @@ void Rclipboard_set_text(const char* text) {
 	g_rvn.platform->clipboard_set(text ? text : "");
 }
 
+void Rclipboard_set_html(const char* text, const char* html) {
+	RVN_API_GUARD_VOID();
+	if (html && g_rvn.platform->clipboard_set_data) {
+		RDataItem items[2];
+		items[0].mime = "text/plain";
+		items[0].data = text ? text : "";
+		items[0].size = strlen((const char*)items[0].data);
+		items[1].mime = "text/html";
+		items[1].data = html;
+		items[1].size = strlen(html);
+		g_rvn.platform->clipboard_set_data(items, 2);
+	} else if (html && g_rvn.platform->clipboard_set_html) {
+		g_rvn.platform->clipboard_set_html(text ? text : "", html);
+	} else {
+		g_rvn.platform->clipboard_set(text ? text : "");
+	}
+}
+
 const char* Rclipboard_get_text(void) {
 	RVN_API_GUARD("");
 	rvn_free(g_rvn.clipboard);
@@ -516,10 +656,135 @@ const char* Rclipboard_get_text(void) {
 	return g_rvn.clipboard ? g_rvn.clipboard : "";
 }
 
-uint8_t* Rclipboard_get_image(size_t* data_size) {
+static int rvn_data_check(const RDataItem* items, int count, const char* function) {
+	int i;
+	if (count < 0 || (count > 0 && !items)) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "%s: no items", function);
+		return R_FALSE;
+	}
+	for (i = 0; i < count; i++) {
+		if (!items[i].mime || !items[i].mime[0] || (!items[i].data && items[i].size)) {
+			rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "%s: item %d has no MIME type or no data", function, i);
+			return R_FALSE;
+		}
+	}
+	return R_TRUE;
+}
+
+int Rclipboard_set_data(const RDataItem* items, int count) {
+	const RDataItem* text;
+	const RDataItem* html;
+	char* plain;
+	int i, all = R_TRUE;
+	RVN_API_GUARD(R_FALSE);
+	if (!rvn_data_check(items, count, __func__)) return R_FALSE;
+	if (g_rvn.platform->clipboard_set_data) return g_rvn.platform->clipboard_set_data(items, count) ? R_TRUE : R_FALSE;
+	/* a window system that only takes text (and HTML) */
+	text = rvn_data_find(items, count, "text/plain");
+	html = g_rvn.platform->clipboard_set_html ? rvn_data_find(items, count, "text/html") : NULL;
+	if (!text) return R_FALSE;
+	for (i = 0; i < count; i++) {
+		if (&items[i] != text && &items[i] != html) all = R_FALSE;
+	}
+	plain = rvn_bytes_dup(text->data, text->size);
+	if (html) {
+		char* markup = rvn_bytes_dup(html->data, html->size);
+		g_rvn.platform->clipboard_set_html(plain, markup);
+		rvn_free(markup);
+	} else {
+		g_rvn.platform->clipboard_set(plain);
+	}
+	rvn_free(plain);
+	return all;
+}
+
+int Rclipboard_has_data(const char* mime) {
+	char* text;
+	int has;
+	RVN_API_GUARD(R_FALSE);
+	if (!mime || !mime[0]) return R_FALSE;
+	if (g_rvn.platform->clipboard_has_data) return g_rvn.platform->clipboard_has_data(mime) ? R_TRUE : R_FALSE;
+	if (!rvn_mime_is(mime, "text/plain")) return R_FALSE;
+	text = g_rvn.platform->clipboard_get();
+	has = text && text[0];
+	rvn_free(text);
+	return has ? R_TRUE : R_FALSE;
+}
+
+char* Rclipboard_get_data(const char* mime, size_t* size) {
+	char* data;
+	size_t length = 0;
+	if (size) *size = 0;
 	RVN_API_GUARD(NULL);
-	if (data_size) *data_size = 0;
-	return g_rvn.platform->clipboard_get_image ? g_rvn.platform->clipboard_get_image(data_size) : NULL;
+	if (!mime || !mime[0]) return NULL;
+	if (g_rvn.platform->clipboard_get_data) {
+		data = g_rvn.platform->clipboard_get_data(mime, &length);
+	} else if (rvn_mime_is(mime, "text/plain")) {
+		data = g_rvn.platform->clipboard_get();
+		length = data ? strlen(data) : 0;
+		if (data && !length) {
+			rvn_free(data);
+			data = NULL;
+		}
+	} else {
+		data = NULL;
+	}
+	if (data && size) *size = length;
+	return data;
+}
+
+int Rclipboard_set_image(const uint8_t* rgba, int width, int height, int stride) {
+	RDataItem item;
+	uint8_t* png;
+	uint8_t* packed = NULL;
+	size_t size = 0;
+	int done;
+	RVN_API_GUARD(R_FALSE);
+	if (!rgba || width <= 0 || height <= 0 || (stride != 0 && stride < width * 4)) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rclipboard_set_image: invalid pixels (%dx%d, stride %d)", width, height, stride);
+		return R_FALSE;
+	}
+	if (!g_rvn.platform->clipboard_set_data) return R_FALSE;
+	/* (the PNG writer takes rows one after the other) */
+	if (stride != 0 && stride != width * 4) {
+		int y;
+		packed = (uint8_t*)rvn_alloc((size_t)width * (size_t)height * 4u);
+		for (y = 0; y < height; y++) {
+			memcpy(packed + (size_t)y * (size_t)width * 4u, rgba + (size_t)y * (size_t)stride, (size_t)width * 4u);
+		}
+	}
+	png = Rimage_encode_png(packed ? packed : rgba, width, height, &size);
+	rvn_free(packed);
+	if (!png) return R_FALSE;
+	item.mime = "image/png";
+	item.data = png;
+	item.size = size;
+	done = g_rvn.platform->clipboard_set_data(&item, 1);
+	Rpixels_free(png);
+	return done ? R_TRUE : R_FALSE;
+}
+
+int Rclipboard_has_image(void) {
+	RVN_API_GUARD(R_FALSE);
+	return Rclipboard_has_data("image/png") || Rclipboard_has_data("image/jpeg");
+}
+
+uint8_t* Rclipboard_get_image(int* width, int* height) {
+	static const char* const formats[] = { "image/png", "image/jpeg", "image/bmp" };
+	size_t i;
+	if (width) *width = 0;
+	if (height) *height = 0;
+	RVN_API_GUARD(NULL);
+	for (i = 0; i < sizeof(formats) / sizeof(formats[0]); i++) {
+		size_t size = 0;
+		char* data = Rclipboard_get_data(formats[i], &size);
+		uint8_t* pixels;
+		if (!data) continue;
+		pixels = Rimage_decode(data, size, width, height);
+		rvn_free(data);
+		if (pixels) return pixels;
+	}
+	return NULL;
 }
 
 /* ---------------------------------------------------------------------------
@@ -537,11 +802,19 @@ int Ris_running(void) {
 	uint32_t i;
 	if (!g_rvn.initialized || rvn_atomic_load(&g_rvn.quit_requested)) return R_FALSE;
 	if (!g_rvn.had_window) return R_TRUE;
+	/* an application with a tray icon lives on without windows, until Rquit */
+	if (rvn_tray_count() > 0) return R_TRUE;
 	for (i = 0; i < g_rvn.windows.used; i++) {
 		rvn_window_t* window = (rvn_window_t*)rvn_pool_at(&g_rvn.windows, i);
 		if (window && !window->dead) return R_TRUE;
 	}
 	return R_FALSE;
+}
+
+void Rset_device_reset_callback(RDeviceResetCallback callback, void* user_data) {
+	RVN_API_GUARD_VOID();
+	g_rvn.device_reset_callback = callback;
+	g_rvn.device_reset_user = user_data;
 }
 
 void Rset_frame_callback(RFrameCallback callback, void* user_data) {
@@ -554,27 +827,86 @@ double Rget_time(void) {
 	return g_rvn.initialized ? rvn_clock_seconds() - g_rvn.start_time : 0.0;
 }
 
+/* ---------------------------------------------------------------------------
+ *  Application lifecycle
+ * ------------------------------------------------------------------------- */
+
+void rvn_app_event(RAppEvent event) {
+	switch (event) {
+		case R_APP_DID_PAUSE:
+			/* nothing is drawn from now on (rvn_window_can_paint); what is queued is finished before the system takes the GPU away */
+			g_rvn.app_paused = R_TRUE;
+			rvn_renderer_wait_idle();
+			break;
+		case R_APP_WILL_RESUME:
+		case R_APP_DID_RESUME:
+			/* (DID_RESUME alone too: a platform may miss the first) */
+			if (g_rvn.app_paused) {
+				g_rvn.app_paused = R_FALSE;
+				rvn_repaint_all_windows();
+				rvn_wake();
+			}
+			break;
+		default:
+			break;
+	}
+	if (g_rvn.app_event_callback) {
+		rvn_dispatch_begin();
+		g_rvn.app_event_callback(event, g_rvn.app_event_user);
+		rvn_dispatch_end();
+	}
+	if (event == R_APP_LOW_MEMORY) {
+		/* after the application freed its own: Raven's caches that are made again on use, then the empty pages of the heap */
+		rvn_renderer_trim();
+		Rmemory_trim();
+	}
+}
+
+void Rset_app_event_callback(RAppEventCallback callback, void* user_data) {
+	RVN_API_GUARD_VOID();
+	g_rvn.app_event_callback = callback;
+	g_rvn.app_event_user = user_data;
+}
+
+int Ris_app_paused(void) {
+	return g_rvn.initialized && g_rvn.app_paused ? R_TRUE : R_FALSE;
+}
+
+void Rinject_app_event(RAppEvent event) {
+	RVN_API_GUARD_VOID();
+	if ((int)event < (int)R_APP_WILL_PAUSE || (int)event > (int)R_APP_WILL_TERMINATE) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rinject_app_event: %d is not an RAppEvent", (int)event);
+		return;
+	}
+	rvn_app_event(event);
+}
+
 void Rpoll_events(void) {
 	RVN_API_GUARD_VOID();
 	g_rvn.platform->pump(0.0);
 }
 
-void Rwait_events(double timeout_seconds) {
+double rvn_wait_timeout(double timeout_seconds) {
 	uint32_t i;
 	double timer_delay;
-	RVN_API_GUARD_VOID();
-
 	/* do not sleep when there is already something to do */
-	if (rvn_tasks_pending() || rvn_atomic_load(&g_rvn.redraw_all) || rvn_atomic_load(&g_rvn.quit_requested)) {
+	if (rvn_tasks_pending() || rvn_atomic_load(&g_rvn.redraw_all) || rvn_atomic_load(&g_rvn.quit_requested) || rvn_headless_busy()) {
 		timeout_seconds = 0.0;
 	}
 	for (i = 0; i < g_rvn.windows.used && timeout_seconds != 0.0; i++) {
 		rvn_window_t* window = (rvn_window_t*)rvn_pool_at(&g_rvn.windows, i);
-		if (window && rvn_window_wants_frame(window)) timeout_seconds = 0.0;
+		/* (a window waiting for the compositor sleeps until it answers, or until its wait runs out) */
+		double frame_in = window ? rvn_window_frame_in(window) : -1.0;
+		if (frame_in >= 0.0 && (timeout_seconds < 0.0 || frame_in < timeout_seconds)) timeout_seconds = frame_in;
 	}
 	timer_delay = rvn_timers_next_delay();
 	if (timer_delay >= 0.0 && (timeout_seconds < 0.0 || timer_delay < timeout_seconds)) timeout_seconds = timer_delay;
-	g_rvn.platform->pump(timeout_seconds);
+	return timeout_seconds;
+}
+
+void Rwait_events(double timeout_seconds) {
+	RVN_API_GUARD_VOID();
+	g_rvn.platform->pump(rvn_wait_timeout(timeout_seconds));
 }
 
 void rvn_update(void) {
@@ -586,6 +918,10 @@ void rvn_update(void) {
 
 	rvn_tasks_run();
 	rvn_timers_run();
+	/* the players of video and sound: what changed since the last frame (media/media.c) */
+	rvn_media_update();
+	/* the GPU device was lost: everything of the backend is made again first */
+	rvn_device_check();
 
 	now = rvn_clock_seconds();
 	g_rvn.delta_time = now - g_rvn.last_update_time;
@@ -597,11 +933,31 @@ void rvn_update(void) {
 	g_rvn.last_update_time = now;
 
 	if (rvn_atomic_exchange(&g_rvn.redraw_all, 0)) rvn_repaint_all_windows();
+	/* the menu of the icon of the application follows its Menu */
+	rvn_taskbar_update();
+	rvn_tray_update();
+	rvn_textures_update_svg();
+	rvn_inspector_update();
+	/* (a callback of the layout may close a window: it is freed once they all are done) */
+	rvn_dispatch_begin();
 	for (i = 0; i < g_rvn.windows.used; i++) {
 		rvn_window_t* window = (rvn_window_t*)rvn_pool_at(&g_rvn.windows, i);
 		if (window) rvn_window_update(window);
 	}
+	rvn_dispatch_end();
 	g_rvn.in_update = R_FALSE;
+	/* the next steps of a script (widget/headless.c) */
+	rvn_headless_frame();
+}
+
+int rvn_frame_pacing(void) {
+	/* (only the Vulkan and Metal backends present to the window: a frame of the null backend would never be answered) */
+	return (g_rvn.backend == R_BACKEND_VULKAN || g_rvn.backend == R_BACKEND_METAL) && g_rvn.platform &&
+		g_rvn.platform->window_frame_wait && g_rvn.platform->window_frame_begin;
+}
+
+int rvn_present_vsync(void) {
+	return g_rvn.vsync && !rvn_frame_pacing();
 }
 
 int Rdraw_frame(void) {

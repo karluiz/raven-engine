@@ -6,6 +6,9 @@
 #include "test.h"
 
 #include <stdlib.h>
+#if defined(__APPLE__)
+#include <sys/sysctl.h>
+#endif
 
 static int g_reloads;
 static int g_reload_ok;
@@ -120,6 +123,20 @@ static void test_styles(void) {
 	CHECK_STR(Rwidget_get_class(plain), "");
 	Rwidget_set_attribute(plain, "Class", "danger");
 	CHECK(color_of(plain, R_COLOR_ACCENT) == 0x0000FFFFu);
+
+	/* between equals, the last one set wins, also when it had been set before (#119) */
+	{
+		Rid order = Rbutton_create("Order");
+		Rwidget_set_class(order, "first second");
+		Rtheme_set_style_color(NULL, "first", R_COLOR_ACCENT, 1.0f, 0.0f, 0.0f, 1.0f);
+		Rtheme_set_style_color(NULL, "second", R_COLOR_ACCENT, 0.0f, 0.0f, 1.0f, 1.0f);
+		CHECK(color_of(order, R_COLOR_ACCENT) == 0x0000FFFFu);
+		Rtheme_set_style_color(NULL, "first", R_COLOR_ACCENT, 0.0f, 1.0f, 0.0f, 1.0f);
+		CHECK(color_of(order, R_COLOR_ACCENT) == 0x00FF00FFu);
+		Rtheme_set_style_color(NULL, "second", R_COLOR_ACCENT, 0.0f, 0.0f, 1.0f, 1.0f);
+		CHECK(color_of(order, R_COLOR_ACCENT) == 0x0000FFFFu);
+		Rwidget_destroy(order);
+	}
 
 	Rtheme_clear_styles();
 	CHECK(color_of(danger, R_COLOR_ACCENT) == accent);
@@ -340,6 +357,19 @@ static void test_theme_files(void) {
 	CHECK(Rtheme_load("/no/such/folder/theme.xml") == NULL);
 	EXPECT_ERRORS_END(4);
 
+	/* between equals, the last one written wins, also when its selector was written before (#119) */
+	name = Rtheme_load_from_memory(
+		"<Theme Name=\"Order\" Look=\"RavenDark\">"
+		"<Style Class=\"danger\" Accent=\"#FF0000\"/>"
+		"<Style Class=\"big\" Accent=\"#0000FF\"/>"
+		"<Style Class=\"danger\" Accent=\"#00FF00\"/>"
+		"</Theme>", 0);
+	CHECK_STR(name, "Order");
+	CHECK(Rtheme_use("Order"));
+	Rwidget_set_class(b, "danger big");
+	CHECK(color_of(b, R_COLOR_ACCENT) == 0x00FF00FFu);
+	Rwidget_set_class(b, "danger");
+
 	Rtheme_apply(R_THEME_DARK);
 	Rwindow_destroy(window);
 }
@@ -401,7 +431,9 @@ static void test_live_reload(void) {
 		"<Include Source=\"raven_test_live_part.xml\"/>"
 		"<LiveCard Name=\"card\" Title=\"A\"/>"
 		"</VBox><Shortcut Keys=\"Ctrl+J\" Action=\"j\"/></Window>");
-	CHECK(Rxml_check_files() == 1);
+	/* (at least the file just written: on NTFS the new time of a file written just
+	 * before can show up late, and that file is then counted too) */
+	CHECK(Rxml_check_files() != 0);
 	CHECK(g_reloads == 1 && g_reload_ok);
 	CHECK_STR(g_reload_path, path);
 	CHECK_STR(Rwindow_get_title(window), "Two");
@@ -432,7 +464,7 @@ static void test_live_reload(void) {
 		"<Include Source=\"raven_test_live_part.xml\"/>"
 		"<LiveCard Name=\"card\" Title=\"A\"/>"
 		"</VBox></Window>");
-	CHECK(Rxml_check_files() == 1);
+	CHECK(Rxml_check_files() != 0);
 	CHECK(g_reloads == 2 && g_reload_ok);
 	CHECK(Rwidget_find(window, "go") == button);
 	CHECK(Rwidget_find(window, "title") == title);
@@ -462,14 +494,14 @@ static void test_live_reload(void) {
 	/* a file it includes changes */
 	extra = Rwidget_find(window, "part");
 	write_text(part, "<Label Name=\"part\">Part two</Label>");
-	CHECK(Rxml_check_files() == 1);
+	CHECK(Rxml_check_files() != 0);
 	CHECK(g_reloads == 3);
 	CHECK(Rwidget_find(window, "part") == extra);
 	CHECK_STR(Rlabel_get_text(extra), "Part two");
 
 	/* the file of a widget it uses changes */
 	write_text(library, "<Widgets><Widget Name=\"LiveCard\" Title=\"t\"><Border><Label Name=\"inner\" Text=\"new card {Title}\"/></Border></Widget></Widgets>");
-	CHECK(Rxml_check_files() == 1);
+	CHECK(Rxml_check_files() != 0);
 	CHECK_STR(Rlabel_get_text(Rwidget_find(window, "inner")), "new card A");
 	CHECK(Rwidget_find(window, "go") == button);
 
@@ -490,7 +522,7 @@ static void test_live_reload(void) {
 
 	/* and the next good one is taken */
 	write_text(path, "<Window Title=\"Three\" Width=\"400\" Height=\"300\"><HBox Name=\"box\"><Button Name=\"go\" Text=\"Again\"/></HBox></Window>");
-	CHECK(Rxml_check_files() == 1);
+	CHECK(Rxml_check_files() != 0);
 	CHECK(g_reload_ok);
 	CHECK_STR(Rwindow_get_title(window), "Three");
 	CHECK(!Rwidget_is_valid(button));
@@ -543,6 +575,350 @@ static void test_live_reload(void) {
 	remove(path);
 	remove(part);
 	remove(library);
+
+	/* a widget moved into a window of another theme takes the styles of that theme (#117) */
+	{
+		const char* app_xml =
+			"<Theme Name=\"MoveApp\" Look=\"RavenDark\">"
+			"<Style Widget=\"Button\" Accent=\"#FF0000\"/>"
+			"<Style Widget=\"Button\" State=\"Hovered\" Background=\"#00FF00\"/>"
+			"<Style Widget=\"Button\" State=\"Pressed\" Background=\"#0000FF\"/>"
+			"<Style Widget=\"Button\" State=\"Focused\" Background=\"#00FFFF\"/>"
+			"<Style Widget=\"Button\" Background=\"#FF00FF\"/>"
+			"</Theme>";
+		const char* plain_xml = "<Theme Name=\"MovePlain\" Look=\"RavenLight\"><Style Widget=\"Label\" FontSize=\"20\"/></Theme>";
+		const char* a_xml = "<Window Width=\"300\" Height=\"200\"><VBox><Button Name=\"b\" Text=\"Hello\"/></VBox></Window>";
+		const char* b_xml = "<Window Width=\"300\" Height=\"200\" Theme=\"MovePlain\"><VBox Name=\"box\"/></Window>";
+		Rid a, b, button, fresh;
+
+		CHECK(Rtheme_load_from_memory(app_xml, 0) != NULL);
+		CHECK(Rtheme_use("MoveApp"));
+		CHECK(Rtheme_load_from_memory(plain_xml, 0) != NULL);
+		a = Rwindow_create_from_xml(a_xml, strlen(a_xml));
+		b = Rwindow_create_from_xml(b_xml, strlen(b_xml));
+		button = Rwidget_find(a, "b");
+		Rdraw_frame();
+		CHECK(color_of(button, R_COLOR_ACCENT) == 0xFF0000FFu);
+		Rwidget_add_child(Rwidget_find(b, "box"), button);
+		fresh = Rbutton_create("Fresh");
+		Rwidget_add_child(Rwidget_find(b, "box"), fresh);
+		CHECK(color_of(fresh, R_COLOR_ACCENT) != 0xFF0000FFu);
+		CHECK(color_of(button, R_COLOR_ACCENT) == color_of(fresh, R_COLOR_ACCENT));
+		/* (painted with the rules of its new theme, not with indices into those of the old one) */
+		Rdraw_frame();
+		Rwindow_destroy(a);
+		Rwindow_destroy(b);
+		Rtheme_apply(R_THEME_DARK);
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ *  Looks
+ * ------------------------------------------------------------------------- */
+
+static void test_looks(void) {
+	Rid window, button;
+	const char* name;
+	char saved[512];
+	char* text;
+	size_t size = 0;
+	float r, g, b, a;
+
+	/* (the theme files of the tests before: gone) */
+	Rtheme_apply(R_THEME_DARK);
+	CHECK(Rlook_get() == R_LOOK_RAVEN_DARK);
+	/* a look of a platform: its colors, its sizes, opaque */
+	Rlook_set(R_LOOK_WINDOWS_LIGHT);
+	CHECK(Rlook_get() == R_LOOK_WINDOWS_LIGHT);
+	CHECK_STR(Rtheme_get_name(), "WindowsLight");
+	CHECK(!Rtheme_is_dark());
+	CHECK(theme_color(R_COLOR_WINDOW) == 0xF3F3F3FFu);
+	CHECK_NEAR(Rtheme_get_metric(R_METRIC_CONTROL_HEIGHT), 32.0f);
+	CHECK(Rtheme_get_material() == R_MATERIAL_SOLID);
+	/* no glass on Windows: said, and nothing changes */
+	EXPECT_ERRORS_BEGIN();
+	Rtheme_set_material(R_MATERIAL_FROSTED_GLASS);
+	EXPECT_ERRORS_END(1);
+	CHECK(Rtheme_get_material() == R_MATERIAL_SOLID);
+	Rlook_set(R_LOOK_WINDOWS_DARK);
+	CHECK(Rtheme_is_dark());
+	CHECK(theme_color(R_COLOR_WINDOW) == 0x202020FFu);
+	/* the accent of Windows: the shades are the accent seen through */
+	Rtheme_set_accent(1.0f, 0.0f, 0.0f);
+	Rtheme_get_color(R_COLOR_ACCENT_HOVERED, &r, &g, &b, &a);
+	CHECK(r > 0.99f && a < 0.95f && a > 0.85f);
+
+	/* the old names and the new ones */
+	Rtheme_apply(R_THEME_GLASS_LIGHT);
+	CHECK(Rlook_get() == R_LOOK_RAVEN_GLASS_LIGHT);
+	CHECK_STR(Rtheme_get_name(), "GlassLight");
+	CHECK(Rtheme_use("WindowsDark"));
+	CHECK(Rlook_get() == R_LOOK_WINDOWS_DARK);
+	/* the look of the platform: Windows on Windows, macOS on macOS, GNOME elsewhere */
+	Rlook_set(R_LOOK_NATIVE_LIGHT);
+	CHECK(Rlook_get() == R_LOOK_NATIVE_LIGHT);
+	CHECK(!Rtheme_is_dark());
+#if defined(_WIN32)
+	CHECK_STR(Rtheme_get_name(), "WindowsLight");
+#elif defined(__APPLE__)
+	{
+		/* Liquid Glass from macOS 26 on (an older SDK is told 16, which means the same) */
+		char version[32] = "";
+		size_t length = sizeof(version);
+		int major = sysctlbyname("kern.osproductversion", version, &length, NULL, 0) == 0 ? atoi(version) : 0;
+		CHECK_STR(Rtheme_get_name(), major >= 26 || major == 16 ? "MacOSGlassLight" : "MacOSLight");
+	}
+#else
+	CHECK_STR(Rtheme_get_name(), "GnomeLight");
+#endif
+	/* macOS and GNOME: their colors and sizes, opaque */
+	Rlook_set(R_LOOK_MACOS_LIGHT);
+	CHECK_STR(Rtheme_get_name(), "MacOSLight");
+	CHECK(theme_color(R_COLOR_WINDOW) == 0xECECECFFu);
+	CHECK_NEAR(Rtheme_get_metric(R_METRIC_CONTROL_HEIGHT), 22.0f);
+	CHECK(Rtheme_get_material() == R_MATERIAL_SOLID);
+	Rlook_set(R_LOOK_MACOS_DARK);
+	CHECK(Rtheme_is_dark());
+	CHECK(theme_color(R_COLOR_WINDOW) == 0x323232FFu);
+	CHECK(Rtheme_use("GnomeDark"));
+	CHECK(Rlook_get() == R_LOOK_GNOME_DARK);
+	CHECK(Rtheme_is_dark());
+	CHECK(theme_color(R_COLOR_WINDOW) == 0x222226FFu);
+	CHECK(Rtheme_use("Adwaita"));
+	CHECK(Rlook_get() == R_LOOK_GNOME_LIGHT);
+	CHECK(theme_color(R_COLOR_WINDOW) == 0xFAFAFAFFu);
+	CHECK(Rtheme_use("macOS"));
+	CHECK(Rlook_get() == R_LOOK_MACOS_LIGHT);
+	/* the accent of macOS: no change under the pointer */
+	Rtheme_set_accent(1.0f, 0.0f, 0.0f);
+	CHECK(theme_color(R_COLOR_ACCENT_HOVERED) == 0xFF0000FFu);
+	{
+		/* every look draws a window of every widget */
+		static const RLook looks[] = { R_LOOK_WINDOWS_DARK, R_LOOK_WINDOWS_LIGHT, R_LOOK_MACOS_DARK, R_LOOK_MACOS_LIGHT,
+			R_LOOK_GNOME_DARK, R_LOOK_GNOME_LIGHT, R_LOOK_MACOS_GLASS_DARK, R_LOOK_MACOS_GLASS_LIGHT };
+		const char* all =
+			"<Window Width=\"500\" Height=\"400\"><VBox><HeaderBar/><MenuBar><Menu Text=\"File\"><MenuItem Text=\"Open\"/></Menu></MenuBar>"
+			"<Button Text=\"A\" Style=\"Primary\"/><Button Text=\"B\" Style=\"Flat\"/><Checkbox Text=\"C\" Checked=\"true\"/>"
+			"<Checkbox Style=\"Radio\" Checked=\"true\"/><Checkbox Style=\"Switch\"/><Slider Value=\"0.5\"/><ProgressBar Value=\"0.5\"/>"
+			"<TextInput Placeholder=\"P\"/><ComboBox Items=\"X|Y\" Selected=\"0\"/><SpinBox Value=\"3\"/>"
+			"<TabView Height=\"60\"><Label Slot.Title=\"T1\"/><Label Slot.Title=\"T2\"/></TabView>"
+			"<ListView Items=\"1|2\" Height=\"60\"/><TreeView Height=\"60\"><Item Text=\"I\"><Item Text=\"J\"/></Item></TreeView>"
+			"<Expander Title=\"E\" Expanded=\"true\"><Label Text=\"in\"/></Expander></VBox></Window>";
+		Rid all_window = Rwindow_create_from_xml(all, strlen(all));
+		size_t k;
+		CHECK(Rwindow_is_valid(all_window));
+		for (k = 0; k < sizeof(looks) / sizeof(looks[0]); k++) {
+			Rlook_set(looks[k]);
+			Rdraw_frame();
+		}
+		Rwindow_destroy(all_window);
+	}
+	Rlook_set(R_LOOK_NATIVE_LIGHT);
+	EXPECT_ERRORS_BEGIN();
+	Rlook_set((RLook)0x1234);
+	EXPECT_ERRORS_END(1);
+
+	/* a theme file that names no look is laid over the look in use, and follows it */
+	Rlook_set(R_LOOK_RAVEN_DARK);
+	name = Rtheme_load_from_memory("<Theme Name=\"Follow\" Accent=\"#FF0000\"><Colors Panel=\"#123456\"/></Theme>", 0);
+	CHECK_STR(name, "Follow");
+	CHECK(Rtheme_use("Follow"));
+	CHECK(theme_color(R_COLOR_PANEL) == 0x123456FFu);
+	CHECK(theme_color(R_COLOR_ACCENT) == 0xFF0000FFu);
+	CHECK(theme_color(R_COLOR_WINDOW) == 0x1E1E20FFu);
+	Rlook_set(R_LOOK_WINDOWS_LIGHT);
+	CHECK_STR(Rtheme_get_name(), "Follow");
+	CHECK(theme_color(R_COLOR_PANEL) == 0x123456FFu);
+	CHECK(theme_color(R_COLOR_ACCENT) == 0xFF0000FFu);
+	CHECK(theme_color(R_COLOR_WINDOW) == 0xF3F3F3FFu);
+	CHECK_NEAR(Rtheme_get_metric(R_METRIC_CONTROL_HEIGHT), 32.0f);
+	/* a theme that names its look imposes it */
+	name = Rtheme_load_from_memory("<Theme Name=\"Fixed\" Look=\"RavenLight\"/>", 0);
+	CHECK(Rtheme_use("Fixed"));
+	CHECK(theme_color(R_COLOR_WINDOW) == 0xF3F3F5FFu);
+	/* a theme cannot take the name of a look */
+	EXPECT_ERRORS_BEGIN();
+	CHECK(Rtheme_load_from_memory("<Theme Name=\"WindowsDark\"/>", 0) == NULL);
+	EXPECT_ERRORS_END(1);
+	/* a theme file asking a look of a platform for glass: said, and opaque */
+	EXPECT_ERRORS_BEGIN();
+	CHECK(Rtheme_load_from_memory("<Theme Name=\"GlassWin\" Look=\"WindowsDark\" Material=\"FrostedGlass\"/>", 0) != NULL);
+	EXPECT_ERRORS_END(1);
+	CHECK(Rtheme_use("GlassWin"));
+	CHECK(Rtheme_get_material() == R_MATERIAL_SOLID);
+
+	/* parts and states: read, kept, written back */
+	EXPECT_ERRORS_BEGIN();
+	name = Rtheme_load_from_memory(
+		"<Theme Name=\"Parts\" Look=\"WindowsLight\" Motion=\"Springy\">"
+		"<Style Widget=\"Slider\" Part=\"Thumb\" State=\"Hovered Pressed\" Background=\"#FF0000\" Size=\"24\"/>"
+		"<Style Widget=\"Button\" Class=\"danger\" Background=\"#C42B1C\" Foreground=\"#FFFFFF\"/>"
+		"<Style Part=\"Item\" State=\"Selected\" BorderColor=\"#00FF00\" CornerRadius=\"2\"/>"
+		"<Style Part=\"Nope\" Background=\"#000\"/>"
+		"<Style State=\"Sleepy\" Background=\"#000\"/>"
+		"<Style Part=\"Thumb\" Accent=\"#000\"/>"
+		"</Theme>", 0);
+	EXPECT_ERRORS_END(3);
+	CHECK_STR(name, "Parts");
+	CHECK(Rtheme_use("Parts"));
+	window = Rwindow_create_from_xml("<Window Width=\"300\" Height=\"200\"><VBox><Button Name=\"b\" Class=\"danger\" Text=\"Delete\"/>"
+		"<Slider/><ListView Items=\"A|B\"/></VBox></Window>", strlen("<Window Width=\"300\" Height=\"200\"><VBox><Button Name=\"b\" Class=\"danger\" Text=\"Delete\"/>"
+		"<Slider/><ListView Items=\"A|B\"/></VBox></Window>"));
+	CHECK(Rwindow_is_valid(window));
+	button = Rwidget_find(window, "b");
+	CHECK(button != R_INVALID_ID);
+	Rdraw_frame();
+	snprintf(saved, sizeof(saved), "%s/raven_test_parts_theme.xml", temp_dir());
+	CHECK(Rtheme_save(saved, "PartsAgain"));
+	text = Rfile_read(saved, &size);
+	CHECK(text != NULL);
+	if (text) {
+		CHECK(strstr(text, "Look=\"WindowsLight\"") != NULL);
+		CHECK(strstr(text, "Motion=\"Springy\"") != NULL);
+		CHECK(strstr(text, "Part=\"Thumb\" State=\"Hovered Pressed\"") != NULL);
+		CHECK(strstr(text, "Background=\"#FF0000\"") != NULL);
+		CHECK(strstr(text, "Size=\"24\"") != NULL);
+		CHECK(strstr(text, "Class=\"danger\" Background=\"#C42B1C\" Foreground=\"#FFFFFF\"") != NULL);
+		CHECK(strstr(text, "Part=\"Item\" State=\"Selected\"") != NULL);
+		Rmemory_free(text);
+	}
+	CHECK_STR(Rtheme_load(saved), "PartsAgain");
+	CHECK(Rtheme_use("PartsAgain"));
+	Rdraw_frame();
+	remove(saved);
+	Rwindow_destroy(window);
+
+	/* back to Raven: the font of Raven comes back */
+	Rlook_set(R_LOOK_RAVEN_DARK);
+	CHECK(Rtheme_get_font() == Rfont_get_default());
+	CHECK_STR(Rtheme_get_name(), "Dark");
+
+	/* what stays dark (the island) keeps the styles of a light theme too (#118) */
+	{
+		static const char* const themes[] = {
+			"<Theme Name=\"IslandDark\" Look=\"RavenDark\"><Style Class=\"danger\" Accent=\"#E02424\"/></Theme>",
+			"<Theme Name=\"IslandLight\" Look=\"RavenLight\"><Style Class=\"danger\" Accent=\"#E02424\"/></Theme>"
+		};
+		const char* island_xml =
+			"<Window Width=\"400\" Height=\"300\">"
+			"<Island><Button Name=\"in\" Class=\"danger\" Text=\"x\"/><Button Class=\"danger\" Text=\"Delete\"/></Island>"
+			"<VBox><Button Name=\"out\" Class=\"danger\" Text=\"Delete\"/></VBox></Window>";
+		size_t k;
+		for (k = 0; k < sizeof(themes) / sizeof(themes[0]); k++) {
+			Rid island_window;
+			name = Rtheme_load_from_memory(themes[k], 0);
+			CHECK(name != NULL);
+			CHECK(Rtheme_use(name));
+			CHECK(Rtheme_is_dark() == (k == 0));
+			island_window = Rwindow_create_from_xml(island_xml, strlen(island_xml));
+			Rdraw_frame();
+			CHECK(color_of(Rwidget_find(island_window, "out"), R_COLOR_ACCENT) == 0xE02424FFu);
+			CHECK(color_of(Rwidget_find(island_window, "in"), R_COLOR_ACCENT) == 0xE02424FFu);
+			Rwindow_destroy(island_window);
+		}
+		Rtheme_apply(R_THEME_DARK);
+	}
+}
+
+/* Captures of what is behind glass in the last frame of a window: 0 when nothing in it is glass. */
+static unsigned glass_in(Rid window) {
+	RFrameStats stats;
+	Rdraw_frame();
+	memset(&stats, 0, sizeof(stats));
+	Rwindow_get_frame_stats(window, &stats);
+	return stats.backdrop_count;
+}
+
+/* macOS 26 (Liquid Glass): the controls of macOS, rounder; glass on what floats, the content opaque. */
+static void test_macos_glass(void) {
+	const char* plain = "<Window Width=\"420\" Height=\"240\"><VBox Spacing=\"8\" Slot.Padding=\"12\">"
+		"<Button Text=\"OK\" Style=\"Primary\"/><TextInput/><Checkbox Style=\"Switch\" Name=\"switch\"/>"
+		"<Slider Name=\"slider\" Value=\"0.5\" Width=\"200\"/></VBox></Window>";
+	const char* bar = "<Window Width=\"420\" Height=\"240\"><VBox><HeaderBar><Button Text=\"Share\"/></HeaderBar>"
+		"<Label Text=\"content\"/></VBox></Window>";
+	Rid window, bar_window, slider, menu;
+	float x, y, w, h;
+
+	/* the look, its names, its dark twin */
+	Rlook_set(R_LOOK_MACOS_GLASS_LIGHT);
+	CHECK(Rlook_get() == R_LOOK_MACOS_GLASS_LIGHT);
+	CHECK_STR(Rtheme_get_name(), "MacOSGlassLight");
+	CHECK(!Rtheme_is_dark());
+	CHECK_NEAR(Rtheme_get_metric(R_METRIC_CONTROL_HEIGHT), 24.0f);
+	CHECK_NEAR(Rtheme_get_metric(R_METRIC_CORNER_RADIUS), 8.0f);
+	/* (the material of the widgets stays solid: the glass is where macOS puts it) */
+	CHECK(Rtheme_get_material() == R_MATERIAL_SOLID);
+	CHECK(Rtheme_use("MacOSGlassDark"));
+	CHECK(Rlook_get() == R_LOOK_MACOS_GLASS_DARK);
+	CHECK(Rtheme_is_dark());
+	CHECK(theme_color(R_COLOR_WINDOW) == 0x262626FFu);
+	CHECK(Rtheme_use("Tahoe"));
+	CHECK(Rlook_get() == R_LOOK_MACOS_GLASS_LIGHT);
+	CHECK(Rtheme_use("LiquidGlassDark"));
+	CHECK(Rlook_get() == R_LOOK_MACOS_GLASS_DARK);
+	/* the accent behaves as on macOS: no change under the pointer */
+	Rlook_set(R_LOOK_MACOS_GLASS_LIGHT);
+	Rtheme_set_accent(1.0f, 0.0f, 0.0f);
+	CHECK(theme_color(R_COLOR_ACCENT_HOVERED) == 0xFF0000FFu);
+	Rlook_set(R_LOOK_MACOS_GLASS_LIGHT);
+	/* a material for everything is still refused: the look decides where the glass goes */
+	EXPECT_ERRORS_BEGIN();
+	Rtheme_set_material(R_MATERIAL_FROSTED_GLASS);
+	EXPECT_ERRORS_END(1);
+	CHECK(Rtheme_get_material() == R_MATERIAL_SOLID);
+
+	/* the content is opaque: buttons, fields, switches, sliders */
+	window = Rwindow_create_from_xml(plain, strlen(plain));
+	Rdraw_frame();
+	CHECK(glass_in(window) == 0);
+	/* the bar and its buttons are glass */
+	bar_window = Rwindow_create_from_xml(bar, strlen(bar));
+	CHECK(glass_in(bar_window) > 0);
+	/* (and the look of Sequoia has none) */
+	Rlook_set(R_LOOK_MACOS_LIGHT);
+	CHECK(glass_in(bar_window) == 0);
+	Rlook_set(R_LOOK_MACOS_GLASS_DARK);
+	CHECK(glass_in(bar_window) > 0);
+
+	/* a knob that is held turns into a lens of glass, and back */
+	Rlook_set(R_LOOK_MACOS_GLASS_LIGHT);
+	slider = Rwidget_find(window, "slider");
+	Rdraw_frame();
+	Rwidget_get_rect(slider, &x, &y, &w, &h);
+	Rwindow_inject_mouse_move(window, x + w * 0.5f, y + h * 0.5f);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+	CHECK(glass_in(window) > 0);
+	Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+	CHECK(glass_in(window) == 0);
+
+	/* menus are glass */
+	menu = Rwidget_create(R_WIDGET_MENU);
+	Rmenu_add_item(menu, "Open");
+	Rmenu_open(menu, window, 20.0f, 20.0f);
+	CHECK(glass_in(window) > 0);
+	Rwindow_close_popups(window);
+	CHECK(glass_in(window) == 0);
+
+	/* every widget, in both */
+	{
+		const char* all =
+			"<Window Width=\"500\" Height=\"400\"><VBox><HeaderBar><Button Text=\"P\" Style=\"Primary\"/><Button Text=\"F\" Style=\"Flat\"/></HeaderBar>"
+			"<Button Text=\"A\" Style=\"Primary\"/><Button Text=\"B\" Style=\"Flat\"/><Checkbox Text=\"C\" Checked=\"true\"/>"
+			"<Checkbox Style=\"Radio\" Checked=\"true\"/><Checkbox Style=\"Switch\" Checked=\"true\"/><Slider Value=\"0.5\" Orientation=\"Vertical\" Height=\"60\"/>"
+			"<TextInput Placeholder=\"P\"/><ComboBox Items=\"X|Y\" Selected=\"0\"/><SpinBox Value=\"3\"/>"
+			"<TabView Height=\"60\"><Label Slot.Title=\"T1\"/><Label Slot.Title=\"T2\"/></TabView>"
+			"<ListView Items=\"1|2\" Height=\"60\"/></VBox></Window>";
+		Rid all_window = Rwindow_create_from_xml(all, strlen(all));
+		CHECK(Rwindow_is_valid(all_window));
+		Rlook_set(R_LOOK_MACOS_GLASS_LIGHT);
+		Rdraw_frame();
+		Rlook_set(R_LOOK_MACOS_GLASS_DARK);
+		Rdraw_frame();
+		Rwindow_destroy(all_window);
+	}
+	Rwindow_destroy(window);
+	Rwindow_destroy(bar_window);
+	Rlook_set(R_LOOK_RAVEN_DARK);
 }
 
 int main(void) {
@@ -554,6 +930,8 @@ int main(void) {
 	RUN(test_accent_and_scopes);
 	RUN(test_theme_files);
 	RUN(test_live_reload);
+	RUN(test_looks);
+	RUN(test_macos_glass);
 	Rshutdown();
 	return test_report("test_themes");
 }

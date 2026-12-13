@@ -6,12 +6,17 @@ use std::os::raw::{c_char, c_int, c_void};
 pub type Rid = u32;
 pub type Ruint = u32;
 pub const RAVEN_VERSION_MAJOR: c_int = 0;
-pub const RAVEN_VERSION_MINOR: c_int = 1;
-pub const RAVEN_VERSION_PATCH: c_int = 0;
-pub const RAVEN_API_VERSION: &str = "0.1";
+pub const RAVEN_VERSION_MINOR: c_int = 3;
+pub const RAVEN_VERSION_PATCH: c_int = 1;
+pub const RAVEN_API_VERSION: &str = "0.3";
 pub const R_FALSE: c_int = 0;
 pub const R_TRUE: c_int = 1;
 pub const R_INVALID_ID: Rid = 0xFFFFFFFF;
+
+#[repr(C)]
+pub struct RActionContext {
+    _private: [u8; 0],
+}
 
 #[repr(C)]
 pub struct RPainter {
@@ -19,12 +24,18 @@ pub struct RPainter {
 }
 
 pub type RBackend = c_int;
+/// The renderer of the platform: WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
+pub const R_BACKEND_DEFAULT: RBackend = 0;
 /// Built-in Vulkan renderer.
 pub const R_BACKEND_VULKAN: RBackend = 1;
 /// Renders nothing. Used for headless runs and unit tests.
 pub const R_BACKEND_NULL: RBackend = 2;
 /// Backend supplied with Rbackend_register (see raven_backend.h).
 pub const R_BACKEND_CUSTOM: RBackend = 3;
+/// Browser renderer (Emscripten, WebGL 2).
+pub const R_BACKEND_WEBGL: RBackend = 4;
+/// Built-in Metal renderer (macOS, iOS).
+pub const R_BACKEND_METAL: RBackend = 5;
 
 pub type RError = c_int;
 pub const R_NO_ERROR: RError = 0x0070;
@@ -39,12 +50,38 @@ pub const R_ERROR_INVALID_FILE_FORMAT: RError = 0x0078;
 pub const R_ERROR_FILE_NOT_FOUND: RError = 0x0079;
 pub const R_ERROR_XML: RError = 0x007A;
 pub const R_ERROR_WRONG_THREAD: RError = 0x007B;
+/// A diagnostic of Raven Script (raven_script.h): the text is the whole message, "error[RS102]: ...".
+pub const R_ERROR_SCRIPT: RError = 0x007C;
 
 pub type RSeverity = c_int;
 pub const R_SEVERITY_WEAK_WARNING: RSeverity = 0x0080;
 pub const R_SEVERITY_WARNING: RSeverity = 0x0081;
 pub const R_SEVERITY_ERROR: RSeverity = 0x0082;
 pub const R_SEVERITY_FATAL: RSeverity = 0x0083;
+
+/// What the system does with the application, on iOS and Android (desktop
+/// systems send none of these). A pause is not always followed by
+/// R_APP_DID_PAUSE: pulling down the notifications (iOS) or a dialog of the
+/// system in front (Android) gives R_APP_WILL_PAUSE, then R_APP_DID_RESUME.
+/// At the start, R_APP_WILL_RESUME and R_APP_DID_RESUME may come too.
+///
+///   leaving the front   R_APP_WILL_PAUSE    still seen: save what must not be lost
+///   in the background   R_APP_DID_PAUSE     not seen, no GPU work: Raven stops drawing
+///   coming back         R_APP_WILL_RESUME   Raven draws again
+///   in front again      R_APP_DID_RESUME    takes input again
+pub type RAppEvent = c_int;
+/// The application is about to leave the front (home, app switcher, a call). Save the state now.
+pub const R_APP_WILL_PAUSE: RAppEvent = 0x0B80;
+/// The application is in the background: Raven has stopped drawing, and waited until the GPU was idle.
+pub const R_APP_DID_PAUSE: RAppEvent = 0x0B81;
+/// The application is coming back to the front: Raven draws again.
+pub const R_APP_WILL_RESUME: RAppEvent = 0x0B82;
+/// The application is in front and takes input again.
+pub const R_APP_DID_RESUME: RAppEvent = 0x0B83;
+/// The system is low on memory: free what can be made again. Raven then drops its own caches and trims its heap.
+pub const R_APP_LOW_MEMORY: RAppEvent = 0x0B84;
+/// The application is about to end (Android: the activity is finishing; its window is closed right after).
+pub const R_APP_WILL_TERMINATE: RAppEvent = 0x0B85;
 
 pub type RWindowFlags = c_int;
 pub const R_WINDOW_DEFAULT: RWindowFlags = 0;
@@ -65,6 +102,23 @@ pub const R_WINDOW_CUSTOM_HEADER: RWindowFlags = 0x0010;
 /// chosen with Rwindow_set_backdrop. See RBackdrop for what each window
 /// system can do.
 pub const R_WINDOW_TRANSPARENT: RWindowFlags = 0x0020;
+/// A splash screen: shown while the application starts. No frame (it
+/// implies R_WINDOW_BORDERLESS and R_WINDOW_NO_RESIZE, and cancels
+/// R_WINDOW_MAXIMIZED and R_WINDOW_CUSTOM_HEADER), centered on the screen
+/// before it is first shown and again when its size changes, above the
+/// other windows, out of the taskbar and of Alt+Tab (Windows), of the
+/// Window menu and of Cmd+` (macOS), typed _NET_WM_WINDOW_TYPE_SPLASH on
+/// X11. Wayland gives it no place of its own: it is a window without frame
+/// there. The application destroys it once its main window is ready
+/// (creating the main window first keeps Ris_running true).
+pub const R_WINDOW_SPLASH_SCREEN: RWindowFlags = 0x0040;
+
+/// Where a window in picture in picture goes (Rwindow_set_picture_in_picture_layout).
+pub type RPictureInPictureCorner = c_int;
+pub const R_PIP_BOTTOM_RIGHT: RPictureInPictureCorner = 0x0780;
+pub const R_PIP_BOTTOM_LEFT: RPictureInPictureCorner = 0x0781;
+pub const R_PIP_TOP_RIGHT: RPictureInPictureCorner = 0x0782;
+pub const R_PIP_TOP_LEFT: RPictureInPictureCorner = 0x0783;
 
 /// What is seen behind a window created with R_WINDOW_TRANSPARENT.
 ///
@@ -94,6 +148,39 @@ pub const R_WINDOW_SYSTEM_WIN32: RWindowSystem = 0x0091;
 pub const R_WINDOW_SYSTEM_X11: RWindowSystem = 0x0092;
 pub const R_WINDOW_SYSTEM_WAYLAND: RWindowSystem = 0x0093;
 pub const R_WINDOW_SYSTEM_COCOA: RWindowSystem = 0x0094;
+pub const R_WINDOW_SYSTEM_EMSCRIPTEN: RWindowSystem = 0x0095;
+pub const R_WINDOW_SYSTEM_ANDROID: RWindowSystem = 0x0096;
+pub const R_WINDOW_SYSTEM_UIKIT: RWindowSystem = 0x0097;
+
+/// Whether the state of a widget is remembered with the window it is in
+/// (Rwidget_set_remember, Remember="..." in XML). See Rwindow_set_remember.
+pub type RRemember = c_int;
+/// Named Splitters, TabViews, Switchers, Tables, TreeViews, Expanders and DockAreas are remembered; ScrollBoxes are not.
+pub const R_REMEMBER_DEFAULT: RRemember = 0x0D10;
+/// Remembered when it has a name, a ScrollBox (its scroll offset) too.
+pub const R_REMEMBER_ALWAYS: RRemember = 0x0D11;
+/// Neither the widget nor what it contains is remembered.
+pub const R_REMEMBER_NEVER: RRemember = 0x0D12;
+
+/// What a text input holds: on mobile it picks the on-screen keyboard (letters, @, digits...).
+pub type RTextInputType = c_int;
+pub const R_TEXT_INPUT_TYPE_TEXT: RTextInputType = 0x0B60;
+pub const R_TEXT_INPUT_TYPE_EMAIL: RTextInputType = 0x0B61;
+pub const R_TEXT_INPUT_TYPE_NUMBER: RTextInputType = 0x0B62;
+/// Digits and a decimal separator.
+pub const R_TEXT_INPUT_TYPE_DECIMAL: RTextInputType = 0x0B63;
+pub const R_TEXT_INPUT_TYPE_PHONE: RTextInputType = 0x0B64;
+pub const R_TEXT_INPUT_TYPE_URL: RTextInputType = 0x0B65;
+pub const R_TEXT_INPUT_TYPE_SEARCH: RTextInputType = 0x0B66;
+
+/// The label and meaning of the return key of the on-screen keyboard. Enter does the same on every key.
+pub type RReturnKey = c_int;
+pub const R_RETURN_KEY_DEFAULT: RReturnKey = 0x0B70;
+pub const R_RETURN_KEY_DONE: RReturnKey = 0x0B71;
+pub const R_RETURN_KEY_GO: RReturnKey = 0x0B72;
+pub const R_RETURN_KEY_NEXT: RReturnKey = 0x0B73;
+pub const R_RETURN_KEY_SEARCH: RReturnKey = 0x0B74;
+pub const R_RETURN_KEY_SEND: RReturnKey = 0x0B75;
 
 /// Edges and corners of a window, for Rwindow_begin_resize.
 pub type RWindowEdge = c_int;
@@ -266,6 +353,131 @@ pub const R_DROP_LEAVE: RDropPhase = 0x00E2;
 /// The user dropped: `paths` and `text` hold what was dropped.
 pub const R_DROP_DROPPED: RDropPhase = 0x00E3;
 
+/// What the application that takes a drag does with it (Rdrag_begin_external): a bitmask of what is allowed, or the one done.
+pub type RDragOperation = c_int;
+/// Nothing was taken: dropped where nothing accepted it, or cancelled.
+pub const R_DRAG_OPERATION_NONE: RDragOperation = 0;
+/// The target made a copy: the source keeps its data.
+pub const R_DRAG_OPERATION_COPY: RDragOperation = 1;
+/// The target took the data: the source removes it (a file the file manager moved...).
+pub const R_DRAG_OPERATION_MOVE: RDragOperation = 2;
+/// The target made a link, an alias or a shortcut to it.
+pub const R_DRAG_OPERATION_LINK: RDragOperation = 4;
+
+/// What a finger does on a widget (Rwidget_set_touch_mode).
+pub type RTouchMode = c_int;
+/// The finger scrolls what scrolls under it, and is a mouse elsewhere (default).
+pub const R_TOUCH_MODE_AUTO: RTouchMode = 0x0480;
+/// A finger moving on the widget always scrolls what contains it, even over a control that drags.
+pub const R_TOUCH_MODE_SCROLL: RTouchMode = 0x0481;
+/// The finger is a mouse on the widget: pressing presses at once, moving drags, nothing scrolls.
+pub const R_TOUCH_MODE_MOUSE: RTouchMode = 0x0482;
+/// Fingers are ignored on the widget (only its touch callback sees them): a surface for the pen.
+pub const R_TOUCH_MODE_NONE: RTouchMode = 0x0483;
+
+pub type RTouchPhase = c_int;
+/// A finger came down.
+pub const R_TOUCH_DOWN: RTouchPhase = 0x0490;
+pub const R_TOUCH_MOVE: RTouchPhase = 0x0491;
+/// The finger was lifted.
+pub const R_TOUCH_UP: RTouchPhase = 0x0492;
+/// The system took the finger away (a gesture of its own, the window lost it): nothing must happen as for a lift.
+pub const R_TOUCH_CANCEL: RTouchPhase = 0x0493;
+
+pub type RPenPhase = c_int;
+/// The tip touched the screen.
+pub const R_PEN_DOWN: RPenPhase = 0x04A0;
+/// The pen moves while touching.
+pub const R_PEN_MOVE: RPenPhase = 0x04A1;
+/// The tip left the screen.
+pub const R_PEN_UP: RPenPhase = 0x04A2;
+/// The pen moves near the screen without touching it.
+pub const R_PEN_HOVER: RPenPhase = 0x04A3;
+/// The pen went out of reach.
+pub const R_PEN_LEAVE: RPenPhase = 0x04A4;
+
+/// Buttons on the side of a pen (RPenEvent::buttons).
+pub type RPenButton = c_int;
+pub const R_PEN_BUTTON_BARREL: RPenButton = 1;
+pub const R_PEN_BUTTON_BARREL2: RPenButton = 2;
+
+pub type RGesturePhase = c_int;
+/// A second finger came down (a touch screen), or the system recognized a gesture (a trackpad).
+pub const R_GESTURE_BEGIN: RGesturePhase = 0x04B0;
+pub const R_GESTURE_UPDATE: RGesturePhase = 0x04B1;
+/// Fewer than two fingers remain, or the fingers left the trackpad (RGestureEvent::cancelled: the system took the gesture back).
+pub const R_GESTURE_END: RGesturePhase = 0x04B2;
+
+/// What the fingers of a gesture do (RGestureEvent::kind).
+pub type RGestureKind = c_int;
+/// Two fingers that pinch, turn and move together: scale, rotation and pan.
+pub const R_GESTURE_PINCH: RGestureKind = 0x04C0;
+/// Three or more fingers that move together on a trackpad: only the pan
+/// (scale stays 1). By default, a swipe across goes back or forward.
+pub const R_GESTURE_SWIPE: RGestureKind = 0x04C1;
+
+/// Where the fingers of a gesture are (RGestureEvent::device).
+pub type RGestureDevice = c_int;
+/// On the screen: the library recognized the gesture.
+pub const R_GESTURE_DEVICE_TOUCHSCREEN: RGestureDevice = 0x04D0;
+/// On a trackpad: the system recognized the gesture; the fingers are not on the window (x, y is the pointer).
+pub const R_GESTURE_DEVICE_TRACKPAD: RGestureDevice = 0x04D1;
+
+/// The looks. Each one comes dark and light.
+///
+/// Raven's looks are the default; the ones of the platforms imitate them
+/// closely (their shapes, colors, sizes, states and motion), without using
+/// their widgets. The looks of the platforms are opaque, except macOS Glass
+/// (macOS 26), whose bars, menus and floating surfaces are glass as on the
+/// system; the glass materials themselves (Rtheme_set_material) belong to
+/// the glass looks of Raven.
+pub type RLook = c_int;
+/// Raven, flat and dense, for tools. The look at start.
+pub const R_LOOK_RAVEN_DARK: RLook = 0x00E0;
+pub const R_LOOK_RAVEN_LIGHT: RLook = 0x00E1;
+/// Raven in glass: controls are capsules of translucent glass that refract
+/// and blur what is behind them, catch the light on their rim and react
+/// to the pointer with short animations. Windows get a soft colored
+/// background unless they have their own (Rwindow_set_background,
+/// Rwindow_set_clear_color).
+pub const R_LOOK_RAVEN_GLASS_DARK: RLook = 0x00E2;
+pub const R_LOOK_RAVEN_GLASS_LIGHT: RLook = 0x00E3;
+/// High contrast, for low vision: pure black and white, yellow (or blue)
+/// focus and selection, thick borders, larger text (raven_accessibility.h,
+/// Raccessibility_set_high_contrast).
+pub const R_LOOK_RAVEN_HIGH_CONTRAST_DARK: RLook = 0x00E4;
+pub const R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT: RLook = 0x00E5;
+/// Windows 11 (Fluent): its controls, its colors, the accent color the
+/// user chose (on Windows), the Segoe UI font when the system has it, and
+/// motion without bounce.
+pub const R_LOOK_WINDOWS_DARK: RLook = 0x00E6;
+pub const R_LOOK_WINDOWS_LIGHT: RLook = 0x00E7;
+/// macOS (Sequoia, Aqua): its controls, its colors, the accent color the
+/// user chose (on macOS), the San Francisco font when the system has it,
+/// no change under the pointer, and selections in the accent color.
+pub const R_LOOK_MACOS_DARK: RLook = 0x00E8;
+pub const R_LOOK_MACOS_LIGHT: RLook = 0x00E9;
+/// GNOME (libadwaita), the desktop of most Linux distributions: flat
+/// rounded controls, the accent and the font of the desktop (on Linux).
+pub const R_LOOK_GNOME_DARK: RLook = 0x00EA;
+pub const R_LOOK_GNOME_LIGHT: RLook = 0x00EB;
+/// The look of the platform the application runs on: Windows on Windows,
+/// macOS on macOS (macOS Glass from macOS 26 on), GNOME on Linux and the
+/// other systems.
+pub const R_LOOK_NATIVE_DARK: RLook = 0x00EC;
+pub const R_LOOK_NATIVE_LIGHT: RLook = 0x00ED;
+/// macOS 26 (Tahoe, Liquid Glass): the controls of macOS, larger and
+/// rounder, and glass where the system puts it, on what floats above the
+/// content: header bars and their buttons, menus, drop-down lists,
+/// tooltips, sheets; the knobs of sliders and switches turn into a lens
+/// of clear glass while they are held. The content itself (fields, lists,
+/// text) stays opaque. The accent color and the font of the system, on
+/// macOS.
+pub const R_LOOK_MACOS_GLASS_DARK: RLook = 0x00EE;
+pub const R_LOOK_MACOS_GLASS_LIGHT: RLook = 0x00EF;
+
+/// @deprecated The built-in themes of Raven 0.2, now looks: R_THEME_DARK is
+/// R_LOOK_RAVEN_DARK and so on, and Rtheme_apply is Rlook_set.
 pub type RTheme = c_int;
 /// Flat, dense themes for tools.
 pub const R_THEME_DARK: RTheme = 0x00E0;
@@ -362,6 +574,18 @@ pub const R_COLOR_DANGER: RColorRole = 0x0121;
 pub const R_COLOR_LINK: RColorRole = 0x0122;
 /// Background of code in formatted text.
 pub const R_COLOR_CODE: RColorRole = 0x0123;
+/// The matches of a search in a text editor (usually see-through).
+pub const R_COLOR_SEARCH_MATCH: RColorRole = 0x0124;
+/// The selected match of a search in a text editor.
+pub const R_COLOR_SEARCH_CURRENT: RColorRole = 0x0125;
+/// Wavy underline of the misspelled words of a TextInput or a TextEditor (spell checking).
+pub const R_COLOR_SPELLING: RColorRole = 0x0126;
+/// Diff view: the background of an added line and of a removed line (see-through: the background shows).
+pub const R_COLOR_DIFF_ADDED: RColorRole = 0x0127;
+pub const R_COLOR_DIFF_REMOVED: RColorRole = 0x0128;
+/// Diff view: the words that changed inside an added line and inside a removed line, over the color of the line.
+pub const R_COLOR_DIFF_ADDED_WORD: RColorRole = 0x0129;
+pub const R_COLOR_DIFF_REMOVED_WORD: RColorRole = 0x012A;
 
 /// Sizes, in logical units.
 pub type RMetric = c_int;
@@ -408,6 +632,11 @@ pub type RFilterType = c_int;
 pub const R_FILTER_LINEAR: RFilterType = 0x02C0;
 /// No smoothing: keeps pixel art sharp.
 pub const R_FILTER_NEAREST: RFilterType = 0x02C1;
+/// Smooth, with mipmaps: an image shown much smaller than its size stays
+/// clean instead of shimmering, for a third more GPU memory. The default
+/// of the textures made from image files (Rtexture_create...). Backends
+/// without mipmaps treat it as R_FILTER_LINEAR.
+pub const R_FILTER_MIPMAP: RFilterType = 0x02C2;
 
 pub type RWidgetType = c_int;
 /// Stacks children top to bottom. Slate: SVerticalBox.
@@ -481,6 +710,42 @@ pub const R_WIDGET_NODE_GRAPH: RWidgetType = 0x0228;
 pub const R_WIDGET_TILE_VIEW: RWidgetType = 0x0229;
 /// Blocks that snap into each other, in the style of Scratch.
 pub const R_WIDGET_BLOCK_EDITOR: RWidgetType = 0x022A;
+/// Rows of cells under columns that can be resized and sorted, virtualized.
+pub const R_WIDGET_TABLE: RWidgetType = 0x022B;
+/// A date, chosen in a calendar that drops down.
+pub const R_WIDGET_DATE_PICKER: RWidgetType = 0x022C;
+/// A time of the day: hours, minutes, optionally seconds.
+pub const R_WIDGET_TIME_PICKER: RWidgetType = 0x022D;
+/// A short message that rises for a few seconds, with an optional action ("Undo").
+pub const R_WIDGET_TOAST: RWidgetType = 0x022E;
+/// The path to the current place: links separated by chevrons.
+pub const R_WIDGET_BREADCRUMB: RWidgetType = 0x022F;
+/// A score shown and chosen with stars.
+pub const R_WIDGET_RATING: RWidgetType = 0x0230;
+/// Page numbers with previous and next.
+pub const R_WIDGET_PAGINATION: RWidgetType = 0x0231;
+/// Curves of X / Y data: legend, line styles, markers, log axes, a second X and Y axis, pan and zoom.
+pub const R_WIDGET_PLOT: RWidgetType = 0x0232;
+/// The pages of a PDF document, scrolled and zoomed (drawn by PDFium, loaded at run time).
+pub const R_WIDGET_PDF_VIEW: RWidgetType = 0x0233;
+/// The charts of dashboards: pie, donut, gauge, heatmap, sparkline (RChartKind).
+pub const R_WIDGET_CHART: RWidgetType = 0x0234;
+/// A map of slippy-map tiles given by the application (or read from files): panned, zoomed, with markers.
+pub const R_WIDGET_MAP_VIEW: RWidgetType = 0x0235;
+/// Pages shown one at a time and swiped (a page view), with dots and arrows.
+pub const R_WIDGET_CAROUSEL: RWidgetType = 0x0236;
+/// A web page shown by the engine of the system (WKWebView, WebView2) in a view kept over the widget.
+pub const R_WIDGET_SYSTEM_WEB_VIEW: RWidgetType = 0x0237;
+/// The differences between two texts or a patch: unified or side by side, folded, virtualized (raven_tools.h).
+pub const R_WIDGET_DIFF_VIEW: RWidgetType = 0x0238;
+/// A diagram written in Mermaid: flowchart, sequence, state, pie (raven_tools.h).
+pub const R_WIDGET_MERMAID_VIEW: RWidgetType = 0x0239;
+/// A Table whose rows nest (files and folders): a hierarchy with columns, stored or virtual (raven_controls.h).
+pub const R_WIDGET_TREE_TABLE: RWidgetType = 0x023A;
+/// Styled text edited: paragraphs, titles, lists, quotes, code; bold, italic, links; Markdown and HTML (raven_text_editor.h).
+pub const R_WIDGET_RICH_TEXT_EDITOR: RWidgetType = 0x023B;
+/// The picture of a media player, with controls (raven_controls.h, VIDEO AND SOUND).
+pub const R_WIDGET_VIDEO_VIEW: RWidgetType = 0x023C;
 
 pub type RHAlign = c_int;
 pub const R_HALIGN_FILL: RHAlign = 0x0240;
@@ -561,6 +826,22 @@ pub const R_TEXT_ALIGN_LEFT: RTextAlign = 0x0280;
 pub const R_TEXT_ALIGN_CENTER: RTextAlign = 0x0281;
 pub const R_TEXT_ALIGN_RIGHT: RTextAlign = 0x0282;
 
+pub type RToastKind = c_int;
+/// A neutral message (the accent of the theme).
+pub const R_TOAST_INFO: RToastKind = 0x04E0;
+pub const R_TOAST_SUCCESS: RToastKind = 0x04E1;
+pub const R_TOAST_WARNING: RToastKind = 0x04E2;
+pub const R_TOAST_ERROR: RToastKind = 0x04E3;
+
+/// What a Toast does with a message that comes while another one is shown.
+pub type RToastQueue = c_int;
+/// The new message takes the place of the one shown (the default).
+pub const R_TOAST_REPLACE: RToastQueue = 0x0500;
+/// The messages are shown one after the other, each for its own time.
+pub const R_TOAST_SEQUENCE: RToastQueue = 0x0501;
+/// Up to Rtoast_set_max_visible messages are shown at once, one above the other; the others wait.
+pub const R_TOAST_STACK: RToastQueue = 0x0502;
+
 pub type RButtonStyle = c_int;
 /// Filled with R_COLOR_CONTROL.
 pub const R_BUTTON_DEFAULT: RButtonStyle = 0x0290;
@@ -585,6 +866,199 @@ pub const R_STRETCH_FIT: RStretch = 0x02B1;
 pub const R_STRETCH_COVER: RStretch = 0x02B2;
 /// Original size, centered.
 pub const R_STRETCH_NONE: RStretch = 0x02B3;
+
+/// The axes of a Plot.
+pub type RPlotAxis = c_int;
+/// The horizontal axis under the data.
+pub const R_PLOT_X: RPlotAxis = 0x0520;
+/// The vertical axis on the left.
+pub const R_PLOT_Y: RPlotAxis = 0x0521;
+/// A second horizontal axis, over the data: shown when a series or a drag line uses it.
+pub const R_PLOT_X2: RPlotAxis = 0x0522;
+/// A second vertical axis, on the right: shown when a series or a drag line uses it.
+pub const R_PLOT_Y2: RPlotAxis = 0x0523;
+
+/// How a PdfView sizes its pages.
+pub type RPdfFit = c_int;
+/// The widest page fills the width of the view (default).
+pub const R_PDF_FIT_WIDTH: RPdfFit = 0x05C0;
+/// The largest page fits whole in the view.
+pub const R_PDF_FIT_PAGE: RPdfFit = 0x05C1;
+/// The zoom of Rpdf_view_set_zoom; zooming with the wheel or the keys switches to it.
+pub const R_PDF_FIT_NONE: RPdfFit = 0x05C2;
+
+/// What a PdfView holds.
+pub type RPdfStatus = c_int;
+/// No document.
+pub const R_PDF_EMPTY: RPdfStatus = 0x05D0;
+/// A document is shown.
+pub const R_PDF_LOADED: RPdfStatus = 0x05D1;
+/// The document needs a password, or the one given is wrong: load it again with one.
+pub const R_PDF_NEEDS_PASSWORD: RPdfStatus = 0x05D2;
+/// The file could not be read, or is not a PDF document.
+pub const R_PDF_ERROR: RPdfStatus = 0x05D3;
+/// The PDFium library was not found (see Rpdf_is_available).
+pub const R_PDF_UNAVAILABLE: RPdfStatus = 0x05D4;
+
+/// The fonts of a PDF document (Rpdf_document_set_font): those of Raven, then the ones added (2, 3...).
+pub type RPdfFont = c_int;
+/// Roboto, the font of the interface of Raven.
+pub const R_PDF_FONT_SANS: RPdfFont = 0;
+/// Roboto Mono.
+pub const R_PDF_FONT_MONO: RPdfFont = 1;
+
+/// How a shape of a PDF document is painted: a bitmask.
+pub type RPdfPaint = c_int;
+/// Filled with the fill color.
+pub const R_PDF_FILL: RPdfPaint = 1;
+/// Outlined with the stroke color and the line width.
+pub const R_PDF_STROKE: RPdfPaint = 2;
+
+/// A bitmask of styles of the text of a PDF document.
+pub type RPdfTextStyle = c_int;
+pub const R_PDF_TEXT_BOLD: RPdfTextStyle = 1;
+pub const R_PDF_TEXT_ITALIC: RPdfTextStyle = 2;
+pub const R_PDF_TEXT_UNDERLINE: RPdfTextStyle = 4;
+
+pub type RPdfPrintFlags = c_int;
+/// No dialog: printed at once on the printer named, else the default one.
+pub const R_PDF_PRINT_NO_DIALOG: RPdfPrintFlags = 1;
+
+/// Where a tile of a MapView stands (Rmap_view_get_tile_state).
+pub type RMapTileState = c_int;
+/// Not in the view's cache: never asked for, no longer wanted, or evicted.
+pub const R_MAP_TILE_NONE: RMapTileState = 0x0600;
+/// Asked for (the tile callback was called, or the file is being read): waiting for its pixels.
+pub const R_MAP_TILE_PENDING: RMapTileState = 0x0601;
+/// Its pixels are in the cache.
+pub const R_MAP_TILE_LOADED: RMapTileState = 0x0602;
+/// The application said it has none (Rmap_view_set_tile_failed), or its file could not be read.
+pub const R_MAP_TILE_FAILED: RMapTileState = 0x0603;
+
+/// How an axis of a Plot spreads its values.
+pub type RPlotScale = c_int;
+pub const R_PLOT_SCALE_LINEAR: RPlotScale = 0x0530;
+/// Powers of ten at even distances; only values above zero are shown.
+pub const R_PLOT_SCALE_LOG: RPlotScale = 0x0531;
+/// Symmetric logarithm: linear between -t and t (Rplot_set_axis_linear_threshold,
+/// 1 by default), logarithmic beyond on both sides: shows zero and the
+/// negative values a logarithm cannot.
+pub const R_PLOT_SCALE_SYMLOG: RPlotScale = 0x0532;
+
+/// How the line of a series of a Plot is drawn.
+pub type RPlotLine = c_int;
+pub const R_PLOT_LINE_SOLID: RPlotLine = 0x0540;
+pub const R_PLOT_LINE_DASHED: RPlotLine = 0x0541;
+pub const R_PLOT_LINE_DOTTED: RPlotLine = 0x0542;
+pub const R_PLOT_LINE_DASH_DOT: RPlotLine = 0x0543;
+/// No line: only the markers (a scatter plot).
+pub const R_PLOT_LINE_NONE: RPlotLine = 0x0544;
+
+/// The mark drawn on each point of a series of a Plot.
+pub type RPlotMarker = c_int;
+pub const R_PLOT_MARKER_NONE: RPlotMarker = 0x0550;
+pub const R_PLOT_MARKER_CIRCLE: RPlotMarker = 0x0551;
+pub const R_PLOT_MARKER_SQUARE: RPlotMarker = 0x0552;
+pub const R_PLOT_MARKER_DIAMOND: RPlotMarker = 0x0553;
+pub const R_PLOT_MARKER_TRIANGLE_UP: RPlotMarker = 0x0554;
+pub const R_PLOT_MARKER_TRIANGLE_DOWN: RPlotMarker = 0x0555;
+pub const R_PLOT_MARKER_CROSS: RPlotMarker = 0x0556;
+pub const R_PLOT_MARKER_PLUS: RPlotMarker = 0x0557;
+pub const R_PLOT_MARKER_ASTERISK: RPlotMarker = 0x0558;
+
+/// Where the legend of a Plot is.
+pub type RPlotLegend = c_int;
+pub const R_PLOT_LEGEND_HIDDEN: RPlotLegend = 0x0560;
+pub const R_PLOT_LEGEND_TOP_LEFT: RPlotLegend = 0x0561;
+pub const R_PLOT_LEGEND_TOP: RPlotLegend = 0x0562;
+pub const R_PLOT_LEGEND_TOP_RIGHT: RPlotLegend = 0x0563;
+pub const R_PLOT_LEGEND_RIGHT: RPlotLegend = 0x0564;
+pub const R_PLOT_LEGEND_BOTTOM_RIGHT: RPlotLegend = 0x0565;
+pub const R_PLOT_LEGEND_BOTTOM: RPlotLegend = 0x0566;
+pub const R_PLOT_LEGEND_BOTTOM_LEFT: RPlotLegend = 0x0567;
+pub const R_PLOT_LEGEND_LEFT: RPlotLegend = 0x0568;
+/// To the right of the data, outside it.
+pub const R_PLOT_LEGEND_OUTSIDE: RPlotLegend = 0x0569;
+
+/// What a Chart draws.
+pub type RChartKind = c_int;
+/// Slices of a whole, as parts of a disc (the default).
+pub const R_CHART_PIE: RChartKind = 0x0590;
+/// Slices of a whole, as parts of a ring; its middle shows the total, or the slice under the pointer.
+pub const R_CHART_DONUT: RChartKind = 0x0591;
+/// One value within a range, on an arc; bands color parts of the range.
+pub const R_CHART_GAUGE: RChartKind = 0x0592;
+/// A grid of values, each cell colored from the low color to the high one.
+pub const R_CHART_HEATMAP: RChartKind = 0x0593;
+/// A small line of values without axes, to sit in a tile or a cell of a table.
+pub const R_CHART_SPARKLINE: RChartKind = 0x0594;
+
+/// What happens in a SystemWebView (Rsystem_web_view_set_event_callback).
+pub type RSystemWebViewEvent = c_int;
+/// The view shows another address (Rsystem_web_view_get_url).
+pub const R_SYSTEM_WEB_VIEW_NAVIGATED: RSystemWebViewEvent = 0x0B90;
+/// The title of the page changed (Rsystem_web_view_get_title).
+pub const R_SYSTEM_WEB_VIEW_TITLE: RSystemWebViewEvent = 0x0B91;
+/// A page starts loading.
+pub const R_SYSTEM_WEB_VIEW_LOADING: RSystemWebViewEvent = 0x0B92;
+/// The page and what it refers to are loaded.
+pub const R_SYSTEM_WEB_VIEW_LOADED: RSystemWebViewEvent = 0x0B93;
+/// The page could not be loaded, or the engine showing it stopped (Rsystem_web_view_get_error).
+pub const R_SYSTEM_WEB_VIEW_FAILED: RSystemWebViewEvent = 0x0B94;
+
+/// Where a media player is (Rmedia_player_get_state).
+pub type RMediaState = c_int;
+/// Nothing is loaded.
+pub const R_MEDIA_EMPTY: RMediaState = 0x0CD0;
+/// A file or an address is being opened: its duration and its size are not known yet.
+pub const R_MEDIA_LOADING: RMediaState = 0x0CD1;
+/// Loaded and still: paused, stopped, or loaded without being played.
+pub const R_MEDIA_PAUSED: RMediaState = 0x0CD2;
+pub const R_MEDIA_PLAYING: RMediaState = 0x0CD3;
+/// It played to its end (without Loop); Rmedia_player_play starts it again.
+pub const R_MEDIA_ENDED: RMediaState = 0x0CD4;
+/// It cannot be played (Rmedia_player_get_error).
+pub const R_MEDIA_ERROR: RMediaState = 0x0CD5;
+
+/// What a media player tells (Rmedia_player_set_event_callback).
+pub type RMediaEvent = c_int;
+/// The state changed (Rmedia_player_get_state).
+pub const R_MEDIA_EVENT_STATE: RMediaEvent = 0x0CD8;
+/// It is opened: its duration, the size of its picture and its tracks are known.
+pub const R_MEDIA_EVENT_LOADED: RMediaEvent = 0x0CD9;
+/// The position moved: about four times a second while it plays, and after a seek.
+pub const R_MEDIA_EVENT_TIME: RMediaEvent = 0x0CDA;
+/// It played to its end. With Loop it starts again instead, and this is not sent.
+pub const R_MEDIA_EVENT_ENDED: RMediaEvent = 0x0CDB;
+/// It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
+pub const R_MEDIA_EVENT_ERROR: RMediaEvent = 0x0CDC;
+
+/// How the rows of a Table are selected (Rtable_set_selection_mode).
+pub type RTableSelectionMode = c_int;
+/// One row at a time (the default).
+pub const R_TABLE_SELECTION_SINGLE: RTableSelectionMode = 0x0BC0;
+/// Any number of rows: Ctrl/Cmd+click, Shift+click, Shift+arrows, Space, Ctrl/Cmd+A.
+pub const R_TABLE_SELECTION_MULTIPLE: RTableSelectionMode = 0x0BC1;
+/// The user selects nothing (the rows are only shown; cells may still be edited and checked).
+pub const R_TABLE_SELECTION_NONE: RTableSelectionMode = 0x0BC2;
+
+/// What the cells of a column show (Rtable_set_column_kind).
+pub type RTableColumnKind = c_int;
+/// Their text (the default).
+pub const R_TABLE_COLUMN_TEXT: RTableColumnKind = 0x0BD0;
+/// A check box, checked when the text is "1", "true" or "yes". The user
+/// toggles it with a click or Space unless the column is made not
+/// editable; the cell edited callback is then called with "1" or "0".
+pub const R_TABLE_COLUMN_CHECK: RTableColumnKind = 0x0BD1;
+/// A progress bar, from a number 0..1 or a percentage ("45%"); an empty cell shows nothing.
+pub const R_TABLE_COLUMN_PROGRESS: RTableColumnKind = 0x0BD2;
+
+/// What a DatePicker chooses (SelectionMode="Single|Range" in XML).
+pub type RDateSelectionMode = c_int;
+/// One date (the default): Rdate_picker_get_date.
+pub const R_DATE_SELECTION_SINGLE: RDateSelectionMode = 0x0D00;
+/// A first and a last day: Rdate_picker_get_selection.
+pub const R_DATE_SELECTION_RANGE: RDateSelectionMode = 0x0D01;
 
 /// Shorthands of Rtext_editor_set_language for two languages.
 pub type RSyntax = c_int;
@@ -653,11 +1127,45 @@ pub const R_TOKEN_INSERTED: RToken = 0x03AF;
 pub const R_TOKEN_DELETED: RToken = 0x03B0;
 pub const R_TOKEN_HUNK: RToken = 0x03B1;
 
+/// Options of a search (Rtext_editor_set_search), a bitmask.
+pub type RSearchFlags = c_int;
+/// Upper and lower case differ. Without it the case is ignored, for the
+/// letters of ASCII, Latin-1, the Latin letters of Unicode, Greek,
+/// Cyrillic and Armenian.
+pub const R_SEARCH_MATCH_CASE: RSearchFlags = 1;
+/// A match is a whole word: "for" does not find the start of "format".
+pub const R_SEARCH_WHOLE_WORD: RSearchFlags = 2;
+
 /// What a marker says about the text it underlines.
 pub type RMarkerKind = c_int;
 pub const R_MARKER_ERROR: RMarkerKind = 0x0350;
 pub const R_MARKER_WARNING: RMarkerKind = 0x0351;
 pub const R_MARKER_INFO: RMarkerKind = 0x0352;
+
+/// Looks of text: a bitmask.
+pub type RRichTextStyle = c_int;
+pub const R_RICH_TEXT_BOLD: RRichTextStyle = 1;
+pub const R_RICH_TEXT_ITALIC: RRichTextStyle = 2;
+pub const R_RICH_TEXT_UNDERLINE: RRichTextStyle = 4;
+pub const R_RICH_TEXT_STRIKETHROUGH: RRichTextStyle = 8;
+/// Inline code: a monospace font on a tile.
+pub const R_RICH_TEXT_CODE: RRichTextStyle = 0x0010;
+/// Only in what Rrich_text_editor_get_style returns: the text is a link (Rrich_text_editor_set_link sets it).
+pub const R_RICH_TEXT_LINK: RRichTextStyle = 0x0020;
+
+/// Kinds of paragraphs.
+pub type RRichTextBlock = c_int;
+pub const R_RICH_TEXT_PARAGRAPH: RRichTextBlock = 0x0CC0;
+pub const R_RICH_TEXT_HEADING_1: RRichTextBlock = 0x0CC1;
+pub const R_RICH_TEXT_HEADING_2: RRichTextBlock = 0x0CC2;
+pub const R_RICH_TEXT_HEADING_3: RRichTextBlock = 0x0CC3;
+/// An item of a bulleted list.
+pub const R_RICH_TEXT_BULLET_LIST: RRichTextBlock = 0x0CC4;
+/// An item of a numbered list: numbered 1, 2, 3... in its list and its level.
+pub const R_RICH_TEXT_NUMBERED_LIST: RRichTextBlock = 0x0CC5;
+pub const R_RICH_TEXT_QUOTE: RRichTextBlock = 0x0CC6;
+/// A line of a block of code: monospace, kept as typed, no looks.
+pub const R_RICH_TEXT_CODE_BLOCK: RRichTextBlock = 0x0CC7;
 
 /// Buttons of a header bar.
 pub type RHeaderButtons = c_int;
@@ -667,6 +1175,17 @@ pub const R_HEADER_MINIMIZE: RHeaderButtons = 2;
 pub const R_HEADER_MAXIMIZE: RHeaderButtons = 4;
 pub const R_HEADER_ALL_BUTTONS: RHeaderButtons = 7;
 
+/// A progress bar on the icon of the application (Rwindow_set_taskbar_progress).
+pub type RTaskbarProgress = c_int;
+pub const R_TASKBAR_PROGRESS_NONE: RTaskbarProgress = 0x07A0;
+pub const R_TASKBAR_PROGRESS_NORMAL: RTaskbarProgress = 0x07A1;
+/// Shown as paused (yellow on Windows).
+pub const R_TASKBAR_PROGRESS_PAUSED: RTaskbarProgress = 0x07A2;
+/// Shown as failed (red on Windows).
+pub const R_TASKBAR_PROGRESS_ERROR: RTaskbarProgress = 0x07A3;
+/// Something goes on, without knowing how far it is.
+pub const R_TASKBAR_PROGRESS_INDETERMINATE: RTaskbarProgress = 0x07A4;
+
 /// Where a panel goes in a dock area, relative to another panel or to the whole area.
 pub type RDockSide = c_int;
 pub const R_DOCK_LEFT: RDockSide = 0x0360;
@@ -675,6 +1194,22 @@ pub const R_DOCK_TOP: RDockSide = 0x0362;
 pub const R_DOCK_BOTTOM: RDockSide = 0x0363;
 /// Behind the same tabs as the other panel.
 pub const R_DOCK_TAB: RDockSide = 0x0364;
+
+pub type RDockFloatMode = c_int;
+pub const R_DOCK_FLOAT_WINDOW: RDockFloatMode = 0;
+pub const R_DOCK_FLOAT_IN_WINDOW: RDockFloatMode = 1;
+
+pub type RVisualPreset = c_int;
+/// The look of the theme of the window: its platform, dark or light.
+pub const R_PRESET_AUTO: RVisualPreset = 0x0510;
+/// Cards with soft shadows, few lines (follows dark or light).
+pub const R_PRESET_MODERN: RVisualPreset = 0x0511;
+/// Headers in gradients, a grid of lines, thick links that glow; pins of the type "exec" are arrows.
+pub const R_PRESET_BLUEPRINT: RVisualPreset = 0x0512;
+/// Compact nodes, flat headers in muted colors, thin links.
+pub const R_PRESET_BLENDER: RVisualPreset = 0x0513;
+/// Almost black, outlines and links of light.
+pub const R_PRESET_NEON: RVisualPreset = 0x0514;
 
 /// What an item of a timeline is.
 pub type RTimelineItem = c_int;
@@ -701,6 +1236,93 @@ pub type RBlockPlace = c_int;
 pub const R_BLOCK_NEXT: RBlockPlace = 0x0710;
 pub const R_BLOCK_BODY: RBlockPlace = 0x0711;
 pub const R_BLOCK_INPUT: RBlockPlace = 0x0712;
+
+pub type RDiffViewMode = c_int;
+/// One column: the removed lines, then the added lines, between the lines kept.
+pub const R_DIFF_VIEW_UNIFIED: RDiffViewMode = 0x0C50;
+/// Two columns: the left text and the right text side by side, aligned.
+pub const R_DIFF_VIEW_SPLIT: RDiffViewMode = 0x0C51;
+
+pub type RDiffSide = c_int;
+/// The text before (the old one, "a/", the lines removed).
+pub const R_DIFF_LEFT: RDiffSide = 0x0C54;
+/// The text after (the new one, "b/", the lines added).
+pub const R_DIFF_RIGHT: RDiffSide = 0x0C55;
+
+pub type RDiffRowKind = c_int;
+/// A line that is on both sides.
+pub const R_DIFF_ROW_SAME: RDiffRowKind = 0x0C58;
+/// A line of the left text only.
+pub const R_DIFF_ROW_REMOVED: RDiffRowKind = 0x0C59;
+/// A line of the right text only.
+pub const R_DIFF_ROW_ADDED: RDiffRowKind = 0x0C5A;
+/// Split mode: a removed line facing the added line that replaces it.
+pub const R_DIFF_ROW_CHANGED: RDiffRowKind = 0x0C5B;
+/// Unchanged lines folded away ("12 unchanged lines"); Rdiff_view_expand shows them.
+pub const R_DIFF_ROW_FOLD: RDiffRowKind = 0x0C5C;
+/// A patch: the header of a hunk ("@@ -12,7 +12,8 @@ main").
+pub const R_DIFF_ROW_HUNK: RDiffRowKind = 0x0C5D;
+/// A patch: the names of a file.
+pub const R_DIFF_ROW_FILE: RDiffRowKind = 0x0C5E;
+/// A note attached to the line above it (Rdiff_view_add_annotation).
+pub const R_DIFF_ROW_NOTE: RDiffRowKind = 0x0C5F;
+
+/// How lines are compared (Rdiff_view_set_flags, Rdiff_unified).
+pub type RDiffFlags = c_int;
+/// Spaces and tabs at the end of a line (and a carriage return) do not count.
+pub const R_DIFF_IGNORE_TRAILING_SPACE: RDiffFlags = 1;
+/// No space or tab counts, wherever it is.
+pub const R_DIFF_IGNORE_SPACE: RDiffFlags = 2;
+/// Upper and lower case letters are the same (A to Z).
+pub const R_DIFF_IGNORE_CASE: RDiffFlags = 4;
+
+pub type RMermaidKind = c_int;
+/// No diagram: the text is empty, or could not be read (Rmermaid_view_get_error).
+pub const R_MERMAID_NONE: RMermaidKind = 0x0CF0;
+pub const R_MERMAID_FLOWCHART: RMermaidKind = 0x0CF1;
+pub const R_MERMAID_SEQUENCE: RMermaidKind = 0x0CF2;
+pub const R_MERMAID_STATE: RMermaidKind = 0x0CF3;
+pub const R_MERMAID_PIE: RMermaidKind = 0x0CF4;
+
+pub type RMermaidFit = c_int;
+/// Scaled down to the width of the widget, never up (the default).
+pub const R_MERMAID_FIT_WIDTH: RMermaidFit = 0x0CF8;
+/// Its own size (times the zoom); put it in a ScrollBox to scroll.
+pub const R_MERMAID_FIT_NONE: RMermaidFit = 0x0CF9;
+/// Scaled up or down to fill the widget, its proportions kept.
+pub const R_MERMAID_FIT_CONTAIN: RMermaidFit = 0x0CFA;
+
+/// How much a notification of the system asks for attention (Rnotification_show).
+pub type RNotificationUrgency = c_int;
+/// No sound; may only go to the list of notifications.
+pub const R_NOTIFICATION_LOW: RNotificationUrgency = 0x04F0;
+pub const R_NOTIFICATION_NORMAL: RNotificationUrgency = 0x04F1;
+/// Stays until the user dismisses it, where the system allows it.
+pub const R_NOTIFICATION_CRITICAL: RNotificationUrgency = 0x04F2;
+
+/// What happened to a notification (Rnotification_set_callback).
+pub type RNotificationEvent = c_int;
+/// The user clicked the notification itself (not one of its buttons).
+pub const R_NOTIFICATION_ACTIVATED: RNotificationEvent = 0x0C20;
+/// The user clicked one of its buttons: `action` is the id of that button.
+pub const R_NOTIFICATION_ACTION_INVOKED: RNotificationEvent = 0x0C21;
+/// It went away without being clicked: closed by the user, or its time ran out (where the system tells).
+pub const R_NOTIFICATION_DISMISSED: RNotificationEvent = 0x0C22;
+
+/// What the notifications of the system can do here (Rnotification_supports).
+pub type RNotificationFeature = c_int;
+/// Buttons (RNotificationDesc::actions).
+pub const R_NOTIFICATION_FEATURE_ACTIONS: RNotificationFeature = 1;
+/// A notification shown again with the same tag replaces the first one.
+pub const R_NOTIFICATION_FEATURE_REPLACE: RNotificationFeature = 2;
+/// Rnotification_close takes a notification away.
+pub const R_NOTIFICATION_FEATURE_CLOSE: RNotificationFeature = 4;
+/// An image beside the text (RNotificationDesc::icon).
+pub const R_NOTIFICATION_FEATURE_ICON: RNotificationFeature = 8;
+/// A click on the notification is reported (R_NOTIFICATION_ACTIVATED).
+pub const R_NOTIFICATION_FEATURE_ACTIVATED: RNotificationFeature = 0x0010;
+/// Its dismissal is reported (R_NOTIFICATION_DISMISSED).
+pub const R_NOTIFICATION_FEATURE_DISMISSED: RNotificationFeature = 0x0020;
 
 pub type RFileDialogFlags = c_int;
 /// Several files can be chosen (Rfile_dialog_open): see Rfile_dialog_get_result.
@@ -729,6 +1351,78 @@ pub const R_MESSAGE_RESULT_CANCEL: RMessageResult = 0;
 pub const R_MESSAGE_RESULT_OK: RMessageResult = 1;
 pub const R_MESSAGE_RESULT_YES: RMessageResult = 2;
 pub const R_MESSAGE_RESULT_NO: RMessageResult = 3;
+
+/// What the application may be allowed to use (Rpermission_request).
+pub type RPermission = c_int;
+pub const R_PERMISSION_CAMERA: RPermission = 0x0C00;
+/// Notifications of the system (Rnotification_show).
+pub const R_PERMISSION_NOTIFICATIONS: RPermission = 0x0C01;
+/// Reading the whole photo library. Rphoto_pick needs none: the system's picker gives only what the user chose.
+pub const R_PERMISSION_PHOTOS: RPermission = 0x0C02;
+pub const R_PERMISSION_MICROPHONE: RPermission = 0x0C03;
+/// The location of the device while the application is in use.
+pub const R_PERMISSION_LOCATION: RPermission = 0x0C04;
+
+/// What the user answered, or would be asked (Rpermission_get_status).
+pub type RPermissionStatus = c_int;
+/// There is nothing to ask for here: the platform has no such permission,
+/// or Raven cannot ask for it on this platform. Whether the service itself
+/// exists is told by its own function (Rcamera_is_available,
+/// Rnotification_is_supported).
+pub const R_PERMISSION_UNSUPPORTED: RPermissionStatus = 0x0C10;
+/// Not asked yet: Rpermission_request shows the question of the system.
+pub const R_PERMISSION_NOT_ASKED: RPermissionStatus = 0x0C11;
+/// Allowed (also where the system asks nothing: notifications on Windows and Linux).
+pub const R_PERMISSION_GRANTED: RPermissionStatus = 0x0C12;
+/// Allowed in part: some photos only (iOS, Android 14), quiet notifications (iOS provisional), the approximate location only.
+pub const R_PERMISSION_LIMITED: RPermissionStatus = 0x0C13;
+/// Refused, and the system may ask again (Android, after a first refusal).
+pub const R_PERMISSION_DENIED: RPermissionStatus = 0x0C14;
+/// Refused for good, or not the user's to give (parental controls, a
+/// profile of the company): the system shows no question any more, only
+/// its Settings can change it (Rpermission_open_settings).
+pub const R_PERMISSION_BLOCKED: RPermissionStatus = 0x0C15;
+
+/// How a request of a picker, the camera or a share sheet ended.
+pub type RDeviceResult = c_int;
+/// Done: the files were chosen, the photo taken, the file saved, the sheet shown.
+pub const R_DEVICE_DONE: RDeviceResult = 0x0C20;
+/// The user closed the screen of the system without choosing.
+pub const R_DEVICE_CANCELLED: RDeviceResult = 0x0C21;
+/// A permission it needs was refused (Rcamera_take_photo: the camera).
+pub const R_DEVICE_DENIED: RDeviceResult = 0x0C22;
+/// The platform does not have this service.
+pub const R_DEVICE_UNSUPPORTED: RDeviceResult = 0x0C23;
+/// Another screen of the system is still open: one at a time.
+pub const R_DEVICE_BUSY: RDeviceResult = 0x0C24;
+/// The system reported an error (also reported as an R_ERROR_PLATFORM warning).
+pub const R_DEVICE_FAILED: RDeviceResult = 0x0C25;
+
+/// A short vibration that answers a touch (Rhaptic_play).
+pub type RHaptic = c_int;
+/// Impacts: something touched, snapped, landed.
+pub const R_HAPTIC_LIGHT: RHaptic = 0x0C30;
+pub const R_HAPTIC_MEDIUM: RHaptic = 0x0C31;
+pub const R_HAPTIC_HEAVY: RHaptic = 0x0C32;
+/// The selection moved (a picker wheel, a switch, a segmented control).
+pub const R_HAPTIC_SELECTION: RHaptic = 0x0C33;
+/// The outcome of an action.
+pub const R_HAPTIC_SUCCESS: RHaptic = 0x0C34;
+pub const R_HAPTIC_WARNING: RHaptic = 0x0C35;
+pub const R_HAPTIC_ERROR: RHaptic = 0x0C36;
+
+/// Which request an answer given after a restart was for (Rdevice_set_restored_callback).
+pub type RDeviceRequest = c_int;
+/// Rfile_open_async.
+pub const R_DEVICE_REQUEST_OPEN_FILES: RDeviceRequest = 0x0C50;
+/// Rfile_save_async, Rfile_export_async.
+pub const R_DEVICE_REQUEST_SAVE_FILE: RDeviceRequest = 0x0C51;
+/// Rfile_select_folder_async.
+pub const R_DEVICE_REQUEST_SELECT_FOLDER: RDeviceRequest = 0x0C52;
+/// Rcamera_take_photo.
+pub const R_DEVICE_REQUEST_TAKE_PHOTO: RDeviceRequest = 0x0C53;
+/// Rphoto_pick.
+pub const R_DEVICE_REQUEST_PICK_PHOTOS: RDeviceRequest = 0x0C54;
 
 /// How a spring moves. Animations in Raven are springs, as on iOS: a value is
 /// pulled toward its target and may run past it before settling, which is what
@@ -788,6 +1482,15 @@ pub const R_XML_NUMBERS: RXmlValueType = 0x03C7;
 /// Texts separated by '|': "One|Two|Three".
 pub const R_XML_LIST: RXmlValueType = 0x03C8;
 
+/// How the hours of a time are shown.
+pub type RClock = c_int;
+/// As the locale does (Rlocale_uses_12_hour_clock).
+pub const R_CLOCK_AUTO: RClock = 0x0C30;
+/// 1 to 12, with AM and PM.
+pub const R_CLOCK_12_HOUR: RClock = 0x0C31;
+/// 0 to 23.
+pub const R_CLOCK_24_HOUR: RClock = 0x0C32;
+
 pub type RColorFilter = c_int;
 pub const R_COLOR_FILTER_NONE: RColorFilter = 0x0740;
 /// Corrections: the colors that cannot be told apart are moved to colors that can.
@@ -843,11 +1546,48 @@ pub const R_ROLE_SEPARATOR: RAccessibleRole = 0x0781;
 pub const R_ROLE_SCROLL_BAR: RAccessibleRole = 0x0782;
 pub const R_ROLE_PANE: RAccessibleRole = 0x0783;
 
+/// What a request of a service of the device asks the application for (RHostServiceRequest).
+pub type RHostService = c_int;
+/// Files to read (Rfile_open_async): `filters`, `flags` (R_FILE_DIALOG_MULTIPLE).
+pub const R_HOST_SERVICE_OPEN_FILES: RHostService = 0x0C40;
+/// Save `data` / `size`, or the file `path` when data is NULL, as `file_name` (Rfile_save_async, Rfile_export_async).
+pub const R_HOST_SERVICE_SAVE_FILE: RHostService = 0x0C41;
+/// A folder (Rfile_select_folder_async).
+pub const R_HOST_SERVICE_SELECT_FOLDER: RHostService = 0x0C42;
+/// A photo from the camera (Rcamera_take_photo); camera permission already asked.
+pub const R_HOST_SERVICE_TAKE_PHOTO: RHostService = 0x0C43;
+/// Up to `max_count` photos (0: no limit) from the library (Rphoto_pick).
+pub const R_HOST_SERVICE_PICK_PHOTOS: RHostService = 0x0C44;
+/// The share sheet: `text` and / or the file `path` (`mime_type`), pointing at `anchor_*` (Rshare_show).
+pub const R_HOST_SERVICE_SHARE: RHostService = 0x0C45;
+
+pub type RGoldenStatus = c_int;
+/// The capture matches the golden.
+pub const R_GOLDEN_MATCH: RGoldenStatus = 0x0BA0;
+/// RAVEN_UPDATE_GOLDENS=1: the capture was written as the golden.
+pub const R_GOLDEN_UPDATED: RGoldenStatus = 0x0BA1;
+/// Too many pixels differ: NAME.actual.png and NAME.diff.png were written.
+pub const R_GOLDEN_MISMATCH: RGoldenStatus = 0x0BA2;
+/// The capture and the golden do not have the same size: NAME.actual.png was written.
+pub const R_GOLDEN_SIZE_MISMATCH: RGoldenStatus = 0x0BA3;
+/// There is no golden yet: NAME.actual.png was written (run with RAVEN_UPDATE_GOLDENS=1 to keep it).
+pub const R_GOLDEN_MISSING: RGoldenStatus = 0x0BA4;
+/// The window could not be captured, or a file could not be read or written.
+pub const R_GOLDEN_FAILED: RGoldenStatus = 0x0BA5;
+
 /// Registers a function called once per frame, before the layout.
 /// The body of your loop does the same job; the callback is also called
 /// while the OS keeps the thread in a loop of its own (on Windows, while
 /// the user moves or resizes a window), when your loop is not running.
 pub type RFrameCallback = Option<unsafe extern "C" fn(delta_seconds: f64, user_data: *mut c_void)>;
+/// Registers a function called when the application changes state
+/// (RAppEvent), on the UI thread, while the system waits for it: keep it
+/// short. Between R_APP_DID_PAUSE and R_APP_WILL_RESUME Raven lays out but
+/// draws nothing, animations stand still and Rwait_frame sleeps until an
+/// event, a posted task or a timer: the timers of the application keep
+/// running, so stop those that only drive drawing. Set it after Rinit;
+/// NULL removes it.
+pub type RAppEventCallback = Option<unsafe extern "C" fn(event: RAppEvent, user_data: *mut c_void)>;
 pub type RTaskCallback = Option<unsafe extern "C" fn(user_data: *mut c_void)>;
 pub type RParallelRangeCallback = Option<unsafe extern "C" fn(begin: u32, end: u32, user_data: *mut c_void)>;
 pub type RTimerCallback = Option<unsafe extern "C" fn(timer: Rid, user_data: *mut c_void)>;
@@ -857,16 +1597,42 @@ pub type RTimerCallback = Option<unsafe extern "C" fn(timer: Rid, user_data: *mu
 /// name is called. Names are resolved when the event fires, so actions can be
 /// bound before or after the widgets are created.
 pub type RActionCallback = Option<unsafe extern "C" fn(sender: Rid, action: *const c_char, user_data: *mut c_void)>;
+pub type RActionParametersCallback = Option<unsafe extern "C" fn(context: *mut RActionContext, user_data: *mut c_void)>;
 /// Registers a function called whenever an error is raised.
 /// The function may be registered before Rinit. It is called on the
 /// thread that raised the error: errors of the renderer (and the messages
 /// of the Vulkan validation layers) come from the render thread.
 pub type RErrorCallback = Option<unsafe extern "C" fn(code: RError, severity: RSeverity, detail: *const c_char)>;
+/// Registers a function called after Raven recovered from the loss
+/// of the GPU device (a driver reset or update, a GPU removed, a long sleep).
+///
+/// Raven then starts the backend again and remakes what it can by itself:
+/// the surfaces of the windows, the fonts, the shaders, the textures made
+/// from image files and the small textures (up to 256 x 256). The pixels of
+/// the larger textures made from pixels are lost: the textures keep their
+/// handle and size but are transparent until Rtexture_update fills them
+/// again, which is what this function is for. Textures that wrap objects of
+/// the backend (raven_vulkan.h) must be made again, and the Vulkan handles
+/// returned by Rvulkan_get_device... have changed.
+///
+/// Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+/// Rinit; NULL removes it.
+pub type RDeviceResetCallback = Option<unsafe extern "C" fn(user_data: *mut c_void)>;
+/// The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden.
+pub type RKeyboardCallback = Option<unsafe extern "C" fn(window: Rid, visible: c_int, height: f32, user_data: *mut c_void)>;
 /// Called for a drop target (a widget, or a window: `target` is its
 /// handle). Return R_TRUE to accept: while the pointer is over the target this
 /// shows the "can drop here" cursor and highlights the target; for
 /// R_DROP_DROPPED it tells the source that the data was taken.
 pub type RDropCallback = Option<unsafe extern "C" fn(target: Rid, event: *const RDropEvent, user_data: *mut c_void) -> c_int>;
+/// The end of a drag out of the window (Rdrag_begin_external):
+/// `operation` is what the target did, R_DRAG_OPERATION_NONE when nothing
+/// took it. Called once per drag, whatever ended it.
+pub type RDragFinishedCallback = Option<unsafe extern "C" fn(source: Rid, operation: RDragOperation, user_data: *mut c_void)>;
+/// Called on Back when no popup or dialog of Raven is open. Return
+/// R_TRUE when the application went back, R_FALSE when it had nowhere to
+/// go (the system then does its default). NULL removes it.
+pub type RBackCallback = Option<unsafe extern "C" fn(window: Rid, user_data: *mut c_void) -> c_int>;
 /// Called when the user asks to close the window.
 /// Return R_TRUE to let the window close, R_FALSE to keep it open.
 pub type RWindowCloseCallback = Option<unsafe extern "C" fn(window: Rid, user_data: *mut c_void) -> c_int>;
@@ -877,6 +1643,12 @@ pub type RWindowResizeCallback = Option<unsafe extern "C" fn(window: Rid, width:
 /// Returning R_TRUE consumes the event: the widgets do not get it. The
 /// state read by Rwindow_is_key_down is updated either way.
 pub type RWindowEventHook = Option<unsafe extern "C" fn(window: Rid, event: *const REvent, user_data: *mut c_void) -> c_int>;
+/// Return R_TRUE to take the finger: the library then neither clicks nor scrolls with it.
+pub type RTouchCallback = Option<unsafe extern "C" fn(widget: Rid, event: *const RTouchEvent, user_data: *mut c_void) -> c_int>;
+/// Return R_TRUE (on R_PEN_DOWN) to take the stroke: the pen does not act as a mouse until it is lifted.
+pub type RPenCallback = Option<unsafe extern "C" fn(widget: Rid, event: *const RPenEvent, user_data: *mut c_void) -> c_int>;
+/// Return R_TRUE (on R_GESTURE_BEGIN) to take the gesture: nothing zooms, pans or navigates by itself.
+pub type RGestureCallback = Option<unsafe extern "C" fn(widget: Rid, event: *const RGestureEvent, user_data: *mut c_void) -> c_int>;
 /// Called once when the widget is gone: deleted by the application,
 /// with its parent or its window, or by Rshutdown. The place to release
 /// what belonged to it (a texture, a connection). The handle it receives
@@ -902,19 +1674,31 @@ pub type RLabelLinkCallback = Option<unsafe extern "C" fn(label: Rid, url: *cons
 pub type RButtonClickedCallback = Option<unsafe extern "C" fn(button: Rid, user_data: *mut c_void)>;
 pub type RCheckboxChangedCallback = Option<unsafe extern "C" fn(checkbox: Rid, checked: c_int, user_data: *mut c_void)>;
 pub type RSliderChangedCallback = Option<unsafe extern "C" fn(slider: Rid, value: f32, user_data: *mut c_void)>;
+/// Called when the animation stops after its last play (at the next frame), before the action of the image.
+pub type RImageFinishedCallback = Option<unsafe extern "C" fn(image: Rid, user_data: *mut c_void)>;
 pub type RTextChangedCallback = Option<unsafe extern "C" fn(text_input: Rid, text: *const c_char, user_data: *mut c_void)>;
 pub type RSpinBoxChangedCallback = Option<unsafe extern "C" fn(spin_box: Rid, value: f64, user_data: *mut c_void)>;
 pub type RComboBoxChangedCallback = Option<unsafe extern "C" fn(combo_box: Rid, index: c_int, user_data: *mut c_void)>;
+/// Called each time the user changes the text of an editable or searchable combo box.
+pub type RComboBoxTextCallback = Option<unsafe extern "C" fn(combo_box: Rid, text: *const c_char, user_data: *mut c_void)>;
 /// Virtual mode, for large or computed data: the list stores nothing and
 /// asks for the text of the rows it draws. The returned string must stay
 /// valid until the next call.
 pub type RListItemTextCallback = Option<unsafe extern "C" fn(list_view: Rid, index: c_int, user_data: *mut c_void) -> *const c_char>;
+/// Colors the text of rows (a level, a verdict): the list asks for the color
+/// of each row it draws, stored or virtual. Set r, g, b, a (0..1) and return
+/// R_TRUE; R_FALSE (or alpha 0) keeps the color of the theme. The color is
+/// kept on a selected or hovered row. NULL removes the callback.
+pub type RListItemColorCallback = Option<unsafe extern "C" fn(list_view: Rid, index: c_int, r: *mut f32, g: *mut f32, b: *mut f32, a: *mut f32, user_data: *mut c_void) -> c_int>;
 pub type RListEventCallback = Option<unsafe extern "C" fn(list_view: Rid, index: c_int, user_data: *mut c_void)>;
 pub type RTreeEventCallback = Option<unsafe extern "C" fn(tree_view: Rid, item: Rid, user_data: *mut c_void)>;
 /// Right click: `item` is the item under the pointer (selected
 /// first), or R_INVALID_ID in the empty space; x, y in the window, for Rmenu_open.
 pub type RTreeContextCallback = Option<unsafe extern "C" fn(tree_view: Rid, item: Rid, x: f32, y: f32, user_data: *mut c_void)>;
 pub type RMenuItemClickedCallback = Option<unsafe extern "C" fn(item: Rid, user_data: *mut c_void)>;
+/// Describes section `section`: when the sections are given (Rtile_view_set_sections,
+/// `first` is read) and when its header is drawn (`text`, `detail`). UI thread.
+pub type RTileSectionCallback = Option<unsafe extern "C" fn(tile_view: Rid, section: c_int, out: *mut RTileSection, user_data: *mut c_void)>;
 /// Fills `item` for tile `index`. Called on the UI thread, only for the tiles in view.
 pub type RTileItemCallback = Option<unsafe extern "C" fn(tile_view: Rid, index: c_int, item: *mut RTileItem, user_data: *mut c_void)>;
 /// Selection change (`index`: the current tile, or -1) and activation (double click, Enter).
@@ -926,6 +1710,89 @@ pub type RTileContextCallback = Option<unsafe extern "C" fn(tile_view: Rid, inde
 /// (Rtile_view_get_selection). The text returned is copied; NULL keeps
 /// the indices.
 pub type RTileDragDataCallback = Option<unsafe extern "C" fn(tile_view: Rid, user_data: *mut c_void) -> *const c_char>;
+/// Virtual mode, for large or computed data: the table stores nothing and
+/// asks for the texts of the cells it draws. The returned string must stay
+/// valid until the next call.
+pub type RTableCellTextCallback = Option<unsafe extern "C" fn(table: Rid, row: c_int, column: c_int, user_data: *mut c_void) -> *const c_char>;
+/// Colors the text of cells (a verdict, a state): the table asks for the
+/// color of each cell it draws, stored or virtual (`row` is the index of the
+/// order shown). Set r, g, b, a (0..1) and return R_TRUE; R_FALSE (or alpha 0)
+/// keeps the color set with Rtable_set_cell_text_color, else the theme's.
+/// The color is kept on a selected or hovered row. NULL removes the callback.
+pub type RTableCellColorCallback = Option<unsafe extern "C" fn(table: Rid, row: c_int, column: c_int, r: *mut f32, g: *mut f32, b: *mut f32, a: *mut f32, user_data: *mut c_void) -> c_int>;
+pub type RTableEventCallback = Option<unsafe extern "C" fn(table: Rid, row: c_int, user_data: *mut c_void)>;
+/// Called when the user clicks a header; `column` -1: not sorted.
+pub type RTableSortCallback = Option<unsafe extern "C" fn(table: Rid, column: c_int, descending: c_int, user_data: *mut c_void)>;
+/// Called when the user keeps the text typed in a cell (Enter, Tab,
+/// a click elsewhere). Return R_TRUE to accept it: a stored table then
+/// keeps the text in the cell, unless the callback set the cell itself
+/// (Rtable_set_cell, to keep "12.50" for "12.5"). A virtual table stores
+/// nothing: the application keeps the text in its data. Return R_FALSE to
+/// refuse it: after Enter or Tab the field stays open on the text, so the
+/// user can correct it; after a click elsewhere the edit is dropped.
+/// Without a callback, a stored table keeps every text.
+pub type RTableCellEditedCallback = Option<unsafe extern "C" fn(table: Rid, row: c_int, column: c_int, text: *const c_char, user_data: *mut c_void) -> c_int>;
+/// Called when a node opens (before its children are asked: they can be added or loaded then) or closes.
+pub type RTreeTableExpandCallback = Option<unsafe extern "C" fn(tree_table: Rid, node: c_int, expanded: c_int, user_data: *mut c_void)>;
+/// Virtual tree: how many children `node` has (0: the top-level nodes).
+pub type RTreeTableChildCountCallback = Option<unsafe extern "C" fn(tree_table: Rid, node: c_int, user_data: *mut c_void) -> c_int>;
+/// Virtual tree: the child of `parent` at `index` (0 .. count - 1), a positive number naming it.
+pub type RTreeTableChildCallback = Option<unsafe extern "C" fn(tree_table: Rid, parent: c_int, index: c_int, user_data: *mut c_void) -> c_int>;
+/// Virtual tree: whether `node` has children (or may have: a folder not read yet), to draw its chevron.
+pub type RTreeTableHasChildrenCallback = Option<unsafe extern "C" fn(tree_table: Rid, node: c_int, user_data: *mut c_void) -> c_int>;
+/// Virtual tree: the text of a cell of `node`. NULL is "".
+pub type RTreeTableNodeTextCallback = Option<unsafe extern "C" fn(tree_table: Rid, node: c_int, column: c_int, user_data: *mut c_void) -> *const c_char>;
+/// Virtual tree: the icon of `node` (a texture, Ricon_get("folder")), or R_INVALID_ID.
+pub type RTreeTableNodeIconCallback = Option<unsafe extern "C" fn(tree_table: Rid, node: c_int, user_data: *mut c_void) -> Rid>;
+/// Called when the user chooses a date. This also fires the action of the widget.
+pub type RDateChangedCallback = Option<unsafe extern "C" fn(date_picker: Rid, year: c_int, month: c_int, day: c_int, user_data: *mut c_void)>;
+/// Called once per range the user chooses (in the calendar or with a
+/// preset), not on the first click. The changed callback is called then too,
+/// with the first day, and the action of the widget is fired.
+pub type RDateSelectionCallback = Option<unsafe extern "C" fn(date_picker: Rid, start_year: c_int, start_month: c_int, start_day: c_int, end_year: c_int, end_month: c_int, end_day: c_int, user_data: *mut c_void)>;
+/// Called when the user changes the time. This also fires the action of the widget.
+pub type RTimeChangedCallback = Option<unsafe extern "C" fn(time_picker: Rid, hour: c_int, minute: c_int, second: c_int, user_data: *mut c_void)>;
+/// Called by the button of a message, which then hides. This also fires the action of the widget.
+pub type RToastCallback = Option<unsafe extern "C" fn(toast: Rid, user_data: *mut c_void)>;
+/// Called when the user clicks an item. This also fires the action of the widget.
+pub type RBreadcrumbCallback = Option<unsafe extern "C" fn(breadcrumb: Rid, index: c_int, user_data: *mut c_void)>;
+/// Called when the user changes the score. This also fires the action of the widget.
+pub type RRatingChangedCallback = Option<unsafe extern "C" fn(rating: Rid, value: f32, user_data: *mut c_void)>;
+/// Called when the user goes to another page. This also fires the action of the widget.
+pub type RPageChangedCallback = Option<unsafe extern "C" fn(pagination: Rid, page: c_int, user_data: *mut c_void)>;
+/// Called when the user moves, zooms or fits the view (Rplot_get_axis_range tells where it is).
+pub type RPlotViewCallback = Option<unsafe extern "C" fn(plot: Rid, user_data: *mut c_void)>;
+/// Called while the user drags a drag line. This also fires the action of the widget.
+pub type RPlotDragLineCallback = Option<unsafe extern "C" fn(plot: Rid, line: c_int, value: f64, user_data: *mut c_void)>;
+/// Called when the user hides or shows a series from the legend.
+pub type RPlotSeriesCallback = Option<unsafe extern "C" fn(plot: Rid, series: c_int, visible: c_int, user_data: *mut c_void)>;
+/// Called when the user clicks a slice; `selected` tells whether it is now the selected one.
+pub type RChartSliceCallback = Option<unsafe extern "C" fn(chart: Rid, slice: c_int, selected: c_int, user_data: *mut c_void)>;
+/// Called when the user clicks a cell of a heatmap.
+pub type RChartCellCallback = Option<unsafe extern "C" fn(chart: Rid, row: c_int, column: c_int, value: f32, user_data: *mut c_void)>;
+/// Called when the current page changes as the user scrolls. This also fires the action of the widget.
+pub type RPdfPageChangedCallback = Option<unsafe extern "C" fn(view: Rid, page: c_int, user_data: *mut c_void)>;
+/// Called when the user goes to another page (a swipe, the keys, a
+/// dot, an arrow) and when the autoplay does. This also fires the action
+/// of the widget.
+pub type RCarouselPageChangedCallback = Option<unsafe extern "C" fn(carousel: Rid, page: c_int, user_data: *mut c_void)>;
+/// Asks the application for a tile (z, x, y), or tells it that a tile asked for is no longer wanted.
+pub type RMapTileCallback = Option<unsafe extern "C" fn(map: Rid, z: c_int, x: c_int, y: c_int, user_data: *mut c_void)>;
+/// Called when the user clicks a marker.
+pub type RMapMarkerCallback = Option<unsafe extern "C" fn(map: Rid, marker: c_int, user_data: *mut c_void)>;
+/// Called when the user moves or zooms the map (during a drag, at the
+/// end of an animated zoom), with its new center and zoom. This also fires
+/// the action of the widget.
+pub type RMapViewCallback = Option<unsafe extern "C" fn(map: Rid, latitude: f64, longitude: f64, zoom: f64, user_data: *mut c_void)>;
+/// Receives the result of a script: `result` is its value written
+/// as JSON ("42", "\"text\"", "{\"a\":1}", "null"), or NULL when the
+/// script failed, `error` then telling why.
+pub type RSystemWebViewResultCallback = Option<unsafe extern "C" fn(view: Rid, result: *const c_char, error: *const c_char, user_data: *mut c_void)>;
+/// Receives what the page sends with `window.raven.postMessage(value)`.
+pub type RSystemWebViewMessageCallback = Option<unsafe extern "C" fn(view: Rid, message: *const c_char, user_data: *mut c_void)>;
+pub type RSystemWebViewEventCallback = Option<unsafe extern "C" fn(view: Rid, event: RSystemWebViewEvent, user_data: *mut c_void)>;
+pub type RMediaEventCallback = Option<unsafe extern "C" fn(player: Rid, event: RMediaEvent, user_data: *mut c_void)>;
+pub type RVideoViewFullscreenCallback = Option<unsafe extern "C" fn(view: Rid, fullscreen: c_int, user_data: *mut c_void)>;
 /// Called when the user zoomed (to zoom other editors the same, or to keep it for the next time).
 pub type RTextEditorZoomCallback = Option<unsafe extern "C" fn(editor: Rid, zoom: f32, user_data: *mut c_void)>;
 /// Called each time the editor gathers its proposals, with the
@@ -933,13 +1800,39 @@ pub type RTextEditorZoomCallback = Option<unsafe extern "C" fn(editor: Rid, zoom
 /// Rtext_editor_add_completion (the fields of a structure, the answers of
 /// a language server...). They are listed before the others.
 pub type RCompletionCallback = Option<unsafe extern "C" fn(editor: Rid, prefix: *const c_char, user_data: *mut c_void)>;
+/// Called while the pointer moves over the text where no marker
+/// is, with the position under it: the text returned (NULL or "" for
+/// none) is shown as the tooltip, as a marker's message is (what a name
+/// stands for, the value of a variable). The text must stay valid until
+/// the next call.
+pub type RTextEditorHoverCallback = Option<unsafe extern "C" fn(editor: Rid, line: c_int, column: c_int, user_data: *mut c_void) -> *const c_char>;
 /// Called after each change made by the user (typing, pasting,
 /// undoing...) or by Rtext_editor_insert_text. The action of the widget
 /// (OnChanged in XML) fires at the same time.
 pub type RTextEditorChangedCallback = Option<unsafe extern "C" fn(editor: Rid, user_data: *mut c_void)>;
+/// Called after each change of the document (typing, pasting, undoing, formatting, the set functions). The action of the widget (OnChanged) fires too.
+pub type RRichTextChangedCallback = Option<unsafe extern "C" fn(editor: Rid, user_data: *mut c_void)>;
+/// Called when a link is followed: Ctrl+click (Cmd+click), or a
+/// click when the editor is read-only. Without a callback, a link
+/// written action:name fires the action "name" and http, https and mailto
+/// links open in the browser (Ropen_url).
+pub type RRichTextLinkCallback = Option<unsafe extern "C" fn(editor: Rid, url: *const c_char, user_data: *mut c_void)>;
+/// Called when the tray icon is clicked (Rtray_set_clicked_callback).
+pub type RTrayClickedCallback = Option<unsafe extern "C" fn(tray: Rid, button: RMouseButton, user_data: *mut c_void)>;
 /// Called when the user closes a panel, before it is deleted.
 /// Return R_FALSE to keep the panel.
 pub type RDockCloseCallback = Option<unsafe extern "C" fn(area: Rid, panel: Rid, user_data: *mut c_void) -> c_int>;
+/// Called when a panel leaves for a window of its own, once the
+/// window and its floating area are made, before the panel goes there and
+/// before anything is drawn.
+/// area          The area the panel belongs to (its home).
+/// panel         The panel that leaves.
+/// window        The new window.
+/// floating_area The dock area of the new window.
+/// Returns: The content of the window: a widget that holds floating_area
+/// (a VBox with a header bar above it, for a window made with
+/// R_WINDOW_CUSTOM_HEADER), or R_INVALID_ID for floating_area itself.
+pub type RDockFloatWindowCallback = Option<unsafe extern "C" fn(area: Rid, panel: Rid, window: Rid, floating_area: Rid, user_data: *mut c_void) -> Rid>;
 /// Called after the user moved, resized, showed or closed a panel.
 pub type RDockChangedCallback = Option<unsafe extern "C" fn(area: Rid, user_data: *mut c_void)>;
 /// Called when the user unfolds or folds the island. The action of the widget (OnChanged) fires too.
@@ -961,10 +1854,18 @@ pub type RNodeGraphItemCallback = Option<unsafe extern "C" fn(graph: Rid, item: 
 /// or 0 on the empty canvas; x, y are in the widget (Rnode_graph_to_canvas).
 /// Without this callback the right button does nothing.
 pub type RNodeGraphContextCallback = Option<unsafe extern "C" fn(graph: Rid, node: c_int, x: f32, y: f32, user_data: *mut c_void)>;
+/// Something happened at a point of the canvas: `item` depends on the
+/// function the callback was given to; x, y are in canvas units (as node positions).
+pub type RNodeGraphPointCallback = Option<unsafe extern "C" fn(graph: Rid, item: c_int, x: f32, y: f32, user_data: *mut c_void)>;
 /// A block changed (0: several, or one was deleted), or a script was clicked (its top block).
 pub type RBlockEditorCallback = Option<unsafe extern "C" fn(editor: Rid, block: c_int, user_data: *mut c_void)>;
 /// Right click: on a block (0 on the canvas), at x, y in the widget.
 pub type RBlockEditorContextCallback = Option<unsafe extern "C" fn(editor: Rid, block: c_int, x: f32, y: f32, user_data: *mut c_void)>;
+/// A line, or its number in the gutter, was clicked. `side` is the side
+/// of the line clicked (in unified mode: the left side for a removed line
+/// and for the left column of numbers, else the right side), `line` its
+/// number on that side, from 1.
+pub type RDiffViewLineCallback = Option<unsafe extern "C" fn(diff_view: Rid, side: RDiffSide, line: c_int, in_gutter: c_int, user_data: *mut c_void)>;
 /// Called when a dialog closes. `result` is the value given to Rdialog_close, 0 when dismissed.
 pub type RDialogClosedCallback = Option<unsafe extern "C" fn(content: Rid, result: c_int, user_data: *mut c_void)>;
 /// Called when the user chooses: a double click or Enter on a file,
@@ -972,6 +1873,23 @@ pub type RDialogClosedCallback = Option<unsafe extern "C" fn(content: Rid, resul
 /// files, read them with Rfile_browser_get_selection. The action of the
 /// widget (OnActivated in XML) fires at the same time.
 pub type RFileBrowserCallback = Option<unsafe extern "C" fn(browser: Rid, path: *const c_char, user_data: *mut c_void)>;
+pub type RNotificationFallback = Option<unsafe extern "C" fn(title: *const c_char, body: *const c_char, urgency: RNotificationUrgency, user_data: *mut c_void)>;
+pub type RNotificationClickedCallback = Option<unsafe extern "C" fn(user_data: *mut c_void)>;
+/// Called on the UI thread when the user clicks a notification or
+/// one of its buttons, or dismisses it. `tag` names the notification,
+/// `action` is the id of the button for R_NOTIFICATION_ACTION_INVOKED, else NULL.
+/// NULL: none.
+pub type RNotificationCallback = Option<unsafe extern "C" fn(tag: *const c_char, event: RNotificationEvent, action: *const c_char, user_data: *mut c_void)>;
+/// The answer to Rpermission_request.
+pub type RPermissionCallback = Option<unsafe extern "C" fn(permission: RPermission, status: RPermissionStatus, user_data: *mut c_void)>;
+/// The end of a request of a picker, the camera, a save or a share
+/// sheet. `files` (count of them) are what it gave: none unless `result` is
+/// R_DEVICE_DONE. Called on the UI thread, once.
+pub type RDeviceCallback = Option<unsafe extern "C" fn(result: RDeviceResult, files: *const RPickedFile, count: c_int, user_data: *mut c_void)>;
+/// The answer to a request made before the application was started
+/// again (Rdevice_set_restored_callback): `request` tells which kind it was,
+/// the rest is what its RDeviceCallback would have been given.
+pub type RDeviceRestoredCallback = Option<unsafe extern "C" fn(request: RDeviceRequest, result: RDeviceResult, files: *const RPickedFile, count: c_int, user_data: *mut c_void)>;
 /// Called on the render thread each time the window is rendered.
 /// State you bind (pipeline, descriptor sets, viewport, scissor) does not
 /// need to be restored. NULL removes the callback.
@@ -999,14 +1917,22 @@ pub type RXmlReloadCallback = Option<unsafe extern "C" fn(path: *const c_char, o
 /// Rwidget_set_attribute goes through it too.
 pub type RXmlTagCreateCallback = Option<unsafe extern "C" fn(tag: *const c_char, user_data: *mut c_void) -> Rid>;
 pub type RXmlTagAttributeCallback = Option<unsafe extern "C" fn(widget: Rid, name: *const c_char, value: *const c_char, user_data: *mut c_void) -> c_int>;
+/// Where app.log writes: the standard output when NULL.
+pub type RScriptLogCallback = Option<unsafe extern "C" fn(message: *const c_char, user_data: *mut c_void)>;
+/// Receives the diagnostics of the scripts instead of the error
+/// callback. `text` is the whole message, as the command line shows it;
+/// `code` is its code ("RS102"); `line` and `column` start at 1 (0 when
+/// the diagnostic has no place). NULL gives them back to the error callback.
+pub type RScriptDiagnosticCallback = Option<unsafe extern "C" fn(severity: RSeverity, code: *const c_char, file: *const c_char, line: c_int, column: c_int, text: *const c_char, user_data: *mut c_void)>;
 pub type RLocaleChangedCallback = Option<unsafe extern "C" fn(language: *const c_char, user_data: *mut c_void)>;
+pub type RAccessiblePressCallback = Option<unsafe extern "C" fn(widget: Rid, user_data: *mut c_void)>;
 
 /// Optional settings for Rinit_ex. A zero-initialized structure selects the
 /// default for every field, so new fields can be added without breaking code.
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RInitDesc {
-    /// Rendering backend. 0 selects R_BACKEND_VULKAN.
+    /// Rendering backend. R_BACKEND_DEFAULT (0) selects WebGL in browser builds, Metal on macOS and iOS when it is compiled, Vulkan otherwise.
     pub backend: RBackend,
     /// Application name reported to the graphics driver. May be NULL.
     pub app_name: *const c_char,
@@ -1066,10 +1992,69 @@ pub struct RFrameStats {
     pub frame_index: u64,
 }
 
+/// One format of something given to the other applications: put on
+/// the clipboard (Rclipboard_set_data) or dragged out of a window
+/// (Rdrag_begin_external). The program that receives it takes the format
+/// it prefers.
+///
+/// `mime` names the format. Raven gives these their native names on each
+/// system (and converts them), so that every program understands them:
+///
+///   text/plain      UTF-8 text
+///   text/html       HTML (UTF-8)
+///   image/png       a PNG file (Rimage_encode_png); on Windows it is also
+///                   given as a bitmap (CF_DIBV5), on macOS also as TIFF
+///   text/uri-list   files, as file:// URLs, one per line: the file
+///                   manager copies or moves them, the other programs
+///                   open them
+///   text/rtf, image/jpeg, image/tiff, image/gif, application/pdf,
+///   application/json, text/csv, image/svg+xml
+///
+/// Any other name is a format of the application ("application/x-myapp-node"):
+/// passed as it is, and read back by the programs that know it (other
+/// instances of the application).
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RDataItem {
+    /// The format: a MIME type.
+    pub mime: *const c_char,
+    /// The bytes (copied by the function they are given to). Text is not followed by a '\0'.
+    pub data: *const c_void,
+    pub size: usize,
+}
+
+/// Distances from the edges of a window, in logical units.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RInsets {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
+}
+
+/// What the platform needs to know of the focused text input to set up the on-screen keyboard.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RTextInputInfo {
+    pub type_: RTextInputType,
+    pub return_key: RReturnKey,
+    /// R_TRUE: the text is hidden (no suggestions, no autocorrection, no learning).
+    pub password: c_int,
+    pub read_only: c_int,
+    /// Most characters accepted; 0 for no limit.
+    pub max_length: c_int,
+}
+
 /// Native handles of a window or of a native viewport.
 ///   Win32 : display = HINSTANCE, window = HWND
 ///   X11   : display = Display*,  window = Window (XID), visual = VisualID
+///   Wayland: display = wl_display*, window = wl_surface* (Linux and BSD choose
+///           Wayland or X11 when Rinit runs: check `system`)
 ///   Cocoa : display = NSWindow*, window = CAMetalLayer* for Vulkan presentation
+///   Emscripten: window = opaque browser surface token (no OS window handle)
+///   Android: window = ANativeWindow*
+///   UIKit : display = UIWindow*, window = CAMetalLayer* for Vulkan presentation (iOS, iPadOS)
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct RNativeWindow {
@@ -1118,6 +2103,11 @@ pub struct REvent {
     /// R_TRUE when the key event comes from auto-repeat.
     pub repeat: c_int,
     pub codepoint: u32,
+    /// R_EVENT_MOUSE_WHEEL: R_TRUE when the wheel comes from a trackpad (or a
+    /// mouse that scrolls smoothly). wheel_x, wheel_y are then small fractions of
+    /// a line, a line being 48 logical units the fingers moved: what follows the
+    /// fingers moves 48 units per line, and a canvas pans rather than zooms.
+    pub wheel_precise: c_int,
 }
 
 /// What a drop target receives. The files and the text are only known when
@@ -1144,6 +2134,162 @@ pub struct RDropEvent {
     pub drag_source: Rid,
 }
 
+/// How the library treats fingers and pens (Rtouch_set_settings, Rwindow_set_touch_settings).
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RTouchSettings {
+    /// R_TRUE (default): one finger drives the widgets as the mouse does: a tap clicks, a drag drags.
+    pub mouse_emulation: c_int,
+    /// How far a finger moves (logical units) before a press becomes a drag or a scroll. Default 8.
+    pub slop: f32,
+    /// Seconds a finger rests before the press is a right click (the context menu); 0 turns it off. Default 0.5.
+    pub long_press: f32,
+    /// R_TRUE (default): flicked content keeps going and slows down.
+    pub inertia: c_int,
+    /// How fast it slows down, in logical units per second per second. Default 2400.
+    pub deceleration: f32,
+    /// R_TRUE (default): two fingers pinch to zoom and pan.
+    pub gestures: c_int,
+    /// R_TRUE (default): the pen drives the widgets as the mouse does (its barrel button: the right button).
+    pub pen_mouse_emulation: c_int,
+    /// The pressure given to the application is the one of the pen to this power: 1 (default) as it is, below 1 softer, above 1 harder.
+    pub pressure_curve: f32,
+    /// Pressure (0..1, after the curve) the tip needs before it presses. Default 0.
+    pub pressure_threshold: f32,
+    /// R_TRUE (default): fingers are ignored while a pen is near the screen, and half a second after (the palm resting on it).
+    pub palm_rejection: c_int,
+    /// R_TRUE (default): the pinch and the rotation of a trackpad zoom what zooms, as two fingers on the screen do.
+    pub trackpad_gestures: c_int,
+    /// R_TRUE (default): three or more fingers swiped across a trackpad go back or forward (the side buttons of a mouse).
+    pub swipe_navigation: c_int,
+    /// How far (logical units) the fingers of a swipe go across before it navigates. Default 120.
+    pub swipe_distance: f32,
+    /// Smallest height (logical units) of what a finger presses: buttons,
+    /// fields, combo boxes, tabs and bars are at least this high, rows of
+    /// lists, trees, tables and menus too, and so are check boxes, switches
+    /// and sliders, whose box and handle grow to half of it. Whatever the
+    /// theme or a widget asks for, 0 leaves the sizes as they are.
+    /// Default 44 on iOS (Apple: 44 points), 48 on Android (Material: 48 dp),
+    /// 0 elsewhere.
+    pub min_touch_size: f32,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RTouchEvent {
+    pub phase: RTouchPhase,
+    pub window: Rid,
+    /// Widget the finger came down on.
+    pub target: Rid,
+    /// Number of the finger, the same from its down to its up.
+    pub id: c_int,
+    /// Position in the window, and relative to the widget receiving the event.
+    pub x: f32,
+    /// Position in the window, and relative to the widget receiving the event.
+    pub y: f32,
+    pub local_x: f32,
+    pub local_y: f32,
+    /// 0..1; 1 when the screen does not tell.
+    pub pressure: f32,
+    /// Size of the contact, 0 when the screen does not tell.
+    pub width: f32,
+    /// Size of the contact, 0 when the screen does not tell.
+    pub height: f32,
+    /// Fingers on the window, this one included (0 after the last up).
+    pub count: c_int,
+    /// Bitmask of RModifier.
+    pub modifiers: u32,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RPenEvent {
+    pub phase: RPenPhase,
+    pub window: Rid,
+    /// Widget under the pen; during a stroke, the one it started on.
+    pub target: Rid,
+    pub x: f32,
+    pub y: f32,
+    pub local_x: f32,
+    pub local_y: f32,
+    /// 0..1, after the pressure curve; 0 while hovering.
+    pub pressure: f32,
+    /// As the pen gives it, 0..1.
+    pub raw_pressure: f32,
+    /// Tilt of the pen in degrees, -90..90, toward the right and toward the user; 0 when upright or unknown.
+    pub tilt_x: f32,
+    /// Tilt of the pen in degrees, -90..90, toward the right and toward the user; 0 when upright or unknown.
+    pub tilt_y: f32,
+    /// Rotation around its axis in degrees, 0..360 (when the pen tells).
+    pub rotation: f32,
+    /// R_TRUE when the eraser end touches (or the eraser button is held).
+    pub eraser: c_int,
+    /// Bitmask of RPenButton.
+    pub buttons: u32,
+    pub modifiers: u32,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RGestureEvent {
+    pub phase: RGesturePhase,
+    pub window: Rid,
+    /// Widget under the center of the fingers when the gesture began.
+    pub target: Rid,
+    /// Center of the fingers, in the window and relative to the widget receiving the event.
+    pub x: f32,
+    /// Center of the fingers, in the window and relative to the widget receiving the event.
+    pub y: f32,
+    pub local_x: f32,
+    pub local_y: f32,
+    /// Distance between the fingers relative to when the gesture began (2 = twice as far apart).
+    pub scale: f32,
+    /// The same since the previous event: what a zoom multiplies by.
+    pub scale_delta: f32,
+    /// Movement of the center since the previous event.
+    pub pan_x: f32,
+    /// Movement of the center since the previous event.
+    pub pan_y: f32,
+    /// Turn of the fingers since the gesture began, in degrees, clockwise.
+    pub rotation: f32,
+    /// R_GESTURE_PINCH or R_GESTURE_SWIPE.
+    pub kind: RGestureKind,
+    /// R_GESTURE_DEVICE_TOUCHSCREEN or R_GESTURE_DEVICE_TRACKPAD.
+    pub device: RGestureDevice,
+    /// Fingers of the gesture (2 for a pinch, 3 or more for a swipe; 0 when the system does not tell).
+    pub fingers: c_int,
+    /// Movement of the center since the gesture began.
+    pub total_x: f32,
+    /// Movement of the center since the gesture began.
+    pub total_y: f32,
+    /// The same turn as `rotation`, since the previous event.
+    pub rotation_delta: f32,
+    /// R_GESTURE_END: R_TRUE when the system took the gesture back (nothing must happen as for an end).
+    pub cancelled: c_int,
+}
+
+/// How a PDF document is printed. Every field may be left to zero.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RPdfPrintDesc {
+    /// Window the print dialog belongs to (0 or R_INVALID_ID: none).
+    pub window: Rid,
+    /// Name of the print job, shown in the queue of the printer. NULL: the title of the document or the name of the file.
+    pub title: *const c_char,
+    /// Name of the printer, as the system knows it. NULL: the one chosen in the dialog, else the default printer.
+    pub printer: *const c_char,
+    /// Copies to print (0: one); the dialog may change it.
+    pub copies: c_int,
+    /// Bitmask of RPdfPrintFlags.
+    pub flags: u32,
+    /// Path of a file the job is written to instead of a printer. macOS: a
+    /// PDF made by the print system; Windows: what the driver of the printer
+    /// makes; elsewhere: the document itself.
+    pub output: *const c_char,
+    /// Password of a document protected by one.
+    pub password: *const c_char,
+}
+
 /// What a tile shows, filled by the application when the tile is drawn.
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -1154,13 +2300,29 @@ pub struct RTileItem {
     pub detail: *const c_char,
     /// Small text at the top right of the tile, or NULL.
     pub badge: *const c_char,
-    /// Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default).
+    /// Icon texture (R_INVALID_ID: none), the region of it and its tint (white by default; an SVG in currentColor is also tinted with the color of the name).
     pub icon: Rid,
     pub uv: [f32; 4],
     pub tint: [f32; 4],
     pub icon_radius: f32,
     /// Color of the name; alpha 0 = the theme.
     pub text_color: [f32; 4],
+    /// Layout="Rows": a third line under the detail, dimmer, or NULL.
+    pub note: *const c_char,
+    /// Color of the detail line; alpha 0 = the theme (dimmer than the name).
+    pub detail_color: [f32; 4],
+}
+
+/// A section of a tile view: its first tile, and what its header shows.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RTileSection {
+    /// Index of the first tile of the section (read when the sections are given).
+    pub first: c_int,
+    /// Title of the header (valid until the callback returns).
+    pub text: *const c_char,
+    /// Dimmer text after the title (a count...), or NULL.
+    pub detail: *const c_char,
 }
 
 /// What the editor knows of a language. Every field but the name may be NULL.
@@ -1197,9 +2359,57 @@ pub struct RLanguageDesc {
     pub flags: u32,
     /// Markup with R_LANGUAGE_EMBEDS: the language of what is between
     /// <script> and </script> (the name of a language: "C", "Rust"...).
-    /// NULL: JavaScript, as in HTML. The XMLC, XMLRS, XMLPY... languages of
-    /// Raven use it for the code of their files.
+    /// NULL: JavaScript, as in HTML.
     pub script_language: *const c_char,
+}
+
+/// A task of the jump list of Windows (Rtaskbar_set_jump_list).
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RJumpTask {
+    /// What the list shows.
+    pub title: *const c_char,
+    /// The command line given to the application when it is chosen: it is started again with these arguments.
+    pub arguments: *const c_char,
+    /// The tooltip; NULL: none.
+    pub description: *const c_char,
+}
+
+/// A button of a notification.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RNotificationAction {
+    /// Given back to the callback ("reply", "snooze"); not empty, and not "default".
+    pub id: *const c_char,
+    /// Shown to the user ("Reply").
+    pub label: *const c_char,
+}
+
+/// A notification for Rnotification_show_desc. `size` must be
+/// sizeof(RNotificationDesc): the fields that later versions of Raven add
+/// come after the others, and a smaller size tells Raven they were not
+/// given. The other fields may be left to zero.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RNotificationDesc {
+    /// sizeof(RNotificationDesc).
+    pub size: u32,
+    /// Names the notification: shown again with the same tag, it replaces the
+    /// one still shown instead of adding another; Rnotification_close takes it
+    /// away; the callback is given it. NULL or "": a tag of its own
+    /// ("raven.1", "raven.2"...).
+    pub tag: *const c_char,
+    pub title: *const c_char,
+    pub body: *const c_char,
+    /// 0: R_NOTIFICATION_NORMAL.
+    pub urgency: RNotificationUrgency,
+    /// An image file shown beside the text (PNG, JPEG, SVG...: what Raven reads), or NULL.
+    pub icon: *const c_char,
+    /// Up to 3 buttons, or NULL.
+    pub actions: *const RNotificationAction,
+    pub action_count: c_int,
+    /// The window brought back when the notification is clicked. R_INVALID_ID: the main window (the first one opened).
+    pub window: Rid,
 }
 
 /// A kind of file in a file dialog.
@@ -1232,6 +2442,43 @@ pub struct RFileDialogDesc {
     pub flags: u32,
 }
 
+/// A file given by a service of the device. Valid during the callback only: copy what you keep.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RPickedFile {
+    /// A path Raven and the C library can read (Rfile_read, textures, fonts,
+    /// fopen). On iOS and Android a copy in the cache of the application.
+    /// NULL for Rfile_save_async on iOS and Android: the file went where the
+    /// user chose, which the application cannot write to again.
+    pub path: *const c_char,
+    /// The name the user saw ("IMG_0042.JPG"), to show.
+    pub name: *const c_char,
+    /// The MIME type when the system tells ("image/jpeg"), or NULL.
+    pub mime_type: *const c_char,
+    /// Bytes.
+    pub size: u64,
+    /// Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+    pub width: c_int,
+    /// Pixels of a photo (Rcamera_take_photo, Rphoto_pick) when known, else 0.
+    pub height: c_int,
+}
+
+/// What a share sheet offers to the other applications (Rshare_show). Every field may be left to zero, but not all of them.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RShareDesc {
+    /// Text, or a link ("https://..."). May be NULL.
+    pub text: *const c_char,
+    /// A file to send (a path Raven can read), or NULL.
+    pub path: *const c_char,
+    /// Its MIME type ("image/png"); NULL: guessed from its extension.
+    pub mime_type: *const c_char,
+    /// The title of the sheet, where the system shows one (Android's chooser). May be NULL.
+    pub title: *const c_char,
+    /// The widget the sheet points at on a tablet (the button that shares). 0 or R_INVALID_ID: the middle of the window.
+    pub anchor: Rid,
+}
+
 /// Passed to the draw callback of a viewport. Sizes are in pixels.
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -1262,8 +2509,14 @@ pub struct RViewportDrawInfo {
     pub command_buffer: *mut c_void,
     /// Vulkan: VkRenderPass in use (one color attachment, no depth).
     pub render_pass: *mut c_void,
-    /// Vulkan: VkFormat of the color attachment.
+    /// Vulkan: VkFormat of the color attachment; Metal: MTLPixelFormat.
     pub color_format: u32,
+    /// Metal: id<MTLRenderCommandEncoder> of the frame, inside its render pass (do not end it).
+    pub metal_encoder: *mut c_void,
+    /// Metal: id<MTLCommandBuffer> the encoder belongs to.
+    pub metal_command_buffer: *mut c_void,
+    /// Metal: id<MTLDevice> of the backend, to make pipeline states that match color_format.
+    pub metal_device: *mut c_void,
 }
 
 /// State of one animated value. Zero-initialize it and keep it with the widget.
@@ -1295,7 +2548,8 @@ pub struct RShaderLook {
     /// How much the pointer is over it and how much it is pressed, 0..1, as
     /// the effect reads them (fx.hover, fx.press). -1 (the default): 1 while
     /// the pointer is in the rectangle, and while the left button is down
-    /// there; a Border eases them itself.
+    /// there; a Border eases them itself. The rectangle is clipped to the
+    /// visible painting area; overlaid siblings do not interrupt its hover.
     pub hover: f32,
     pub press: f32,
 }
@@ -1324,22 +2578,6 @@ pub struct RXmlAttributeInfo {
     pub description: *const c_char,
 }
 
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct RXmlCompiledNode {
-    /// Tag of the element ("VBox", "Button", "Item"...).
-    pub tag: *const c_char,
-    /// Its text content ("" when none).
-    pub text: *const c_char,
-    /// name, value, name, value... (attribute_count pairs).
-    pub attributes: *const *const c_char,
-    pub attribute_count: c_int,
-    /// Index of the parent in the table, -1 for the root. The table lists a parent before its children, children in order.
-    pub parent: c_int,
-    /// Line in the source file, for the errors.
-    pub line: c_int,
-}
-
 /// What the system asks for.
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -1350,6 +2588,102 @@ pub struct RAccessibilitySettings {
     pub reduce_motion: c_int,
     /// R_TRUE when a screen reader is running.
     pub screen_reader: c_int,
+}
+
+/// A request of a service of the device, valid during the call only. Fields that do not concern the service are zero.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RHostServiceRequest {
+    /// Given back to Rhost_service_complete.
+    pub id: u32,
+    pub service: RHostService,
+    /// The window it is for (R_INVALID_ID: none).
+    pub window: Rid,
+    /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    pub anchor_x: f32,
+    /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    pub anchor_y: f32,
+    /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    pub anchor_width: f32,
+    /// What it points at (a share sheet on a tablet), in pixels of the window; width 0: the middle of the window.
+    pub anchor_height: f32,
+    pub title: *const c_char,
+    pub filters: *const RFileFilter,
+    pub filter_count: c_int,
+    /// Bitmask of RFileDialogFlags.
+    pub flags: u32,
+    pub file_name: *const c_char,
+    pub default_extension: *const c_char,
+    pub data: *const c_void,
+    pub size: usize,
+    pub path: *const c_char,
+    pub max_count: c_int,
+    pub text: *const c_char,
+    pub mime_type: *const c_char,
+    pub share_title: *const c_char,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RHostPlatformDesc {
+    /// The pointer over `window` should look like `cursor`. May be NULL.
+    pub set_cursor: *const c_void,
+    /// Copies UTF-8 text to the clipboard of the application. NULL: the clipboard stays in the process.
+    pub clipboard_set: *const c_void,
+    /// The clipboard text, valid until the next call, or NULL. NULL: the clipboard stays in the process.
+    pub clipboard_get: *const c_void,
+    /// Raven has work to do (a timer, a posted task, a redraw): produce a frame soon. Thread-safe. May be NULL.
+    pub wake: *const c_void,
+    pub user_data: *mut c_void,
+    /// An RPermissionStatus, without asking. NULL: as on desktops (notifications granted, the rest unsupported).
+    pub permission_status: *const c_void,
+    /// Ask the user (the status is not asked or denied); answer with Rhost_permission_answer.
+    pub permission_request: *const c_void,
+    /// A picker, the camera, a save or a share sheet; answer with Rhost_service_complete. NULL: the file dialogs of Raven, nothing else.
+    pub service_request: *const c_void,
+    /// R_TRUE: there is a camera (Rcamera_is_available) for R_HOST_SERVICE_TAKE_PHOTO.
+    pub has_camera: c_int,
+    /// Ropen_url. Returns R_FALSE when it could not. NULL: as on desktops (`open`, `xdg-open`...).
+    pub open_url: *const c_void,
+    /// Rhaptic_play: an RHaptic. Returns R_TRUE when played.
+    pub haptic: *const c_void,
+    /// Downloads an http(s) URL (images from a URL): returns its content in a
+    /// buffer from Rmemory_alloc and its size, or NULL. Called on worker
+    /// threads, several at a time, and may block. NULL: as on desktops.
+    pub download: *const c_void,
+}
+
+/// How Rtest_expect_golden compares. NULL options: a tolerance of 2 per channel and no different pixel.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RGoldenOptions {
+    /// Largest difference on one channel (0..255) for which two pixels are still the same.
+    pub channel_tolerance: c_int,
+    /// Share of the pixels (0..1) that may differ while the images still match.
+    pub max_diff_ratio: f32,
+    /// R_TRUE: the golden of this OS and backend, "button.png" read as "button.macos-metal.png" (Rtest_get_platform_tag).
+    pub per_platform: c_int,
+    /// Folder of the .actual.png and .diff.png written on a mismatch. NULL: beside the golden.
+    pub output_directory: *const c_char,
+}
+
+/// What Rtest_expect_golden found.
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct RGoldenResult {
+    pub status: RGoldenStatus,
+    /// Size of the capture, in pixels.
+    pub width: c_int,
+    /// Size of the capture, in pixels.
+    pub height: c_int,
+    /// Pixels farther from the golden than the tolerance.
+    pub differing_pixels: c_int,
+    /// Largest difference found on one channel (0..255).
+    pub max_channel_difference: c_int,
+    /// The golden that was read or written (with the platform tag). Valid until the next call.
+    pub golden_path: *const c_char,
+    /// One line that says what happened, for the log of the test. Valid until the next call.
+    pub message: *const c_char,
 }
 
 extern "C" {
@@ -1364,9 +2698,6 @@ extern "C" {
     /// render threads and releases the backend.
     pub fn Rshutdown();
     pub fn Ris_initialized() -> c_int;
-    /// @deprecated Raven no longer has editions: it is open source (Apache
-    /// License 2.0) and never shows a watermark. Always R_FALSE.
-    pub fn Ris_free_edition() -> c_int;
     /// Returns: The library version, e.g. "0.1.0".
     pub fn Rget_version() -> *const c_char;
     /// Replaces the allocator of Raven with the functions of the
@@ -1428,6 +2759,13 @@ extern "C" {
     pub fn Rget_delta_time() -> f64;
     /// Returns: Seconds elapsed since Rinit, from a monotonic clock. Thread-safe.
     pub fn Rget_time() -> f64;
+    pub fn Rset_app_event_callback(callback: RAppEventCallback, user_data: *mut c_void);
+    /// Returns: R_TRUE between R_APP_DID_PAUSE and R_APP_WILL_RESUME: the application is in the background.
+    pub fn Ris_app_paused() -> c_int;
+    /// Handles an RAppEvent as if the system had sent it: for tests,
+    /// and for a host application (raven_host.h) that knows the lifecycle.
+    /// UI thread.
+    pub fn Rinject_app_event(event: RAppEvent);
     /// Scale of the whole interface, on top of the one of the monitor
     /// (RInitDesc.ui_scale at start): every window is laid out again. 0.25 .. 4.
     pub fn Rset_ui_scale(scale: f32);
@@ -1473,21 +2811,105 @@ extern "C" {
     /// script or a test uses to do what a menu item does.
     /// sender Passed to the function; R_INVALID_ID when there is none.
     pub fn Raction_fire(name: *const c_char, sender: Rid);
-    /// Receives every action that has no bound function (e.g. a script bridge).
+    /// Receives every action that has no bound function and is not one of the built-in actions (e.g. a script bridge).
     pub fn Raction_set_default_handler(callback: RActionCallback, user_data: *mut c_void);
+    pub fn Raction_bind_with_parameters(name: *const c_char, signature: *const c_char, callback: RActionParametersCallback, user_data: *mut c_void) -> c_int;
+    /// Returns: The widget whose event fired the action, R_INVALID_ID when a script calls it.
+    pub fn Raction_get_sender(context: *mut RActionContext) -> Rid;
+    pub fn Raction_get_name(context: *mut RActionContext) -> *const c_char;
+    /// Returns: The number of arguments given: the parameters of the signature, fewer when an event gives fewer... never more.
+    pub fn Raction_get_argument_count(context: *mut RActionContext) -> c_int;
+    /// The arguments, by position from 0. A wrong index or type reports an error and gives 0, "" or R_FALSE.
+    pub fn Raction_get_number(context: *mut RActionContext, index: c_int) -> f64;
+    /// Returns: Valid until the function returns.
+    pub fn Raction_get_string(context: *mut RActionContext, index: c_int) -> *const c_char;
+    pub fn Raction_get_bool(context: *mut RActionContext, index: c_int) -> c_int;
+    /// The value returned to the script; of the type of the signature (what is set last counts).
+    pub fn Raction_return_number(context: *mut RActionContext, value: f64);
+    pub fn Raction_return_string(context: *mut RActionContext, value: *const c_char);
+    pub fn Raction_return_bool(context: *mut RActionContext, value: c_int);
+    /// The function failed: the script that called it stops with error
+    /// RS205 and this message (the application goes on; so does the next event).
+    pub fn Raction_fail(context: *mut RActionContext, message: *const c_char);
+    /// The actions Raven knows by itself: an interface written in XML
+    /// uses them with no C at all (OnClicked="app.quit").
+    ///
+    ///   app.quit                          quits (Rquit(0))
+    ///   window.close, window.minimize,    the window of the widget
+    ///   window.maximize, window.restore   (maximize goes back when it already is)
+    ///   window.picture_in_picture         in and out of picture in picture
+    ///   island.expand, island.fold,       the island of that window
+    ///   island.toggle
+    ///   theme.dark, theme.light,          the look of Raven, dark or light
+    ///   theme.toggle
+    ///   theme:NAME                        Rtheme_use(NAME): a theme loaded or built in
+    ///   language:CODE                     Rlocale_set_language(CODE)
+    ///   open:ADDRESS                      Ropen_url (https:, mailto:, a file)
+    ///   copy:TEXT                         the text to the clipboard
+    ///   show:NAME, hide:NAME, toggle:NAME the widget named NAME in the window (hidden: Collapsed)
+    ///   enable:NAME, disable:NAME
+    ///   focus:NAME
+    ///   page:NAME=2, page:NAME=+1         what a Switcher, a TabView, a ComboBox or a ListView
+    ///                                     shows; +1 and -1 step, and go round
+    ///
+    /// A function bound to one of these names (Raction_bind) replaces it; the
+    /// default handler receives the others only.
+    /// enabled R_FALSE turns them all off: a design tool that shows
+    /// interfaces without running them. On by default.
+    pub fn Raction_set_builtins(enabled: c_int);
+    /// Returns: R_TRUE when the name is one of the built-in actions (Raction_set_builtins), whether they are on or not.
+    pub fn Raction_is_builtin(name: *const c_char) -> c_int;
     /// Opens an address with the program the user has for it: a web
     /// page in the browser, a mailto: in the mail program, a file in its
-    /// application. Returns at once.
+    /// application. Returns at once. On iOS and Android the system opens it
+    /// (a web page, a tel:, a mailto:; not a file: share it with Rshare_show),
+    /// and Raven must be initialized and this be called on the UI thread.
     /// Returns: R_FALSE when the OS could not be asked (nothing tells whether
     /// a program then really opened it).
     pub fn Ropen_url(url: *const c_char) -> c_int;
     pub fn Rclipboard_set_text(text: *const c_char);
+    /// Copies one content in two formats: `html` for the programs that
+    /// paste formatting (word processors, chat, mail) and `text` for the
+    /// others (editors, terminals). Each program takes the format it prefers.
+    /// Where the window system has no clipboard formats, or `html` is NULL,
+    /// it is Rclipboard_set_text(text).
+    pub fn Rclipboard_set_html(text: *const c_char, html: *const c_char);
     /// Returns: The clipboard text, or "" when empty. Valid until the next call.
+    /// On iOS a read that does not follow a paste of the user (the Paste of a
+    /// menu, a button, Command-V) shows the system's question "Allow Paste?",
+    /// and on Android 12+ the system says that the application pasted: read it
+    /// when the user pastes, not to look at it. Android lets only the
+    /// application in front read it.
     pub fn Rclipboard_get_text() -> *const c_char;
-    /// Returns: An encoded image (PNG, JPEG, BMP, or TGA) from the clipboard,
-    /// allocated by Raven, or NULL when the clipboard has no supported image.
-    /// Release it with Rmemory_free. `data_size` may be NULL.
-    pub fn Rclipboard_get_image(data_size: *mut usize) -> *mut u8;
+    /// Returns: R_TRUE when the clipboard holds text, without reading it (no
+    /// question of the system on iOS): to enable a Paste button.
+    pub fn Rclipboard_has_text() -> c_int;
+    /// Replaces what the clipboard holds with one content in several
+    /// formats (RDataItem): each program pastes the one it prefers.
+    /// Returns: R_TRUE when every format was put on the clipboard; R_FALSE when
+    /// some could not be (a window system that only takes text: X11 and
+    /// Wayland for now, where the text/plain item, if any, still is).
+    pub fn Rclipboard_set_data(items: *const RDataItem, count: c_int) -> c_int;
+    /// Returns: R_TRUE when the clipboard holds this format (Rclipboard_set_data), or one Raven converts to it.
+    pub fn Rclipboard_has_data(mime: *const c_char) -> c_int;
+    /// What the clipboard holds in one format, converted from the
+    /// native one when needed (a bitmap given as image/png...).
+    /// Returns: The bytes, followed by a '\0' that `size` does not count, to
+    /// release with Rmemory_free; NULL when the clipboard does not hold it.
+    pub fn Rclipboard_get_data(mime: *const c_char, size: *mut usize) -> *mut c_char;
+    /// Copies a picture: RGBA8 pixels, straight alpha, rows `stride`
+    /// bytes apart (0: width * 4). It goes on the clipboard as image/png
+    /// (and as the bitmaps of the system), so that image editors, documents
+    /// and mail paste it.
+    /// Returns: R_FALSE when it could not be put there.
+    pub fn Rclipboard_set_image(rgba: *const u8, width: c_int, height: c_int, stride: c_int) -> c_int;
+    /// Returns: R_TRUE when the clipboard holds a picture Rclipboard_get_image can read.
+    pub fn Rclipboard_has_image() -> c_int;
+    /// The picture on the clipboard (copied from any program: PNG,
+    /// TIFF, a bitmap...), as tightly packed RGBA8 pixels, straight alpha.
+    /// Returns: The pixels, to release with Rpixels_free; NULL when there is
+    /// none (or no decoder: RAVEN_WITH_STB_IMAGE off).
+    pub fn Rclipboard_get_image(width: *mut c_int, height: *mut c_int) -> *mut u8;
     /// Retrieves and clears the last recorded error.
     /// detail   Optional output: human-readable description.
     /// severity Optional output: severity of the error.
@@ -1496,6 +2918,7 @@ extern "C" {
     pub fn Rerror_to_string(error: RError) -> *const c_char;
     pub fn Rseverity_to_string(severity: RSeverity) -> *const c_char;
     pub fn Rerror_set_callback(callback: RErrorCallback);
+    pub fn Rset_device_reset_callback(callback: RDeviceResetCallback, user_data: *mut c_void);
     pub fn Rwindow_get_frame_stats(window: Rid, stats: *mut RFrameStats);
     /// Opens a top-level window.
     /// width,height Client size in logical units.
@@ -1504,6 +2927,23 @@ extern "C" {
     /// Closes a window and deletes its content widgets.
     pub fn Rwindow_destroy(window: Rid);
     pub fn Rwindow_is_valid(window: Rid) -> c_int;
+    /// Number of windows of the application: every window made with
+    /// Rwindow_create or from XML that is not destroyed yet, the hidden ones,
+    /// the splash screen, owned windows (Rwindow_set_owner), the floating
+    /// windows of dock areas and a window Raven opened to show a dialog
+    /// included. The window of an inspector (Rwindow_get_inspector) and the
+    /// one that shows an island in the camera housing are not counted: they
+    /// belong to their window. A window is no longer counted from the moment
+    /// it starts to be destroyed (Rwindow_destroy, closed, or with its
+    /// owner). Menus, lists and popups are inside their window
+    /// (Rwindow_get_popup_count).
+    pub fn Rwindow_get_count() -> c_int;
+    /// Returns: The index-th window, from 0 to Rwindow_get_count() - 1, in the
+    /// order they were created; R_INVALID_ID out of range. Destroying a window
+    /// moves the ones after it down, and takes the windows it owns with it:
+    /// to destroy several, read the handles first, then destroy the ones that
+    /// are still valid (Rwindow_is_valid).
+    pub fn Rwindow_get_at(index: c_int) -> Rid;
     /// Sets the root widget of the window. The window takes ownership of
     /// the widget; the previous content is deleted.
     pub fn Rwindow_set_content(window: Rid, widget: Rid);
@@ -1512,6 +2952,29 @@ extern "C" {
     pub fn Rwindow_get_title(window: Rid) -> *const c_char;
     pub fn Rwindow_set_size(window: Rid, width: c_int, height: c_int);
     pub fn Rwindow_get_size(window: Rid, width: *mut c_int, height: *mut c_int);
+    /// The part of the window the system covers (status bar, notch,
+    /// home indicator, navigation bar), in logical units. The content of the
+    /// window is laid out inside it already. All 0 on desktop.
+    pub fn Rwindow_get_safe_area(window: Rid, insets: *mut RInsets);
+    /// The part of the window the on-screen keyboard covers (only
+    /// `bottom` is set), in logical units; 0 when it is hidden or there is
+    /// none (desktop). The content is laid out above it already, and the
+    /// field that has the focus is scrolled into view above it, by the
+    /// ScrollBoxes that hold it, when the keyboard comes or changes height,
+    /// when the window turns, and when another field takes the focus.
+    pub fn Rwindow_get_keyboard_area(window: Rid, insets: *mut RInsets);
+    /// Called when the on-screen keyboard appears, changes height or goes away (mobile). NULL removes it.
+    pub fn Rwindow_set_keyboard_callback(window: Rid, callback: RKeyboardCallback, user_data: *mut c_void);
+    /// No widget of the window has the keyboard focus any more: on mobile, the on-screen keyboard goes away.
+    pub fn Rwindow_clear_focus(window: Rid);
+    pub fn Rwindow_set_back_callback(window: Rid, callback: RBackCallback, user_data: *mut c_void);
+    /// R_TRUE while the application has somewhere to go back to (a page
+    /// under the one shown). Android 13 and later ask for Back only while the
+    /// window wants it (predictive back): at the root page the system handles
+    /// Back itself and animates back to the home screen. Default R_FALSE.
+    pub fn Rwindow_set_back_enabled(window: Rid, enabled: c_int);
+    /// Returns: R_TRUE while Back would be taken: a popup or dialog is open, or Rwindow_set_back_enabled said so.
+    pub fn Rwindow_wants_back(window: Rid) -> c_int;
     pub fn Rwindow_set_min_size(window: Rid, width: c_int, height: c_int);
     pub fn Rwindow_set_position(window: Rid, x: c_int, y: c_int);
     pub fn Rwindow_get_position(window: Rid, x: *mut c_int, y: *mut c_int);
@@ -1521,6 +2984,13 @@ extern "C" {
     pub fn Rwindow_get_scale(window: Rid) -> f32;
     pub fn Rwindow_show(window: Rid);
     pub fn Rwindow_hide(window: Rid);
+    /// Shows the window in front of the others with the keyboard, and
+    /// makes the application the active one. Rwindow_show alone does not take
+    /// the keyboard from another application (a prompt that appears while the
+    /// user types elsewhere); this is for a window the user just asked for (a
+    /// card opened from a tray icon). Where the system has no such request,
+    /// the same as Rwindow_show.
+    pub fn Rwindow_focus(window: Rid);
     pub fn Rwindow_maximize(window: Rid);
     pub fn Rwindow_minimize(window: Rid);
     pub fn Rwindow_restore(window: Rid);
@@ -1555,6 +3025,19 @@ extern "C" {
     /// then stays as it was) without R_WINDOW_TRANSPARENT, or when it cannot.
     pub fn Rwindow_set_backdrop(window: Rid, backdrop: RBackdrop) -> c_int;
     pub fn Rwindow_get_backdrop(window: Rid) -> RBackdrop;
+    /// Gives the window a theme of its own, by name ("Dark",
+    /// "WindowsLight", or a theme of Rtheme_load): everything inside it (its
+    /// content, its island, its menus, lists and dialogs, its background) is
+    /// drawn with that theme, while the other windows keep the one of the
+    /// application (Rtheme_use). A widget given Rwidget_set_theme keeps its own.
+    /// In XML: <Window Theme="...">.
+    /// name NULL or "": the theme of the application again.
+    /// Returns: R_FALSE, after reporting an error, when no theme has that name.
+    pub fn Rwindow_set_theme(window: Rid, name: *const c_char) -> c_int;
+    /// Returns: Name of the theme the window is drawn with (the one of the application when it has none of its own).
+    pub fn Rwindow_get_theme(window: Rid) -> *const c_char;
+    /// Returns: R_TRUE when the window has a theme of its own (Rwindow_set_theme).
+    pub fn Rwindow_has_own_theme(window: Rid) -> c_int;
     /// Opacity of the whole window, its frame included, from 0 to 1:
     /// a window that fades, a tool that lets what is under it show.
     /// Returns: R_FALSE when the window system cannot do it.
@@ -1563,8 +3046,55 @@ extern "C" {
     /// Keeps the window above the other windows (splash screens, tools).
     /// Returns: R_FALSE when the window system cannot do it.
     pub fn Rwindow_set_topmost(window: Rid, topmost: c_int) -> c_int;
+    /// Gives the window an owner (a tool window or an inspector of the
+    /// main window): it stays above its owner, has no button of its own in the
+    /// taskbar, is minimized and restored with it (where the window system
+    /// does it: Windows, X11), and is destroyed with it (everywhere: Raven
+    /// destroys the windows a window owns before the window). R_INVALID_ID
+    /// gives the window back its independence.
+    /// Returns: R_FALSE when the window system cannot keep the window with its
+    /// owner (it is still destroyed with it), or when the owner is not valid
+    /// or is owned by the window (nothing is changed then).
+    pub fn Rwindow_set_owner(window: Rid, owner: Rid) -> c_int;
+    /// Returns: The owner of the window (Rwindow_set_owner), or R_INVALID_ID.
+    pub fn Rwindow_get_owner(window: Rid) -> Rid;
+    /// Picture in picture: the window becomes a small floating window
+    /// that stays above the other windows, on every desktop (every space of
+    /// macOS, over the applications in full screen too), in a corner of the
+    /// work area of its monitor. It loses its title bar where the system
+    /// allows: the empty parts of its content move it, its edges resize it,
+    /// and its size keeps the proportions it was given. Leaving it gives back
+    /// the size, place, frame and state the window had.
+    ///
+    /// Raven does not add a button to leave it: the content shows one, with
+    /// the built-in action "window.picture_in_picture" (it goes in and out).
+    /// Returns: R_FALSE when the window system cannot keep a window above the
+    /// others (Wayland): the window is left as it is.
+    pub fn Rwindow_set_picture_in_picture(window: Rid, enabled: c_int) -> c_int;
+    pub fn Rwindow_is_picture_in_picture(window: Rid) -> c_int;
+    /// Size (logical units) and corner of the window in picture in
+    /// picture, for the next time it goes in (now, when it is in). 0, 0 (the
+    /// default): 320 wide, with the proportions the content has when it goes
+    /// in. The proportions of width / height are kept while the user resizes.
+    pub fn Rwindow_set_picture_in_picture_layout(window: Rid, width: c_int, height: c_int, corner: RPictureInPictureCorner);
     /// Centers the window on the work area of its monitor (no task bar).
     pub fn Rwindow_center(window: Rid);
+    /// Shows (R_TRUE) or hides (R_FALSE) the inspector of the window: a
+    /// window beside it that lists its widgets as a tree, says what the
+    /// selected one is (type, name, classes, place and size in the window,
+    /// desired size, constraints, slot, visibility, state, style, action,
+    /// children) and what the last frame cost (layout, paint and render
+    /// times, widgets, instances, draw calls). The selected widget is
+    /// outlined in the window, with its type and size. "Pick" selects the
+    /// next widget clicked in the window (that click goes to the inspector
+    /// only). It follows the window as it changes; closing it hides it, and
+    /// it goes with the window. Nothing opens it but this function.
+    pub fn Rwindow_set_inspector(window: Rid, shown: c_int);
+    pub fn Rwindow_is_inspector_shown(window: Rid) -> c_int;
+    /// Returns: The window of the inspector of a window (to place it), or R_INVALID_ID when it is hidden.
+    pub fn Rwindow_get_inspector(window: Rid) -> Rid;
+    /// Returns: R_TRUE for a window created with R_WINDOW_SPLASH_SCREEN (IsSplashScreen in XML).
+    pub fn Rwindow_is_splash_screen(window: Rid) -> c_int;
     /// Asks for a new frame even if no widget changed. Thread-safe.
     pub fn Rwindow_request_redraw(window: Rid);
     /// R_TRUE redraws the window every frame (games, live viewports).
@@ -1574,6 +3104,12 @@ extern "C" {
     /// Takes what is dropped on the window from other applications,
     /// where no widget takes it (Rwidget_set_drop_callback). NULL removes it.
     pub fn Rwindow_set_drop_callback(window: Rid, callback: RDropCallback, user_data: *mut c_void);
+    /// During R_DROP_ENTER / R_DROP_MOVE only: choose Raven's highlight
+    /// in target-local logical units (window-local for a window callback).
+    /// Clipped to the target; zero width or height hides it without refusing
+    /// the drop. Each callback starts with the default highlight again.
+    /// Dimensions must be finite and nonnegative; coordinates must be finite.
+    pub fn Rdrop_set_highlight_rect(x: f32, y: f32, width: f32, height: f32);
     pub fn Rwindow_set_user_handle(window: Rid, handle: *mut c_void);
     pub fn Rwindow_get_user_handle(window: Rid) -> *mut c_void;
     /// Fills `native` with the OS handles of the window.
@@ -1598,8 +3134,6 @@ extern "C" {
     /// Deepest widget under the cursor, or R_INVALID_ID.
     pub fn Rwindow_get_hovered_widget(window: Rid) -> Rid;
     pub fn Rwindow_get_mouse_position(window: Rid, x: *mut f32, y: *mut f32);
-    /// @deprecated Raven no longer shows a watermark. Always R_FALSE, with zeros.
-    pub fn Rwindow_get_watermark_rect(window: Rid, x: *mut f32, y: *mut f32, width: *mut f32, height: *mut f32) -> c_int;
     /// Inject input as if it came from the OS. Positions are in logical units.
     /// Useful for automated tests, replays and when Raven is driven by a host
     /// application.
@@ -1608,12 +3142,30 @@ extern "C" {
     pub fn Rwindow_inject_mouse_wheel(window: Rid, wheel_x: f32, wheel_y: f32);
     pub fn Rwindow_inject_key(window: Rid, key: RKey, pressed: c_int, modifiers: u32);
     pub fn Rwindow_inject_text(window: Rid, text: *const c_char);
+    /// The text an input method is composing (preedit: Chinese,
+    /// Japanese, Korean, dead keys), as the platforms send it. The focused
+    /// TextInput, SpinBox or TextEditor shows it at its caret, underlined, in
+    /// place of its selection, but it is not in its text and no changed
+    /// callback runs. [selection_start, selection_end) are bytes of `text`:
+    /// the part the input method works on (underlined thicker), or the caret
+    /// when they are equal; -1 is the end of `text`. NULL or "" ends the
+    /// composition without typing anything (cancel). The committed text comes
+    /// through Rwindow_inject_text, which ends the composition too, and so
+    /// does a change of focus. Ignored when the focus takes no text.
+    pub fn Rwindow_inject_composition(window: Rid, text: *const c_char, selection_start: c_int, selection_end: c_int);
     /// A drag from another application moves over the window
     /// (`inside` R_TRUE) or leaves it.
     /// Returns: R_TRUE when a drop at this position would be accepted.
     pub fn Rwindow_inject_drag(window: Rid, x: f32, y: f32, inside: c_int) -> c_int;
     /// Drops files and / or text at a position. Returns R_TRUE when a target took them.
     pub fn Rwindow_inject_drop(window: Rid, x: f32, y: f32, paths: *const *const c_char, path_count: c_int, text: *const c_char) -> c_int;
+    /// The end of the drag out of the window that the window system
+    /// holds (Rdrag_begin_external), as it reports it: `operation` is what the
+    /// target did (an RDragOperation). Returns R_FALSE when no such drag is in
+    /// progress.
+    pub fn Rwindow_inject_drag_end(window: Rid, operation: RDragOperation) -> c_int;
+    /// Back, as the system sends it (Rwindow_set_back_callback). Returns R_TRUE when something took it.
+    pub fn Rwindow_inject_back(window: Rid) -> c_int;
     /// R_TRUE while the key is held down in the window (cleared when the window loses the keyboard).
     pub fn Rwindow_is_key_down(window: Rid, key: RKey) -> c_int;
     /// R_TRUE while the mouse button is held down over (or captured by) the window.
@@ -1624,8 +3176,35 @@ extern "C" {
     pub fn Rwindow_is_mouse_inside(window: Rid) -> c_int;
     /// R_TRUE when the keyboard focus is in a text input, spin box or text editor.
     pub fn Rwindow_wants_text_input(window: Rid) -> c_int;
+    /// The kind of the focused text input; R_FALSE when there is none.
+    pub fn Rwindow_get_text_input_info(window: Rid, info: *mut RTextInputInfo) -> c_int;
+    /// Its text (UTF-8), valid until it changes; NULL when there is none.
+    pub fn Rwindow_get_text_input_text(window: Rid) -> *const c_char;
+    /// Its selection: start == end is the caret. R_FALSE when there is none.
+    pub fn Rwindow_get_text_input_selection(window: Rid, start: *mut c_int, end: *mut c_int) -> c_int;
+    /// Selects bytes [start, end) of it (end before start puts the caret at end).
+    pub fn Rwindow_set_text_input_selection(window: Rid, start: c_int, end: c_int) -> c_int;
+    /// Replaces bytes [start, end) of it with `text` and puts the caret
+    /// after it, as typing would (the changed callback runs; MaxLength
+    /// applies). R_FALSE when there is none or it is read-only.
+    pub fn Rwindow_replace_text_input(window: Rid, start: c_int, end: c_int, text: *const c_char) -> c_int;
+    /// The composition of the input method in progress (UTF-8, valid
+    /// until it changes) and its selection in bytes; NULL when there is none.
+    /// Any output pointer may be NULL.
+    pub fn Rwindow_get_text_composition(window: Rid, selection_start: *mut c_int, selection_end: *mut c_int) -> *const c_char;
     /// R_TRUE while a menu, list or dialog is open over the window.
     pub fn Rwindow_has_popup(window: Rid) -> c_int;
+    /// Last painted caret in window pixels (x, y, width, height), including scrolling and scale.
+    /// Call after Rdraw_frame. Independent of the blink phase. Returns R_FALSE and zeros the
+    /// outputs when there is no visible editable caret, the window is inactive, or focus changed
+    /// since painting. Any output pointer may be NULL. While an input method
+    /// composes, it is the caret inside the composition: where its candidate
+    /// window goes.
+    pub fn Rwindow_get_text_input_rect(window: Rid, x: *mut c_int, y: *mut c_int, width: *mut c_int, height: *mut c_int) -> c_int;
+    /// Returns: Number of open in-window popups (menus, combo lists, pickers), bottom to top.
+    pub fn Rwindow_get_popup_count(window: Rid) -> c_int;
+    /// Returns: Root widget of popup `index`, whose rect is in window coordinates; R_INVALID_ID out of range.
+    pub fn Rwindow_get_popup(window: Rid, index: c_int) -> Rid;
     /// R_FALSE: Tab no longer moves the keyboard focus (the application uses it as a shortcut). Default R_TRUE.
     pub fn Rwindow_set_tab_navigation(window: Rid, enabled: c_int);
     pub fn Rwindow_set_event_hook(window: Rid, hook: RWindowEventHook, user_data: *mut c_void);
@@ -1646,14 +3225,168 @@ extern "C" {
     pub fn Rdrag_get_data(window: Rid) -> *const c_char;
     /// Ends the drag in progress without dropping (the target receives R_DROP_LEAVE).
     pub fn Rdrag_cancel(window: Rid);
+    /// Lets the user drag data out of the window, to another
+    /// application: a picture into a document, files into the file manager,
+    /// text into an editor. `items` is one content in several formats
+    /// (RDataItem, copied): the target takes the one it prefers.
+    /// `operations` is a bitmask of RDragOperation the target may do (0:
+    /// R_DRAG_OPERATION_COPY).
+    ///
+    /// Call it as Rdrag_begin, while the mouse button is held (from a mouse
+    /// move once the pointer has moved a few units). The window system then
+    /// takes the drag at the next move of the pointer: it shows the picture
+    /// that follows the pointer (Rdrag_set_image) and the cursor that tells
+    /// what a drop there does; the button released, `callback` (may be NULL)
+    /// is told what the target did.
+    ///
+    /// Called while a drag inside the application (Rdrag_begin) is in progress
+    /// in the window of `source`, it gives that drag the data for outside:
+    /// the drag stays inside the window, to its drop targets, and becomes a
+    /// drag of the window system only when the pointer leaves the window.
+    /// Brought back over a window of the application, it still comes to the
+    /// drop targets with the type and data given to Rdrag_begin.
+    ///
+    /// Implemented on macOS and Windows; elsewhere it returns R_FALSE
+    /// (Rdrag_external_supported).
+    /// Returns: R_FALSE when the widget is not in a window or the window
+    /// system cannot drag out of its windows.
+    pub fn Rdrag_begin_external(source: Rid, items: *const RDataItem, count: c_int, operations: u32, callback: RDragFinishedCallback, user_data: *mut c_void) -> c_int;
+    /// The picture that follows the pointer during the drag given by
+    /// Rdrag_begin_external (RGBA8 pixels, straight alpha, tightly packed,
+    /// copied), held by the pointer at its center. Call it right after
+    /// Rdrag_begin_external. Without it the system chooses: the picture
+    /// dragged, the icons of the files, or a generic one.
+    pub fn Rdrag_set_image(rgba: *const u8, width: c_int, height: c_int);
+    /// R_TRUE when the window system lets Raven drag data out of its windows (Rdrag_begin_external).
+    pub fn Rdrag_external_supported() -> c_int;
+    /// R_TRUE from Rdrag_begin_external until its callback was called.
+    pub fn Rdrag_external_is_active() -> c_int;
     pub fn Rwindow_register_shortcut(window: Rid, key: RKey, modifiers: u32, action: *const c_char);
     pub fn Rwindow_unregister_shortcut(window: Rid, key: RKey, modifiers: u32);
-    /// Switches to a built-in theme: replaces every theme color and
-    /// metric. Colors and metrics changed with Rtheme_set_color and
-    /// Rtheme_set_metric are lost; per-widget overrides are kept.
+    /// The name of the application, as a reverse domain name
+    /// ("com.example.notes"): the folder of its remembered state. May be
+    /// called before Rinit. Without it, RInitDesc::app_name is used, else
+    /// "raven". Characters other than letters, digits, '.', '-' and '_'
+    /// become '_'.
+    pub fn Rapp_set_id(id: *const c_char);
+    /// Returns: The id given to Rapp_set_id, else RInitDesc::app_name, else "raven".
+    pub fn Rapp_get_id() -> *const c_char;
+    /// Remembers the window under `key` (several windows take
+    /// different keys): what was saved under that key is put back now, the
+    /// size and place at once and the state of the widgets at the next
+    /// layout, then the window is saved as it changes. NULL stops remembering
+    /// it (what was saved stays). To see no jump from the default size,
+    /// create the window with R_WINDOW_HIDDEN, call this, then Rwindow_show
+    /// (XML does that for Remember="key").
+    pub fn Rwindow_set_remember(window: Rid, key: *const c_char);
+    /// Returns: The key given to Rwindow_set_remember, or NULL.
+    pub fn Rwindow_get_remember(window: Rid) -> *const c_char;
+    /// Saves the window and its widgets now and writes the file.
+    /// Returns: R_FALSE when the window is not remembered or the file cannot be written.
+    pub fn Rwindow_save_state(window: Rid) -> c_int;
+    /// Puts back what was saved for the window now (its widgets
+    /// included): after the application has built content that was not there
+    /// at Rwindow_set_remember. Returns: R_FALSE when nothing was saved for it.
+    pub fn Rwindow_restore_state(window: Rid) -> c_int;
+    /// Whether a widget, and what it contains, is remembered with its window. Default: R_REMEMBER_DEFAULT.
+    pub fn Rwidget_set_remember(widget: Rid, mode: RRemember);
+    pub fn Rwidget_get_remember(widget: Rid) -> RRemember;
+    /// Keeps a value of the application in the same file (the last
+    /// file opened, a choice of the user): it is there at the next launch.
+    /// NULL removes it. Written with the rest (Rstate_save to write now).
+    pub fn Rstate_set_string(key: *const c_char, value: *const c_char);
+    /// Returns: The value kept under `key`, or `fallback`. Valid until that value changes.
+    pub fn Rstate_get_string(key: *const c_char, fallback: *const c_char) -> *const c_char;
+    /// Forgets everything remembered (windows, widgets and values); the
+    /// file is emptied at the next save. A window still remembered is saved
+    /// again when it changes or closes: Rwindow_set_remember(window, NULL)
+    /// first for a next launch that starts from the defaults.
+    pub fn Rstate_clear();
+    /// Writes what changed now. Returns: R_FALSE when the file cannot be written.
+    pub fn Rstate_save() -> c_int;
+    /// The file of the remembered state. NULL (the default): state.ini
+    /// in a folder named after Rapp_get_id in RAVEN_STATE_DIR when that
+    /// variable is set, else in
+    ///   Windows   %APPDATA%
+    ///   macOS     ~/Library/Application Support (iOS: in the sandbox of the application)
+    ///   Linux     $XDG_STATE_HOME, else ~/.local/state
+    ///   Android   the internal storage of the application
+    ///   browsers  /persistent when the application mounted it (Rweb_mount_persistent): kept in IndexedDB
+    /// A run driven by the environment (RAVEN_HEADLESS, RAVEN_SCRIPT...) has no
+    /// file unless RAVEN_STATE_DIR is set or a path given here: it remembers in
+    /// memory only, and Rstate_get_path gives "".
+    pub fn Rstate_set_path(path: *const c_char);
+    /// Returns: The file of the remembered state (it may not exist yet).
+    pub fn Rstate_get_path() -> *const c_char;
+    /// Seconds a change has to settle before it is written. Default: 1.
+    pub fn Rstate_set_save_delay(seconds: f64);
+    /// The settings every window follows, unless it has its own.
+    pub fn Rtouch_get_settings(settings: *mut RTouchSettings);
+    /// Changes them; NULL puts back the defaults.
+    pub fn Rtouch_set_settings(settings: *const RTouchSettings);
+    /// The defaults, to start from.
+    pub fn Rtouch_get_default_settings(settings: *mut RTouchSettings);
+    /// Settings of one window; NULL: it follows Rtouch_set_settings again.
+    pub fn Rwindow_set_touch_settings(window: Rid, settings: *const RTouchSettings);
+    /// The settings the window follows (its own, or those of the application).
+    pub fn Rwindow_get_touch_settings(window: Rid, settings: *mut RTouchSettings);
+    /// What a finger does on the widget and what it contains (default R_TOUCH_MODE_AUTO: as its parent says).
+    pub fn Rwidget_set_touch_mode(widget: Rid, mode: RTouchMode);
+    pub fn Rwidget_get_touch_mode(widget: Rid) -> RTouchMode;
+    /// R_FALSE: two fingers (on the screen or a trackpad) neither zoom nor pan the widget (default R_TRUE).
+    pub fn Rwidget_set_touch_gestures(widget: Rid, enabled: c_int);
+    pub fn Rwidget_get_touch_gestures(widget: Rid) -> c_int;
+    /// R_FALSE: the pen is not a mouse on the widget and what it contains; only its pen callback sees it (default R_TRUE).
+    pub fn Rwidget_set_pen_mouse(widget: Rid, enabled: c_int);
+    pub fn Rwidget_get_pen_mouse(widget: Rid) -> c_int;
+    pub fn Rwidget_set_touch_callback(widget: Rid, callback: RTouchCallback, user_data: *mut c_void);
+    pub fn Rwidget_set_pen_callback(widget: Rid, callback: RPenCallback, user_data: *mut c_void);
+    pub fn Rwidget_set_gesture_callback(widget: Rid, callback: RGestureCallback, user_data: *mut c_void);
+    /// Fingers on the window now.
+    pub fn Rwindow_get_touch_count(window: Rid) -> c_int;
+    /// R_TRUE while a pen is near the screen over the window.
+    pub fn Rwindow_is_pen_in_range(window: Rid) -> c_int;
+    /// R_TRUE when the pointer last used in the window was a finger (the interface may then be made larger).
+    pub fn Rwindow_is_touch_active(window: Rid) -> c_int;
+    /// A finger: R_TOUCH_DOWN, then R_TOUCH_MOVE..., then R_TOUCH_UP, with the same `id`.
+    pub fn Rwindow_inject_touch(window: Rid, id: c_int, phase: RTouchPhase, x: f32, y: f32);
+    /// A pen: `pressure` 0..1 as the pen would give it, `buttons` a bitmask of RPenButton.
+    pub fn Rwindow_inject_pen(window: Rid, phase: RPenPhase, x: f32, y: f32, pressure: f32, tilt_x: f32, tilt_y: f32, buttons: u32, eraser: c_int);
+    /// A gesture of a trackpad, as the system recognizes it: R_GESTURE_BEGIN,
+    /// R_GESTURE_UPDATE..., then R_GESTURE_END. (x, y) is the pointer, `scale_delta`
+    /// and `rotation_delta` (degrees, clockwise) what changed since the previous
+    /// event, `pan_x`, `pan_y` how far the fingers moved since then.
+    pub fn Rwindow_inject_trackpad_gesture(window: Rid, kind: RGestureKind, phase: RGesturePhase, x: f32, y: f32, scale_delta: f32, rotation_delta: f32, pan_x: f32, pan_y: f32, fingers: c_int);
+    /// Two fingers scrolling on a trackpad: (dx, dy) is how far they moved
+    /// (logical units), the content following them. Sent as a precise wheel
+    /// (REvent::wheel_precise) at the pointer.
+    pub fn Rwindow_inject_trackpad_scroll(window: Rid, dx: f32, dy: f32);
+    /// The fingers that scrolled left the trackpad, on a system that
+    /// leaves the inertia to the application (Wayland): flicked content keeps
+    /// going (Touch.Inertia).
+    pub fn Rwindow_inject_trackpad_scroll_end(window: Rid);
+    /// Advances the inertia of flicked content by `seconds` at once,
+    /// and fires a long press that is due, without waiting (tests).
+    pub fn Rwindow_advance_touch(window: Rid, seconds: f64);
+    /// Changes the look of the application. The theme file in use, if
+    /// it names no look of its own, is laid again over the new one; colors
+    /// and metrics changed with Rtheme_set_... are lost; what was given to
+    /// widgets (Rwidget_set_color...) is kept.
+    ///
+    ///   Rlook_set(R_LOOK_NATIVE_LIGHT);   the look of the platform, light
+    ///
+    /// Theme files that name no look (no Look attribute) follow it too, so a
+    /// part of a window given one (Theme="paper.xml") changes with it.
+    pub fn Rlook_set(look: RLook);
+    /// The look given to Rlook_set (R_LOOK_RAVEN_DARK at start).
+    pub fn Rlook_get() -> RLook;
+    /// @deprecated Rlook_set: a built-in theme is a look of Raven.
     pub fn Rtheme_apply(theme: RTheme);
     pub fn Rtheme_set_color(role: RColorRole, r: f32, g: f32, b: f32, a: f32);
     pub fn Rtheme_get_color(role: RColorRole, r: *mut f32, g: *mut f32, b: *mut f32, a: *mut f32);
+    /// Changes a size of the theme in use. It lasts until the look or
+    /// the theme is chosen again (Rlook_set, Rtheme_use), but not through a
+    /// switch between light and dark made by Rtheme_follow_system.
     pub fn Rtheme_set_metric(metric: RMetric, value: f32);
     pub fn Rtheme_get_metric(metric: RMetric) -> f32;
     /// Material of every widget that was not given one with
@@ -1671,6 +3404,19 @@ extern "C" {
     /// the glass, the colors of the code and which wallpaper the glass themes
     /// use. Rtheme_apply and the theme files set it.
     pub fn Rtheme_set_dark(dark: c_int);
+    /// R_TRUE when the system is in dark mode, R_FALSE in light mode, -1 when the platform does not tell (desktop today).
+    pub fn Rtheme_get_system_dark() -> c_int;
+    /// Follows the dark or light mode of the system with the Raven look
+    /// (R_LOOK_RAVEN_DARK / R_LOOK_RAVEN_LIGHT), now and when it changes.
+    /// Off by default. Does nothing where the platform does not tell (desktop today).
+    ///
+    /// A switch is Rlook_set, except that the sizes given with
+    /// Rtheme_set_metric stay. Colors and styles set with Rtheme_set_... are
+    /// those of one mode and are lost; to keep colors, sizes and styles of
+    /// the application through the switch, put them in a theme that names no
+    /// look (Rtheme_load_from_memory, then Rtheme_use): it is laid over the
+    /// new look.
+    pub fn Rtheme_follow_system(enabled: c_int);
     pub fn Rtheme_is_dark() -> c_int;
     /// Image drawn behind the content of the windows that have no
     /// background of their own, or R_INVALID_ID for none (the window color).
@@ -1702,8 +3448,10 @@ extern "C" {
     pub fn Rtheme_load(path: *const c_char) -> *const c_char;
     /// Same, from a text. `size` may be 0 for a null-terminated text.
     pub fn Rtheme_load_from_memory(xml: *const c_char, size: usize) -> *const c_char;
-    /// Makes a named theme the theme of the application: "Dark",
-    /// "Light", "GlassDark", "GlassLight", or a theme given by Rtheme_load.
+    /// Makes a named theme the theme of the application: a theme
+    /// given by Rtheme_load (laid over the look in use when it names no
+    /// look), or the name of a look ("WindowsLight", "RavenDark"; the old
+    /// "Dark", "Light", "GlassDark"... too), which is then Rlook_set.
     /// Values changed with Rtheme_set_... are lost.
     /// Returns: R_FALSE, after reporting an error, when no theme has that name.
     pub fn Rtheme_use(name: *const c_char) -> c_int;
@@ -1752,17 +3500,57 @@ extern "C" {
     /// size Font size; 0 uses R_METRIC_FONT_SIZE.
     pub fn Rfont_measure_text(font: Rid, size: f32, text: *const c_char, width: *mut f32, height: *mut f32);
     /// Creates a texture from the content of an image file (PNG, JPEG,
-    /// BMP, TGA, GIF, PSD). Decoding happens on the calling thread.
+    /// BMP, TGA, GIF, PSD, SVG). Decoding happens on the calling thread. An
+    /// animated GIF or APNG keeps its frames: an Image showing it plays them.
     /// Returns: R_INVALID_ID on failure.
     pub fn Rtexture_create(data: *const c_char, data_size: usize) -> Rid;
     /// Same as Rtexture_create, decoded on a worker thread. The handle
     /// is usable at once; widgets showing it draw nothing until it is ready.
     /// The buffer is copied.
     pub fn Rtexture_create_async(data: *const c_char, data_size: usize) -> Rid;
+    /// Draws an SVG image (an icon) into a texture, at `scale` pixels per
+    /// unit of the SVG. The widgets show it at the size the SVG gives, whatever
+    /// the scale (Rtexture_get_density).
+    ///
+    /// 0 or less: at the size it is shown. It is first drawn at a scale of 2;
+    /// once painted, it is drawn again (on a worker thread) with as many pixels
+    /// as the screen shows it with: the scale of the monitor of the window, an
+    /// Image that stretches it, a zoom. It follows when the window moves to a
+    /// screen of another density or the image grows, and comes down when it is
+    /// shown much smaller (sides of at most 4096 pixels). Its width and height
+    /// in pixels (Rtexture_get_size) change then; its size in logical units
+    /// does not. Rtexture_create, Rtexture_create_from_file and the asynchronous
+    /// ones read SVG files this way. Paths, fills, strokes and gradients are
+    /// drawn; text, filters and masks are not.
+    ///
+    /// currentColor: an SVG painted only in currentColor (fill="currentColor",
+    /// stroke="currentColor") is drawn in white, keeping its shape and its
+    /// opacity, and the widgets that show it (Image, the icons of menu items,
+    /// tabs, tree items, dock panels, tiles, nodes) tint it with the color of
+    /// their text at draw time: it follows the theme, hover, pressed and
+    /// disabled without being drawn again. Rdraw_image draws it in its tint
+    /// color. In an SVG that also uses other colors, currentColor is black.
+    /// See Rtexture_uses_current_color.
+    pub fn Rtexture_create_from_svg(svg: *const c_char, svg_size: usize, scale: f32) -> Rid;
+    /// R_TRUE when the texture is an SVG painted only in currentColor:
+    /// white where it is painted, tinted with the color of the text by the
+    /// widgets that show it (see Rtexture_create_from_svg).
+    pub fn Rtexture_uses_current_color(texture: Rid) -> c_int;
+    /// Pixels of the texture per logical unit: the scale of an SVG, 1 otherwise.
+    pub fn Rtexture_get_density(texture: Rid) -> f32;
     pub fn Rtexture_create_from_file(path: *const c_char) -> Rid;
     /// Reads and decodes the file on a worker thread.
     pub fn Rtexture_create_from_file_async(path: *const c_char) -> Rid;
-    /// Creates a texture from tightly packed RGBA8 pixels (straight alpha).
+    /// Downloads an http:// or https:// image and decodes it on a worker
+    /// thread, as an Image whose Source is a URL does. The handle is usable at
+    /// once: widgets showing it draw nothing until it is ready (Rtexture_is_ready;
+    /// a texture that could not be downloaded is ready with a size of 0, and the
+    /// failure is reported as a warning). Desktops download with WinHTTP or
+    /// `curl`; iOS and Android through their platform. Android needs the INTERNET
+    /// permission in the manifest; iOS refuses http:// unless Info.plist allows
+    /// it (App Transport Security). Up to 32 MiB.
+    pub fn Rtexture_create_from_url_async(url: *const c_char) -> Rid;
+    /// Creates a texture from tightly packed RGBA8 pixels (straight alpha). Its filter is R_FILTER_LINEAR.
     pub fn Rtexture_create_from_pixels(rgba: *const u8, width: c_int, height: c_int) -> Rid;
     /// Replaces the pixels of a texture. The size may change. Use it to
     /// show frames produced on the CPU or read back from another renderer.
@@ -1774,8 +3562,30 @@ extern "C" {
     /// Returns: The pixels, to release with Rpixels_free; NULL when the data
     /// is not an image Raven can read.
     pub fn Rimage_decode(data: *const c_void, data_size: usize, width: *mut c_int, height: *mut c_int) -> *mut u8;
+    /// Reads what an image file in memory holds without keeping its
+    /// pixels: its size, its frames (1 for a still image, more for an animated
+    /// GIF or APNG) and how many times it plays (0: forever). Thread-safe.
+    /// Each pointer may be NULL.
+    /// Returns: R_FALSE when the data is not an image Raven can read.
+    pub fn Rimage_decode_info(data: *const c_void, data_size: usize, width: *mut c_int, height: *mut c_int, frame_count: *mut c_int, loop_count: *mut c_int) -> c_int;
+    /// Decodes one frame of an animated GIF or APNG into tightly packed
+    /// RGBA8 pixels, composed as it is shown (the frames before it drawn and
+    /// disposed of). Frame 0 of a still image is the image. Thread-safe.
+    /// delay Receives the seconds the frame is shown (0 for a still image); may be NULL.
+    /// Returns: The pixels, to release with Rpixels_free; NULL when the frame does not exist.
+    pub fn Rimage_decode_frame(data: *const c_void, data_size: usize, frame: c_int, width: *mut c_int, height: *mut c_int, delay: *mut f64) -> *mut u8;
     /// Releases pixels returned by Raven (Rimage_decode, Rwindow_capture). Thread-safe.
     pub fn Rpixels_free(pixels: *mut u8);
+    /// Encodes tightly packed RGBA8 pixels (what Rwindow_capture
+    /// returns) as a PNG file in memory. Thread-safe.
+    /// size Receives the number of bytes.
+    /// Returns: The bytes of the file, to release with Rpixels_free; NULL when
+    /// there are no pixels.
+    pub fn Rimage_encode_png(rgba: *const u8, width: c_int, height: c_int, size: *mut usize) -> *mut u8;
+    /// Writes tightly packed RGBA8 pixels to a PNG file: a screenshot
+    /// of Rwindow_capture, a picture made by the application. Thread-safe.
+    /// Returns: R_FALSE when the file cannot be written.
+    pub fn Rimage_save_png(path: *const c_char, rgba: *const u8, width: c_int, height: c_int) -> c_int;
     /// Returns: R_TRUE once an asynchronous texture is decoded (or failed).
     pub fn Rtexture_is_ready(texture: Rid) -> c_int;
     /// Blocks until an asynchronous texture is ready.
@@ -1783,7 +3593,25 @@ extern "C" {
     pub fn Rtexture_destroy(texture: Rid);
     pub fn Rtexture_is_valid(texture: Rid) -> c_int;
     pub fn Rtexture_get_size(texture: Rid, width: *mut c_int, height: *mut c_int);
+    /// How the texture is smoothed when it is scaled. The textures made
+    /// from image files start with R_FILTER_MIPMAP, the others with
+    /// R_FILTER_LINEAR.
     pub fn Rtexture_set_filter(texture: Rid, filter: RFilterType);
+    /// An icon shipped with Raven, by its name: "search", "settings",
+    /// "close"... (Ricon_get_name lists them; "raven:search" works too, as in
+    /// XML: Source="raven:search"). The icons are the ones of Lucide (ISC
+    /// License), 24 x 24 logical units, drawn with lines in currentColor: the
+    /// widgets that show them tint them with the color of their text, so they
+    /// follow the theme and the states (Rtexture_create_from_svg). Drawn at
+    /// the density they are shown with, sharp on every screen.
+    /// Returns: A texture owned by Raven, made on first use and then shared
+    /// (do not destroy it; if it was, the next call makes it again);
+    /// R_INVALID_ID, with an error, when there is no icon of that name.
+    pub fn Ricon_get(name: *const c_char) -> Rid;
+    /// Returns: The number of icons shipped with Raven.
+    pub fn Ricon_get_count() -> c_int;
+    /// Returns: The name of an icon, from 0 to Ricon_get_count() - 1, in alphabetical order; NULL out of range.
+    pub fn Ricon_get_name(index: c_int) -> *const c_char;
     /// Creates a widget. It is not shown until it is added to a parent
     /// that belongs to a window (Rwidget_add_child, Rwindow_set_content).
     pub fn Rwidget_create(type_: RWidgetType) -> Rid;
@@ -1795,6 +3623,9 @@ extern "C" {
     /// A widget that already has a parent is moved.
     /// Returns: `child`, so calls can be nested:
     ///         Rid ok = Rwidget_add_child(row, Rbutton_create("OK"));
+    ///         R_INVALID_ID when the child replaced in a single-child container
+    ///         had a destroy callback that destroyed the container or `child`;
+    ///         `child`, when it is still there, is then not added.
     pub fn Rwidget_add_child(parent: Rid, child: Rid) -> Rid;
     pub fn Rwidget_insert_child(parent: Rid, child: Rid, index: c_int) -> Rid;
     /// Detaches a child without deleting it. The caller owns it again.
@@ -1830,6 +3661,7 @@ extern "C" {
     pub fn Rslot_set_max_size(child: Rid, max_size: f32);
     /// Cell of the child. Grid, UniformGrid.
     pub fn Rslot_set_grid(child: Rid, column: c_int, row: c_int);
+    /// Cells the child covers. Grid; UniformGrid when the child is placed by its slot (no Columns).
     pub fn Rslot_set_grid_span(child: Rid, column_span: c_int, row_span: c_int);
     /// Canvas placement. Anchors are fractions of the canvas size (0..1).
     ///   - anchors equal on an axis: the child is at anchor + position, with
@@ -1863,7 +3695,8 @@ extern "C" {
     pub fn Rwidget_play_transition(widget: Rid, transition: RTransition, delay_seconds: f32);
     /// R_TRUE clips the descendants to the bounds of the widget.
     pub fn Rwidget_set_clipping(widget: Rid, clip: c_int);
-    /// Text shown when the cursor rests on the widget. NULL removes it.
+    /// Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise
+    ///  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
     pub fn Rwidget_set_tooltip(widget: Rid, text: *const c_char);
     /// Returns: The tooltip text of the widget, "" when it has none.
     pub fn Rwidget_get_tooltip(widget: Rid) -> *const c_char;
@@ -1879,12 +3712,13 @@ extern "C" {
     pub fn Rwidget_get_desired_size(widget: Rid, width: *mut f32, height: *mut f32);
     pub fn Rwidget_is_hovered(widget: Rid) -> c_int;
     pub fn Rwidget_set_focusable(widget: Rid, focusable: c_int);
-    /// Gives the keyboard focus to the widget.
+    /// Gives the keyboard focus to the widget, and scrolls it into view (Rwidget_scroll_into_view).
     pub fn Rwidget_focus(widget: Rid);
     pub fn Rwidget_is_focused(widget: Rid) -> c_int;
     /// R_TRUE when the widget has the keyboard focus and the focus ring
-    /// shows: the focus was last moved with the keyboard (Tab), not with the
-    /// mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
+    /// shows: the focus was last moved with the keyboard (Tab, a shortcut or
+    /// another key that moved it, the arrows inside a list or a canvas), not with
+    /// the mouse, or the ring is always shown (Raccessibility_set_focus_always_visible).
     /// What the widgets of Raven draw their own ring by; for a widget that draws
     /// itself (Custom) to do the same.
     pub fn Rwidget_is_focus_visible(widget: Rid) -> c_int;
@@ -1935,7 +3769,9 @@ extern "C" {
     /// Overrides a theme metric for one widget.
     pub fn Rwidget_set_metric(widget: Rid, metric: RMetric, value: f32);
     pub fn Rwidget_clear_metric(widget: Rid, metric: RMetric);
-    /// Returns: The metric the widget uses: its own, else the one of a style, else the one of its theme.
+    /// Returns: The metric the widget uses: its own, else the one of a style,
+    /// else the one of its theme; grown for larger text
+    /// (Raccessibility_set_text_scale) and for a finger (RTouchSettings::min_touch_size).
     pub fn Rwidget_get_metric(widget: Rid, metric: RMetric) -> f32;
     /// Classes of the widget, separated by spaces ("danger large"):
     /// the styles of the theme made for these classes apply to it
@@ -1956,6 +3792,15 @@ extern "C" {
     pub fn Rwidget_set_theme(widget: Rid, name: *const c_char) -> c_int;
     /// Returns: Name of the theme the widget is drawn with.
     pub fn Rwidget_get_theme(widget: Rid) -> *const c_char;
+    /// Gives the widget and everything inside it a font, for the texts
+    /// that have none of their own (a label given Rlabel_set_font keeps its
+    /// own): a tool whose panels wear one font while the interface it shows
+    /// keeps the font of the application. Menus and lists opened from inside
+    /// follow.
+    /// font R_INVALID_ID: the font of the parent (in the end, the one of the theme, Rtheme_set_font) again.
+    pub fn Rwidget_set_font(widget: Rid, font: Rid);
+    /// Returns: The font given to the widget itself, or R_INVALID_ID.
+    pub fn Rwidget_get_font(widget: Rid) -> Rid;
     /// Gap inserted between neighbouring children.
     pub fn Rpanel_set_spacing(panel: Rid, spacing: f32);
     pub fn Rpanel_get_spacing(panel: Rid) -> f32;
@@ -2000,7 +3845,15 @@ extern "C" {
     pub fn Rscroll_box_set_offset(scroll_box: Rid, x: f32, y: f32);
     pub fn Rscroll_box_get_offset(scroll_box: Rid, x: *mut f32, y: *mut f32);
     pub fn Rscroll_box_scroll_to_end(scroll_box: Rid);
-    /// Scrolls every ScrollBox above the widget so that the widget is visible.
+    /// Draws the box at its offset from the next frame on, without the
+    /// glide that scrolling otherwise shows. For a view whose content was
+    /// replaced (another document, another conversation): moving to where it
+    /// is read is not a scroll the reader should watch.
+    pub fn Rscroll_box_skip_motion(scroll_box: Rid);
+    /// Scrolls every ScrollBox above the widget so that the widget is
+    /// visible. The library does it by itself for the focused widget when the
+    /// focus comes from Tab or Rwidget_focus, and for a text field above the
+    /// on-screen keyboard (Rwindow_get_keyboard_area).
     pub fn Rwidget_scroll_into_view(widget: Rid);
     /// R_HORIZONTAL puts the panes side by side (default), R_VERTICAL stacks them.
     pub fn Rsplitter_set_orientation(splitter: Rid, orientation: ROrientation);
@@ -2058,7 +3911,7 @@ extern "C" {
     /// Index of the tab of a page, -1 if none.
     pub fn Rtab_view_find_tab(tab_view: Rid, content: Rid) -> c_int;
     pub fn Rtab_view_set_tab_title(tab_view: Rid, content: Rid, title: *const c_char);
-    /// Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color.
+    /// Icon before the title (documents). R_INVALID_ID removes it; tint: a mask in the text color (always, for an SVG in currentColor). XML: Slot.Icon.
     pub fn Rtab_view_set_tab_icon(tab_view: Rid, content: Rid, texture: Rid, u0: f32, v0: f32, u1: f32, v1: f32, tint: c_int);
     /// R_FALSE: no close button (documents ; the level tab). Tabs can be closed by default.
     pub fn Rtab_view_set_tab_closable(tab_view: Rid, content: Rid, closable: c_int);
@@ -2109,9 +3962,30 @@ extern "C" {
     /// R_COLOR_CODE, R_COLOR_SEPARATOR, R_COLOR_ACCENT.
     pub fn Rlabel_set_markdown(label: Rid, enabled: c_int);
     pub fn Rlabel_get_markdown(label: Rid) -> c_int;
+    /// Markdown: draws the blocks of code whose language is "mermaid"
+    /// as diagrams (on by default; see MERMAID VIEW in raven_tools.h). Off,
+    /// they are shown as code. A diagram wider than the label is scaled down.
+    pub fn Rlabel_set_mermaid(label: Rid, enabled: c_int);
+    pub fn Rlabel_get_mermaid(label: Rid) -> c_int;
     pub fn Rlabel_set_link_callback(label: Rid, callback: RLabelLinkCallback, user_data: *mut c_void);
     /// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
     pub fn Rlabel_get_plain_text(label: Rid) -> *const c_char;
+    /// R_TRUE lets the user select the text of the label with the
+    /// mouse, as on a web page (Selectable="true" in XML): drag to select, a
+    /// double click selects a word, a triple click a paragraph, Shift + click
+    /// extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
+    /// everything. A click elsewhere takes the selection away. Plain and
+    /// Markdown labels alike: a copy of a Markdown label is its text without
+    /// the marks, and its links are still clicked, not selected. The label
+    /// takes the mouse (what holds it no longer receives the clicks on it) and
+    /// the keyboard after a click; Tab passes it by. Default R_FALSE.
+    pub fn Rlabel_set_selectable(label: Rid, selectable: c_int);
+    pub fn Rlabel_get_selectable(label: Rid) -> c_int;
+    /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
+    pub fn Rlabel_get_selected_text(label: Rid) -> *const c_char;
+    /// Selects the whole text of a selectable label.
+    pub fn Rlabel_select_all(label: Rid);
+    pub fn Rlabel_clear_selection(label: Rid);
     /// Shortcut for Rwidget_create(R_WIDGET_BUTTON) + Rbutton_set_text.
     pub fn Rbutton_create(text: *const c_char) -> Rid;
     /// Sets the content of the button to a label. A button can instead
@@ -2139,6 +4013,9 @@ extern "C" {
     pub fn Rprogress_bar_set_value(progress_bar: Rid, value: f32);
     pub fn Rprogress_bar_get_value(progress_bar: Rid) -> f32;
     pub fn Rimage_set_texture(image: Rid, texture: Rid);
+    /// Color the image is multiplied by (white by default). An SVG in
+    /// currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
+    /// the text around it until a tint is given; then in the tint. XML: Tint.
     pub fn Rimage_set_tint_color(image: Rid, r: f32, g: f32, b: f32, a: f32);
     /// R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
     pub fn Rimage_set_tint_text(image: Rid, enabled: c_int);
@@ -2146,6 +4023,33 @@ extern "C" {
     /// Part of the texture to show, in UV coordinates. Default: 0, 0, 1, 1.
     pub fn Rimage_set_region(image: Rid, min_u: f32, min_v: f32, max_u: f32, max_v: f32);
     pub fn Rimage_set_corner_radius(image: Rid, radius: f32);
+    /// R_TRUE when the texture of the image is an animated GIF or APNG (two frames or more).
+    pub fn Rimage_is_animated(image: Rid) -> c_int;
+    /// Returns: The frames of its animation; 1 for a still image, 0 without a texture.
+    pub fn Rimage_get_frame_count(image: Rid) -> c_int;
+    /// Returns: The seconds one play of its animation lasts (0 for a still image).
+    pub fn Rimage_get_duration(image: Rid) -> f64;
+    /// Returns: The seconds a frame of its animation is shown (0 for a frame that does not exist).
+    pub fn Rimage_get_frame_delay(image: Rid, frame: c_int) -> f64;
+    /// Plays the animation from the frame it is on (from the first
+    /// again when it had finished). An Image plays as soon as it is given an
+    /// animated texture, unless XML says Animate="false".
+    pub fn Rimage_play(image: Rid);
+    /// Stops the animation on the frame it is on.
+    pub fn Rimage_pause(image: Rid);
+    /// Stops the animation and shows its first frame.
+    pub fn Rimage_stop(image: Rid);
+    pub fn Rimage_is_playing(image: Rid) -> c_int;
+    /// Shows a frame (from 0), playing on from it if it plays.
+    pub fn Rimage_set_frame(image: Rid, frame: c_int);
+    pub fn Rimage_get_frame(image: Rid) -> c_int;
+    /// How many times the animation plays before it stops on its last
+    /// frame: 0 forever, -1 what the file says (the default). XML: Loop
+    /// (a number; also Forever, Once).
+    pub fn Rimage_set_loop_count(image: Rid, count: c_int);
+    /// Returns: The plays of the animation (0: forever), the file's unless it was set.
+    pub fn Rimage_get_loop_count(image: Rid) -> c_int;
+    pub fn Rimage_set_finished_callback(image: Rid, callback: RImageFinishedCallback, user_data: *mut c_void);
     pub fn Rtext_input_set_text(text_input: Rid, text: *const c_char);
     pub fn Rtext_input_get_text(text_input: Rid) -> *const c_char;
     /// Dimmed text shown while the input is empty.
@@ -2157,10 +4061,48 @@ extern "C" {
     /// Maximum number of characters. 0 = no limit (default).
     pub fn Rtext_input_set_max_length(text_input: Rid, max_length: c_int);
     pub fn Rtext_input_select_all(text_input: Rid);
+    /// What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
+    pub fn Rtext_input_set_input_type(text_input: Rid, type_: RTextInputType);
+    pub fn Rtext_input_get_input_type(text_input: Rid) -> RTextInputType;
+    /// The return key of the on-screen keyboard (Done, Next, Search...). Default: R_RETURN_KEY_DEFAULT.
+    pub fn Rtext_input_set_return_key(text_input: Rid, key: RReturnKey);
+    pub fn Rtext_input_get_return_key(text_input: Rid) -> RReturnKey;
     /// Called on every edit.
     pub fn Rtext_input_set_changed_callback(text_input: Rid, callback: RTextChangedCallback, user_data: *mut c_void);
     /// Called when Enter is pressed. This also fires the action of the widget.
     pub fn Rtext_input_set_committed_callback(text_input: Rid, callback: RTextChangedCallback, user_data: *mut c_void);
+    /// Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+    /// a right click on one offers corrections (see SPELL CHECKING). Off by
+    /// default. A password is never checked.
+    pub fn Rtext_input_set_spell_check(text_input: Rid, enabled: c_int);
+    pub fn Rtext_input_get_spell_check(text_input: Rid) -> c_int;
+    /// Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
+    pub fn Rtext_input_set_spell_language(text_input: Rid, language: *const c_char);
+    /// R_TRUE when the system has a spell checker that Raven can use.
+    pub fn Rspell_is_supported() -> c_int;
+    /// The languages the checker has dictionaries for.
+    pub fn Rspell_get_language_count() -> c_int;
+    pub fn Rspell_get_language_at(index: c_int) -> *const c_char;
+    /// The language used when a widget or a call gives none. NULL
+    /// follows the locale again.
+    /// Returns: R_FALSE when the checker has no dictionary for it (the default
+    /// of the system is then used).
+    pub fn Rspell_set_language(language: *const c_char) -> c_int;
+    /// The code of the language used by default, as the checker names it; "" when there is no checker.
+    pub fn Rspell_get_language() -> *const c_char;
+    /// Checks a text. `language` NULL: the default.
+    /// Returns: The number of misspelled words, read with Rspell_get_misspelling.
+    pub fn Rspell_check(text: *const c_char, language: *const c_char) -> c_int;
+    /// A misspelled word found by the last Rspell_check: bytes [start, end) of its text.
+    pub fn Rspell_get_misspelling(index: c_int, start: *mut c_int, end: *mut c_int) -> c_int;
+    /// Returns: The number of corrections for a word (best first), read with Rspell_get_suggestion.
+    pub fn Rspell_suggest(word: *const c_char, language: *const c_char) -> c_int;
+    /// A correction found by the last Rspell_suggest; valid until the next call.
+    pub fn Rspell_get_suggestion(index: c_int) -> *const c_char;
+    /// Adds a word to the dictionary of the user, which the system keeps (with Hunspell alone: for the session).
+    pub fn Rspell_learn(word: *const c_char, language: *const c_char);
+    /// The word is no longer a misspelling, in every language, until the application quits.
+    pub fn Rspell_ignore(word: *const c_char);
     pub fn Rspin_box_set_range(spin_box: Rid, minimum: f64, maximum: f64);
     pub fn Rspin_box_set_value(spin_box: Rid, value: f64);
     pub fn Rspin_box_get_value(spin_box: Rid) -> f64;
@@ -2169,6 +4111,13 @@ extern "C" {
     pub fn Rspin_box_set_step(spin_box: Rid, step: f64);
     /// Digits shown after the decimal point. Default: 2.
     pub fn Rspin_box_set_decimals(spin_box: Rid, decimals: c_int);
+    /// Step buttons in the looks of Raven too: a down button at the left
+    /// end and an up button at the right end, the value between them (XML
+    /// `Buttons="True"`). A click steps once; holding a button repeats its step.
+    /// The platform looks (Windows, GNOME, macOS) always draw their own buttons.
+    /// Default: R_FALSE (drag to scrub, arrows / wheel to step).
+    pub fn Rspin_box_set_buttons(spin_box: Rid, buttons: c_int);
+    pub fn Rspin_box_get_buttons(spin_box: Rid) -> c_int;
     pub fn Rspin_box_set_changed_callback(spin_box: Rid, callback: RSpinBoxChangedCallback, user_data: *mut c_void);
     /// Returns: The index of the new item.
     pub fn Rcombo_box_add_item(combo_box: Rid, text: *const c_char) -> c_int;
@@ -2179,6 +4128,28 @@ extern "C" {
     pub fn Rcombo_box_set_selected(combo_box: Rid, index: c_int);
     pub fn Rcombo_box_get_selected(combo_box: Rid) -> c_int;
     pub fn Rcombo_box_set_changed_callback(combo_box: Rid, callback: RComboBoxChangedCallback, user_data: *mut c_void);
+    /// R_TRUE: the combo box is a text field with its list: the user
+    /// may type a text that is not one of the items (Editable="true"). The text
+    /// is Rcombo_box_get_text; choosing an item puts its text there. A typed
+    /// text equal to an item selects it, any other selects nothing (-1).
+    pub fn Rcombo_box_set_editable(combo_box: Rid, editable: c_int);
+    pub fn Rcombo_box_is_editable(combo_box: Rid) -> c_int;
+    /// R_TRUE: typing in the combo box filters its list (Searchable="true"):
+    /// the items that contain what was typed, without regard to case or
+    /// accents ("zoe" finds "Zoë", "sao" finds "São Paulo"), or a row saying that nothing
+    /// matches. Up and Down move in the list, Enter chooses, Escape closes it.
+    /// A searchable combo box that is not editable comes back to the item
+    /// chosen when nothing is.
+    pub fn Rcombo_box_set_searchable(combo_box: Rid, searchable: c_int);
+    pub fn Rcombo_box_is_searchable(combo_box: Rid) -> c_int;
+    /// The text shown: what was typed in an editable combo box, else the text of the selected item ("" for none).
+    pub fn Rcombo_box_get_text(combo_box: Rid) -> *const c_char;
+    /// Editable combo box: sets the text of the field (the item equal to it is selected); otherwise selects the item with this text.
+    pub fn Rcombo_box_set_text(combo_box: Rid, text: *const c_char);
+    pub fn Rcombo_box_set_text_changed_callback(combo_box: Rid, callback: RComboBoxTextCallback, user_data: *mut c_void);
+    /// Opens (R_TRUE) or closes the list.
+    pub fn Rcombo_box_set_open(combo_box: Rid, open: c_int);
+    pub fn Rcombo_box_is_open(combo_box: Rid) -> c_int;
     /// R_HORIZONTAL draws a horizontal line (default).
     pub fn Rseparator_set_orientation(separator: Rid, orientation: ROrientation);
     /// Returns: The index of the new item.
@@ -2189,6 +4160,7 @@ extern "C" {
     pub fn Rlist_view_clear_items(list_view: Rid);
     pub fn Rlist_view_get_item_count(list_view: Rid) -> c_int;
     pub fn Rlist_view_set_virtual_items(list_view: Rid, count: c_int, callback: RListItemTextCallback, user_data: *mut c_void);
+    pub fn Rlist_view_set_item_color_callback(list_view: Rid, callback: RListItemColorCallback, user_data: *mut c_void);
     /// Selects a row. -1 selects nothing.
     pub fn Rlist_view_set_selected(list_view: Rid, index: c_int);
     pub fn Rlist_view_get_selected(list_view: Rid) -> c_int;
@@ -2224,6 +4196,7 @@ extern "C" {
     /// Called on double click or Enter. This also fires the action of the widget.
     pub fn Rtree_view_set_activated_callback(tree_view: Rid, callback: RTreeEventCallback, user_data: *mut c_void);
     /// Icon drawn before the text of the item (a region u0,v0,u1,v1 of the texture). R_INVALID_ID removes it.
+    /// An SVG in currentColor (Ricon_get) takes the color of the text. XML: Icon on an Item.
     pub fn Rtree_item_set_icon(item: Rid, texture: Rid, u0: f32, v0: f32, u1: f32, v1: f32);
     /// Color of the text of the item; alpha 0 goes back to the theme.
     pub fn Rtree_item_set_text_color(item: Rid, r: f32, g: f32, b: f32, a: f32);
@@ -2247,21 +4220,42 @@ extern "C" {
     pub fn Rtree_view_get_item_at(tree_view: Rid, local_x: f32, local_y: f32) -> Rid;
     /// Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it.
     pub fn Rtree_view_set_drop_highlight(tree_view: Rid, item: Rid, whole_tree: c_int);
+    /// The menu bar of the system. On macOS, the first MenuBar of a
+    /// window is shown in the bar at the top of the screen while the window is
+    /// the active one, after the menu of the application (About, Hide, Quit);
+    /// it then takes no room in the window. Its shortcuts are those of the
+    /// system: R_MOD_SUPER is Command, R_MOD_CTRL is Control. Elsewhere it is
+    /// drawn in the window. On by default; R_FALSE keeps it in the window
+    /// everywhere. In XML: <MenuBar Native="false">.
+    pub fn Rmenu_bar_set_native(menu_bar: Rid, native: c_int);
+    /// Returns: R_TRUE while the menu bar is shown by the system instead of the window.
+    pub fn Rmenu_bar_is_native(menu_bar: Rid) -> c_int;
     /// Creates a menu inside a menu bar or as a sub-menu of another menu.
     pub fn Rmenu_add_menu(menu_bar_or_menu: Rid, title: *const c_char) -> Rid;
     pub fn Rmenu_set_title(menu: Rid, title: *const c_char);
     pub fn Rmenu_add_item(menu: Rid, text: *const c_char) -> Rid;
     pub fn Rmenu_add_separator(menu: Rid) -> Rid;
+    /// A noninteractive caption row, skipped by keyboard navigation.
+    pub fn Rmenu_add_header(menu: Rid, text: *const c_char) -> Rid;
+    /// A vertical divider between titles of an in-window MenuBar. Ignored by native macOS bars.
+    pub fn Rmenu_bar_add_divider(menu_bar: Rid) -> Rid;
+    /// Title color in an in-window bar; alpha 0 restores the theme. Ignored by native macOS bars.
+    pub fn Rmenu_set_title_color(menu: Rid, r: f32, g: f32, b: f32, a: f32);
     pub fn Rmenu_item_set_text(item: Rid, text: *const c_char);
     pub fn Rmenu_item_get_text(item: Rid) -> *const c_char;
     /// Shows a shortcut next to the item and triggers the item when the
     /// keys are pressed in the window of its menu bar.
     pub fn Rmenu_item_set_shortcut(item: Rid, key: RKey, modifiers: u32);
+    /// Display-only shortcut hint; copied, never binds a key. Overrides
+    /// the formatted shortcut without changing its binding. NULL restores the
+    /// formatted shortcut; an empty string hides it. XML: ShortcutText.
+    pub fn Rmenu_item_set_shortcut_text(item: Rid, text: *const c_char);
     pub fn Rmenu_item_set_checkable(item: Rid, checkable: c_int);
     pub fn Rmenu_item_set_checked(item: Rid, checked: c_int);
     /// Icon drawn before the text of a menu item (after the check mark column).
     /// texture R_INVALID_ID removes it. u0, v0, u1, v1 : region of the texture.
     /// tint    R_TRUE: the texture is a mask drawn in the text color (monochrome icons).
+    ///                An SVG in currentColor (Ricon_get) always is. XML: Icon.
     pub fn Rmenu_item_set_icon(item: Rid, texture: Rid, u0: f32, v0: f32, u1: f32, v1: f32, tint: c_int);
     pub fn Rmenu_item_is_checked(item: Rid) -> c_int;
     pub fn Rmenu_item_set_clicked_callback(item: Rid, callback: RMenuItemClickedCallback, user_data: *mut c_void);
@@ -2277,6 +4271,21 @@ extern "C" {
     /// Size of a tile (its name included) and of its icon. Default 112 x 112, icon 64.
     pub fn Rtile_view_set_tile_size(tile_view: Rid, width: f32, height: f32, icon_size: f32);
     pub fn Rtile_view_set_empty_text(tile_view: Rid, text: *const c_char);
+    /// Layout="Rows": width of the box the icon is drawn in (its height is the
+    /// icon size), for icons that are not square; 0 = square (default). XML: IconWidth.
+    pub fn Rtile_view_set_icon_width(tile_view: Rid, width: f32);
+    /// `count` sections, described by `callback`, all unfolded. Rtile_view_set_items removes them: give them after the tiles.
+    pub fn Rtile_view_set_sections(tile_view: Rid, count: c_int, callback: RTileSectionCallback, user_data: *mut c_void);
+    pub fn Rtile_view_get_section_count(tile_view: Rid) -> c_int;
+    /// The section of a tile, or -1 (before the first section).
+    pub fn Rtile_view_get_section_of(tile_view: Rid, index: c_int) -> c_int;
+    /// Folds or unfolds a section (the toggled callback is not called).
+    pub fn Rtile_view_set_section_folded(tile_view: Rid, section: c_int, folded: c_int);
+    pub fn Rtile_view_is_section_folded(tile_view: Rid, section: c_int) -> c_int;
+    /// The section whose header is at a point relative to the widget, or -1.
+    pub fn Rtile_view_get_section_at(tile_view: Rid, local_x: f32, local_y: f32) -> c_int;
+    /// Called when the user folds or unfolds a section (`index`: the section).
+    pub fn Rtile_view_set_section_toggled_callback(tile_view: Rid, callback: RTileEventCallback, user_data: *mut c_void);
     pub fn Rtile_view_set_selected(tile_view: Rid, index: c_int, selected: c_int);
     pub fn Rtile_view_is_selected(tile_view: Rid, index: c_int) -> c_int;
     pub fn Rtile_view_clear_selection(tile_view: Rid);
@@ -2295,9 +4304,840 @@ extern "C" {
     /// with this type and, as data, their indices separated by spaces.
     pub fn Rtile_view_set_drag_type(tile_view: Rid, type_: *const c_char);
     pub fn Rtile_view_set_drag_data_callback(tile_view: Rid, callback: RTileDragDataCallback, user_data: *mut c_void);
+    /// Tiles can be dragged out of the window, to other applications:
+    /// when the user starts dragging the selected tiles (`index` is the one
+    /// under the pointer), the callback gives their data by calling
+    /// Rdrag_begin_external (the pictures, the files they stand for...), and
+    /// Rdrag_set_image. With a drag type too (Rtile_view_set_drag_type), the
+    /// drag first goes to the drop targets of the window and only leaves it
+    /// with the pointer. NULL: the tiles stay in the application (default).
+    pub fn Rtile_view_set_drag_out_callback(tile_view: Rid, callback: RTileEventCallback, user_data: *mut c_void);
     pub fn Rtile_view_set_selection_changed_callback(tile_view: Rid, callback: RTileEventCallback, user_data: *mut c_void);
     pub fn Rtile_view_set_activated_callback(tile_view: Rid, callback: RTileEventCallback, user_data: *mut c_void);
     pub fn Rtile_view_set_context_callback(tile_view: Rid, callback: RTileContextCallback, user_data: *mut c_void);
+    /// Adds a column.
+    /// width Width in logical units; 0 or less gives the default (120).
+    /// Returns: The index of the column. The stored rows get an empty cell in it.
+    pub fn Rtable_add_column(table: Rid, header: *const c_char, width: f32) -> c_int;
+    pub fn Rtable_get_column_count(table: Rid) -> c_int;
+    /// Removes the columns and the stored rows.
+    pub fn Rtable_clear_columns(table: Rid);
+    pub fn Rtable_set_column_header(table: Rid, column: c_int, header: *const c_char);
+    pub fn Rtable_get_column_header(table: Rid, column: c_int) -> *const c_char;
+    pub fn Rtable_set_column_width(table: Rid, column: c_int, width: f32);
+    /// The width the column has on screen (a filling column takes more than its width).
+    pub fn Rtable_get_column_width(table: Rid, column: c_int) -> f32;
+    /// > 0: the column takes this share of the room the others leave; 0: its width only.
+    pub fn Rtable_set_column_fill(table: Rid, column: c_int, fill: f32);
+    /// R_FALSE: a click on the header does not sort (default R_TRUE).
+    pub fn Rtable_set_column_sortable(table: Rid, column: c_int, sortable: c_int);
+    /// Where the texts sit in the cells: 0 left, 0.5 center, 1 right.
+    pub fn Rtable_set_column_align(table: Rid, column: c_int, align: f32);
+    /// Adds a row.
+    /// cells The texts of the cells, separated by '|' ("Ada|36|London"),
+    ///              or NULL for an empty row; Rtable_set_cell gives a text holding a '|'.
+    /// Returns: The index of the row.
+    pub fn Rtable_add_row(table: Rid, cells: *const c_char) -> c_int;
+    pub fn Rtable_set_cell(table: Rid, row: c_int, column: c_int, text: *const c_char);
+    pub fn Rtable_get_cell(table: Rid, row: c_int, column: c_int) -> *const c_char;
+    pub fn Rtable_remove_row(table: Rid, row: c_int);
+    pub fn Rtable_clear_rows(table: Rid);
+    pub fn Rtable_get_row_count(table: Rid) -> c_int;
+    pub fn Rtable_set_virtual_rows(table: Rid, count: c_int, callback: RTableCellTextCallback, user_data: *mut c_void);
+    pub fn Rtable_set_cell_color_callback(table: Rid, callback: RTableCellColorCallback, user_data: *mut c_void);
+    /// Stored rows: a fixed text color; column -1 colors the row; cells override it.
+    /// Alpha 0 restores the inherited/theme color. A color from the cell color callback wins over it.
+    pub fn Rtable_set_cell_text_color(table: Rid, row: c_int, column: c_int, r: f32, g: f32, b: f32, a: f32);
+    /// Opt into Ctrl/Cmd toggles and Shift ranges; single selection is the default. Same as Rtable_set_selection_mode(MULTIPLE or SINGLE).
+    pub fn Rtable_set_multi_select(table: Rid, enabled: c_int);
+    /// Single (default), multiple or no selection (SelectionMode="Multiple" in XML).
+    /// Going to single keeps the selected row, going to none clears the selection.
+    pub fn Rtable_set_selection_mode(table: Rid, mode: RTableSelectionMode);
+    pub fn Rtable_get_selection_mode(table: Rid) -> RTableSelectionMode;
+    pub fn Rtable_set_row_selected(table: Rid, row: c_int, selected: c_int);
+    pub fn Rtable_is_row_selected(table: Rid, row: c_int) -> c_int;
+    /// Selects (`selected` R_TRUE) or deselects the rows first..last, both
+    /// included, keeping the others: multiple selection only (in single
+    /// selection, selecting a range selects `last`).
+    pub fn Rtable_select_range(table: Rid, first: c_int, last: c_int, selected: c_int);
+    /// Multiple selection: selects every row (Ctrl/Cmd+A). Nothing in the other modes.
+    pub fn Rtable_select_all(table: Rid);
+    pub fn Rtable_clear_selection(table: Rid);
+    pub fn Rtable_get_selection_count(table: Rid) -> c_int;
+    /// Selected row at index, top to bottom; -1 outside the selection.
+    pub fn Rtable_get_selection(table: Rid, index: c_int) -> c_int;
+    /// The selection as runs of consecutive rows, top to bottom: the
+    /// fast way to go through a large selection (select all of a million rows
+    /// is one range).
+    pub fn Rtable_get_selection_range_count(table: Rid) -> c_int;
+    /// The rows first..last (both included) of a range of the selection. Returns: R_FALSE outside the ranges.
+    pub fn Rtable_get_selection_range(table: Rid, index: c_int, first: *mut c_int, last: *mut c_int) -> c_int;
+    /// Replaces the selection with one row. -1 selects nothing, including in multi-select mode.
+    pub fn Rtable_set_selected(table: Rid, row: c_int);
+    /// The selected row (-1: none). In multiple selection, the one
+    /// selected last, or else the first one; the selection changed callback
+    /// receives it.
+    pub fn Rtable_get_selected(table: Rid) -> c_int;
+    /// The row the keyboard is on: the selected row in single
+    /// selection; in multiple selection the row last clicked or reached with
+    /// the arrows, which Space toggles (it may be unselected). -1: none.
+    pub fn Rtable_get_current_row(table: Rid) -> c_int;
+    pub fn Rtable_scroll_to_row(table: Rid, row: c_int);
+    /// Sorts by a column (stored rows are moved); -1 shows no sorted column.
+    pub fn Rtable_sort(table: Rid, column: c_int, descending: c_int);
+    pub fn Rtable_get_sort_column(table: Rid) -> c_int;
+    pub fn Rtable_is_sort_descending(table: Rid) -> c_int;
+    pub fn Rtable_set_header_visible(table: Rid, visible: c_int);
+    pub fn Rtable_set_grid_lines(table: Rid, visible: c_int);
+    /// Every other row a little darker.
+    pub fn Rtable_set_striped(table: Rid, striped: c_int);
+    pub fn Rtable_set_selection_changed_callback(table: Rid, callback: RTableEventCallback, user_data: *mut c_void);
+    /// Called on double click or Enter. This also fires the action of the widget.
+    pub fn Rtable_set_activated_callback(table: Rid, callback: RTableEventCallback, user_data: *mut c_void);
+    pub fn Rtable_set_sort_callback(table: Rid, callback: RTableSortCallback, user_data: *mut c_void);
+    /// R_TRUE: the cells of the column are edited in place by the user (default R_FALSE).
+    pub fn Rtable_set_column_editable(table: Rid, column: c_int, editable: c_int);
+    pub fn Rtable_is_column_editable(table: Rid, column: c_int) -> c_int;
+    pub fn Rtable_set_cell_edited_callback(table: Rid, callback: RTableCellEditedCallback, user_data: *mut c_void);
+    /// Opens the editor on a cell, its text selected, as F2 does (the
+    /// row is selected and scrolled into view). Any column can be edited this
+    /// way, editable or not. Returns: R_TRUE when the editor is open.
+    pub fn Rtable_edit_cell(table: Rid, row: c_int, column: c_int) -> c_int;
+    pub fn Rtable_is_editing(table: Rid) -> c_int;
+    /// Closes the editor: `commit` R_TRUE keeps the text (through the
+    /// cell edited callback), R_FALSE forgets it. Returns: R_FALSE when the text
+    /// was refused (the editor then stays open), R_TRUE otherwise.
+    pub fn Rtable_end_edit(table: Rid, commit: c_int) -> c_int;
+    /// The first `count` columns stay in place when the table scrolls
+    /// sideways; a thin shadow marks where the others pass under them. 0 (the
+    /// default): every column scrolls.
+    pub fn Rtable_set_frozen_columns(table: Rid, count: c_int);
+    pub fn Rtable_get_frozen_columns(table: Rid) -> c_int;
+    /// Text (default), check box or progress bar: how the cells of the
+    /// column are drawn from their texts. A check column is made editable (the
+    /// user toggles it; Rtable_set_column_editable(R_FALSE) after this shows it
+    /// only) and centered. For anything else, a cell color callback and the
+    /// texts are what the table offers: it draws no other widget in its cells.
+    pub fn Rtable_set_column_kind(table: Rid, column: c_int, kind: RTableColumnKind);
+    pub fn Rtable_get_column_kind(table: Rid, column: c_int) -> RTableColumnKind;
+    /// A cell of a check column: R_TRUE when its text is "1", "true" or "yes". Any cell can be asked.
+    pub fn Rtable_is_cell_checked(table: Rid, row: c_int, column: c_int) -> c_int;
+    /// Stored rows: writes "1" or "0" in the cell (no callback is called).
+    pub fn Rtable_set_cell_checked(table: Rid, row: c_int, column: c_int, checked: c_int);
+    /// Adds a node at the end of the children of `parent` (0: the top
+    /// level), with its cells separated by '|' as in Rtable_add_row (NULL:
+    /// empty). Returns: The number naming the node (> 0), or 0 on error.
+    pub fn Rtree_table_add_node(tree_table: Rid, parent: c_int, cells: *const c_char) -> c_int;
+    /// Adds a node among the children of `parent` at `index` (from 0; -1 or past the end: last).
+    pub fn Rtree_table_insert_node(tree_table: Rid, parent: c_int, index: c_int, cells: *const c_char) -> c_int;
+    /// Removes a node and every node under it.
+    pub fn Rtree_table_remove_node(tree_table: Rid, node: c_int);
+    /// Moves a node, with its subtree, among the children of `parent` at
+    /// `index` (-1: last). A node cannot go under itself. Returns: R_TRUE when moved.
+    pub fn Rtree_table_move_node(tree_table: Rid, node: c_int, parent: c_int, index: c_int) -> c_int;
+    /// R_TRUE for a node of the tree table (0, the root, included). Virtual: a node expanded or shown.
+    pub fn Rtree_table_is_node_valid(tree_table: Rid, node: c_int) -> c_int;
+    /// Stored nodes, shown or not (the root not counted).
+    pub fn Rtree_table_get_node_count(tree_table: Rid) -> c_int;
+    /// The parent of a node (0 at the top level), -1 for none. Virtual: of a node expanded or shown.
+    pub fn Rtree_table_get_parent(tree_table: Rid, node: c_int) -> c_int;
+    /// Children of a node (0: the top-level nodes). Virtual: asks the application.
+    pub fn Rtree_table_get_child_count(tree_table: Rid, node: c_int) -> c_int;
+    /// The child of a node at `index`, or 0. Virtual: asks the application.
+    pub fn Rtree_table_get_child(tree_table: Rid, node: c_int, index: c_int) -> c_int;
+    /// Level of a node: 0 at the top, -1 for none. Virtual: of a node expanded or shown.
+    pub fn Rtree_table_get_depth(tree_table: Rid, node: c_int) -> c_int;
+    /// The text of a cell of a stored node, shown or not.
+    pub fn Rtree_table_set_node_cell(tree_table: Rid, node: c_int, column: c_int, text: *const c_char);
+    /// The text of a cell of a node (virtual: asks the application). "" for none.
+    pub fn Rtree_table_get_node_cell(tree_table: Rid, node: c_int, column: c_int) -> *const c_char;
+    /// An icon before the text of the first column (Ricon_get("folder"), any texture), R_INVALID_ID for none.
+    pub fn Rtree_table_set_node_icon(tree_table: Rid, node: c_int, texture: Rid);
+    pub fn Rtree_table_get_node_icon(tree_table: Rid, node: c_int) -> Rid;
+    /// A stored node shows a chevron before it has children
+    /// (HasChildren="true"): opening it calls the expanded callback, where the
+    /// application adds them (now, or later when they are loaded).
+    pub fn Rtree_table_set_node_has_children(tree_table: Rid, node: c_int, has_children: c_int);
+    /// Opens or closes a node (a node inside a closed one keeps the state it is given).
+    pub fn Rtree_table_set_expanded(tree_table: Rid, node: c_int, expanded: c_int);
+    pub fn Rtree_table_is_expanded(tree_table: Rid, node: c_int) -> c_int;
+    /// Opens a node and every node under it (0: the whole tree). Virtual: asks for every node under it.
+    pub fn Rtree_table_expand_all(tree_table: Rid, node: c_int);
+    /// Closes a node and every node under it (0: the whole tree).
+    pub fn Rtree_table_collapse_all(tree_table: Rid, node: c_int);
+    /// The node shown at a row, 0 for none.
+    pub fn Rtree_table_get_row_node(tree_table: Rid, row: c_int) -> c_int;
+    /// The row a node is shown at, -1 when it is inside a closed node (or does not exist).
+    pub fn Rtree_table_get_node_row(tree_table: Rid, node: c_int) -> c_int;
+    /// Opens the parents of a stored node and scrolls to it.
+    pub fn Rtree_table_reveal_node(tree_table: Rid, node: c_int);
+    /// Reveals a node and makes it the selection (0: none); the selection callback is not called.
+    pub fn Rtree_table_select_node(tree_table: Rid, node: c_int);
+    /// The node of the selected row (the last one clicked in multiple selection), 0 for none.
+    pub fn Rtree_table_get_selected_node(tree_table: Rid) -> c_int;
+    /// Called when the user or the application opens or closes a node (lazy loading).
+    pub fn Rtree_table_set_expanded_callback(tree_table: Rid, callback: RTreeTableExpandCallback, user_data: *mut c_void);
+    /// Makes the tree virtual: the stored nodes are removed and the
+    /// application gives the tree with the callbacks, asked for the rows
+    /// drawn only. `has_children` may be NULL (the count is asked then).
+    /// `child_count` NULL makes the tree stored again, empty.
+    pub fn Rtree_table_set_virtual(tree_table: Rid, child_count: RTreeTableChildCountCallback, child: RTreeTableChildCallback, has_children: RTreeTableHasChildrenCallback, cell_text: RTreeTableNodeTextCallback, user_data: *mut c_void);
+    /// Virtual tree: the icons of the nodes.
+    pub fn Rtree_table_set_icon_callback(tree_table: Rid, callback: RTreeTableNodeIconCallback, user_data: *mut c_void);
+    /// Virtual tree: the children of `node` changed (0: anything, after a
+    /// sort for instance). Their counts are asked again; the nodes that were
+    /// open stay open, found again by their numbers.
+    pub fn Rtree_table_refresh(tree_table: Rid, node: c_int);
+    /// Vertical lines that join the children of a node (GuideLines="true").
+    pub fn Rtree_table_set_guide_lines(tree_table: Rid, visible: c_int);
+    pub fn Rtree_table_get_guide_lines(tree_table: Rid) -> c_int;
+    /// Typing the first letters of a name goes to it (TypeSearch, on by default).
+    pub fn Rtree_table_set_type_search(tree_table: Rid, enabled: c_int);
+    /// Sets the date (today when the picker is created). An invalid date is refused.
+    pub fn Rdate_picker_set_date(date_picker: Rid, year: c_int, month: c_int, day: c_int);
+    pub fn Rdate_picker_get_date(date_picker: Rid, year: *mut c_int, month: *mut c_int, day: *mut c_int);
+    /// The earliest and the latest dates that can be chosen; 0 for year leaves that side open.
+    pub fn Rdate_picker_set_range(date_picker: Rid, min_year: c_int, min_month: c_int, min_day: c_int, max_year: c_int, max_month: c_int, max_day: c_int);
+    /// 0 = Sunday (default), 1 = Monday...
+    pub fn Rdate_picker_set_first_day_of_week(date_picker: Rid, day: c_int);
+    /// How the field writes the date: YYYY, MM, M, DD, D, MMMM (the name
+    /// of the month), MMM (its first three letters), dddd (the name of the day),
+    /// ddd; anything else is kept. Default "YYYY-MM-DD"; "D MMMM YYYY" gives "3 November 2026".
+    pub fn Rdate_picker_set_format(date_picker: Rid, format: *const c_char);
+    /// The date as the field shows it (valid until the next call).
+    pub fn Rdate_picker_get_text(date_picker: Rid) -> *const c_char;
+    /// Opens or closes the calendar.
+    pub fn Rdate_picker_set_open(date_picker: Rid, open: c_int);
+    pub fn Rdate_picker_is_open(date_picker: Rid) -> c_int;
+    pub fn Rdate_picker_set_changed_callback(date_picker: Rid, callback: RDateChangedCallback, user_data: *mut c_void);
+    /// The time zone of the date, for the instants below; NULL or "" (default): the zone of the system. TimeZone="..." in XML.
+    pub fn Rdate_picker_set_time_zone(date_picker: Rid, zone: *const c_char);
+    pub fn Rdate_picker_get_time_zone(date_picker: Rid) -> *const c_char;
+    /// Shows the date an instant (seconds since 1970, UTC) has in the zone of the picker.
+    pub fn Rdate_picker_set_instant(date_picker: Rid, utc: f64);
+    /// The first instant of the date in the zone: its midnight (or, where the clocks skip midnight, the time they go to).
+    pub fn Rdate_picker_get_instant(date_picker: Rid) -> f64;
+    /// One date (default) or a range of two. In the range mode the field
+    /// shows "first – last" in the Format of the picker (the placeholder while
+    /// there is no range) and the calendar shows two months unless
+    /// Rdate_picker_set_month_count says another number.
+    pub fn Rdate_picker_set_selection_mode(date_picker: Rid, mode: RDateSelectionMode);
+    pub fn Rdate_picker_get_selection_mode(date_picker: Rid) -> RDateSelectionMode;
+    /// Sets the range (no callback is called): the ends are swapped if the
+    /// first is the later, and kept inside the bounds of Rdate_picker_set_range.
+    /// The date (Rdate_picker_get_date) becomes the first day. Selection="YYYY-MM-DD/YYYY-MM-DD" in XML.
+    pub fn Rdate_picker_set_selection(date_picker: Rid, start_year: c_int, start_month: c_int, start_day: c_int, end_year: c_int, end_month: c_int, end_day: c_int);
+    /// The range, first and last day included; R_FALSE (and zeros) when there is none. Any pointer may be NULL.
+    pub fn Rdate_picker_get_selection(date_picker: Rid, start_year: *mut c_int, start_month: *mut c_int, start_day: *mut c_int, end_year: *mut c_int, end_month: *mut c_int, end_day: *mut c_int) -> c_int;
+    /// No range any more: the field shows its placeholder.
+    pub fn Rdate_picker_clear_selection(date_picker: Rid);
+    /// The range as instants of the time zone of the picker: the first
+    /// instant of the first day, and the first instant of the day after the
+    /// last one (an end excluded, so that the range holds its last day whole).
+    /// R_FALSE (and zeros) when there is no range.
+    pub fn Rdate_picker_get_selection_instants(date_picker: Rid, start_utc: *mut f64, end_utc: *mut f64) -> c_int;
+    pub fn Rdate_picker_set_selection_callback(date_picker: Rid, callback: RDateSelectionCallback, user_data: *mut c_void);
+    /// The months the calendar shows side by side, 1 to 3; 0 (default): 2 for a range, 1 for a date. Months="2" in XML.
+    pub fn Rdate_picker_set_month_count(date_picker: Rid, months: c_int);
+    /// The months the calendar shows (the default resolved).
+    pub fn Rdate_picker_get_month_count(date_picker: Rid) -> c_int;
+    /// The fewest and the most days a range chosen by the user can have,
+    /// both ends counted (2 days = 1 night); 0: no limit. The days that would
+    /// break them cannot be clicked as the second end. MinDays, MaxDays in XML.
+    pub fn Rdate_picker_set_selection_limits(date_picker: Rid, min_days: c_int, max_days: c_int);
+    /// Shown, dimmed, while a range picker has no range; NULL: "Start date – End date" (Raven.DateRangePlaceholder).
+    pub fn Rdate_picker_set_placeholder(date_picker: Rid, text: *const c_char);
+    /// Adds a preset to the column at the left of the calendar: a click
+    /// chooses its range at once. Presets="Today|Yesterday|Last7Days|Last30Days|ThisMonth|LastMonth"
+    /// in XML adds those computed from the day they are used (their names: Raven.DatePresetToday...).
+    pub fn Rdate_picker_add_preset(date_picker: Rid, label: *const c_char, start_year: c_int, start_month: c_int, start_day: c_int, end_year: c_int, end_month: c_int, end_day: c_int);
+    pub fn Rdate_picker_clear_presets(date_picker: Rid);
+    pub fn Rdate_picker_get_preset_count(date_picker: Rid) -> c_int;
+    pub fn Rtime_picker_set_time(time_picker: Rid, hour: c_int, minute: c_int, second: c_int);
+    pub fn Rtime_picker_get_time(time_picker: Rid, hour: *mut c_int, minute: *mut c_int, second: *mut c_int);
+    pub fn Rtime_picker_set_seconds_visible(time_picker: Rid, visible: c_int);
+    /// Step of the minutes for the arrows and the wheel (default 1).
+    pub fn Rtime_picker_set_minute_step(time_picker: Rid, step: c_int);
+    pub fn Rtime_picker_set_changed_callback(time_picker: Rid, callback: RTimeChangedCallback, user_data: *mut c_void);
+    /// 12 or 24 hours for this picker; R_CLOCK_AUTO (default): the clock of the locale. Clock="Auto|12|24" in XML.
+    pub fn Rtime_picker_set_clock(time_picker: Rid, clock: RClock);
+    pub fn Rtime_picker_get_clock(time_picker: Rid) -> RClock;
+    /// The time as the field shows it: "3:05 PM", "15:05", with the zone when it is shown (valid until the next call).
+    pub fn Rtime_picker_get_text(time_picker: Rid) -> *const c_char;
+    /// The time zone of the time ("America/New_York", see
+    /// Rtimezone_is_valid); NULL or "" (default): the zone of the system. An
+    /// unknown zone is refused. TimeZone="..." in XML.
+    pub fn Rtime_picker_set_time_zone(time_picker: Rid, zone: *const c_char);
+    /// The zone set, "" for none.
+    pub fn Rtime_picker_get_time_zone(time_picker: Rid) -> *const c_char;
+    /// Writes the zone after the time ("EST", "CET", "UTC+3"). ShowTimeZone="true" in XML.
+    pub fn Rtime_picker_set_time_zone_visible(time_picker: Rid, visible: c_int);
+    /// The day of the time, for its zone (month 1 to 12); year 0: today (default). Date="YYYY-MM-DD" in XML.
+    pub fn Rtime_picker_set_date(time_picker: Rid, year: c_int, month: c_int, day: c_int);
+    pub fn Rtime_picker_get_date(time_picker: Rid, year: *mut c_int, month: *mut c_int, day: *mut c_int);
+    /// Shows an instant (seconds since 1970, UTC) in the zone of the picker: its day and its time.
+    pub fn Rtime_picker_set_instant(time_picker: Rid, utc: f64);
+    /// The instant the day and the time are in the zone. A time the
+    /// clocks skipped is moved forward, a time they repeated is the first
+    /// (see Rtimezone_from_local).
+    pub fn Rtime_picker_get_instant(time_picker: Rid) -> f64;
+    /// Shows a message for `seconds` (0 or less: until Rtoast_hide), with the kind and button set now.
+    pub fn Rtoast_show(toast: Rid, text: *const c_char, seconds: f64);
+    /// Same, with a kind of its own (the kind set by Rtoast_set_kind is left as it is).
+    pub fn Rtoast_show_kind(toast: Rid, text: *const c_char, kind: RToastKind, seconds: f64);
+    /// Hides the newest message shown; the next one waiting comes.
+    pub fn Rtoast_hide(toast: Rid);
+    /// Hides every message, and forgets those waiting.
+    pub fn Rtoast_clear(toast: Rid);
+    pub fn Rtoast_is_shown(toast: Rid) -> c_int;
+    /// Returns: The messages shown and waiting.
+    pub fn Rtoast_get_count(toast: Rid) -> c_int;
+    /// Returns: The newest message shown (the last one, once hidden; the clicked one in the action callback).
+    pub fn Rtoast_get_text(toast: Rid) -> *const c_char;
+    pub fn Rtoast_set_queue(toast: Rid, queue: RToastQueue);
+    pub fn Rtoast_get_queue(toast: Rid) -> RToastQueue;
+    /// How many messages a R_TOAST_STACK shows at once (default 3).
+    pub fn Rtoast_set_max_visible(toast: Rid, count: c_int);
+    /// The kind of the next messages (and of the message shown, with R_TOAST_REPLACE).
+    pub fn Rtoast_set_kind(toast: Rid, kind: RToastKind);
+    /// A button at the end of the next messages ("Undo"); NULL or "" removes it.
+    pub fn Rtoast_set_action_text(toast: Rid, text: *const c_char);
+    pub fn Rtoast_set_action_callback(toast: Rid, callback: RToastCallback, user_data: *mut c_void);
+    /// Replaces the items: their texts separated by '|'.
+    pub fn Rbreadcrumb_set_items(breadcrumb: Rid, items: *const c_char);
+    /// Returns: The index of the new item, at the end.
+    pub fn Rbreadcrumb_add_item(breadcrumb: Rid, text: *const c_char) -> c_int;
+    /// Keeps the first `count` items: Rbreadcrumb_truncate(b, index + 1) goes back to the item clicked.
+    pub fn Rbreadcrumb_truncate(breadcrumb: Rid, count: c_int);
+    pub fn Rbreadcrumb_get_item_count(breadcrumb: Rid) -> c_int;
+    pub fn Rbreadcrumb_get_item_text(breadcrumb: Rid, index: c_int) -> *const c_char;
+    pub fn Rbreadcrumb_set_clicked_callback(breadcrumb: Rid, callback: RBreadcrumbCallback, user_data: *mut c_void);
+    /// The score, from 0 to the number of stars.
+    pub fn Rrating_set_value(rating: Rid, value: f32);
+    pub fn Rrating_get_value(rating: Rid) -> f32;
+    /// Number of stars (default 5, at most 20).
+    pub fn Rrating_set_max(rating: Rid, max: c_int);
+    pub fn Rrating_get_max(rating: Rid) -> c_int;
+    /// Half stars can be chosen (a whole star by default).
+    pub fn Rrating_set_allow_half(rating: Rid, allow: c_int);
+    /// Shown only, the user cannot change it.
+    pub fn Rrating_set_read_only(rating: Rid, read_only: c_int);
+    /// Size of a star (default 18).
+    pub fn Rrating_set_star_size(rating: Rid, size: f32);
+    pub fn Rrating_set_changed_callback(rating: Rid, callback: RRatingChangedCallback, user_data: *mut c_void);
+    pub fn Rpagination_set_page_count(pagination: Rid, count: c_int);
+    pub fn Rpagination_get_page_count(pagination: Rid) -> c_int;
+    pub fn Rpagination_set_page(pagination: Rid, page: c_int);
+    pub fn Rpagination_get_page(pagination: Rid) -> c_int;
+    /// Page numbers shown around the current one (default 1).
+    pub fn Rpagination_set_siblings(pagination: Rid, siblings: c_int);
+    pub fn Rpagination_set_changed_callback(pagination: Rid, callback: RPageChangedCallback, user_data: *mut c_void);
+    pub fn Rplot_set_title(plot: Rid, title: *const c_char);
+    pub fn Rplot_get_title(plot: Rid) -> *const c_char;
+    /// Adds a series (its name in the legend; NULL or "": not in the legend). Returns its index.
+    pub fn Rplot_add_series(plot: Rid, name: *const c_char) -> c_int;
+    pub fn Rplot_remove_series(plot: Rid, series: c_int);
+    /// Removes every series and every drag line.
+    pub fn Rplot_clear(plot: Rid);
+    pub fn Rplot_get_series_count(plot: Rid) -> c_int;
+    pub fn Rplot_set_series_name(plot: Rid, series: c_int, name: *const c_char);
+    pub fn Rplot_get_series_name(plot: Rid, series: c_int) -> *const c_char;
+    /// Replaces the points of a series with `count` points, copied.
+    /// x The X of the points, or NULL: 0, 1, 2...
+    /// y The Y of the points. NaN leaves a gap in the line.
+    pub fn Rplot_set_series_data(plot: Rid, series: c_int, x: *const f64, y: *const f64, count: c_int);
+    /// Adds points after those of a series (x NULL: numbered after the last one).
+    pub fn Rplot_append_series_data(plot: Rid, series: c_int, x: *const f64, y: *const f64, count: c_int);
+    /// Adds one point after those of a series.
+    pub fn Rplot_add_point(plot: Rid, series: c_int, x: f64, y: f64);
+    pub fn Rplot_clear_series_data(plot: Rid, series: c_int);
+    pub fn Rplot_get_point_count(plot: Rid, series: c_int) -> c_int;
+    /// One point of a series. Returns R_FALSE when there is no such point.
+    pub fn Rplot_get_point(plot: Rid, series: c_int, index: c_int, x: *mut f64, y: *mut f64) -> c_int;
+    /// Keeps only the last `max` points of a series, for data that streams in (0: all of them, the default).
+    pub fn Rplot_set_series_max_points(plot: Rid, series: c_int, max: c_int);
+    /// The color of a series (by default the next one of a palette of ten).
+    pub fn Rplot_set_series_color(plot: Rid, series: c_int, r: f32, g: f32, b: f32, a: f32);
+    /// How the line is drawn and how wide (default solid, 1.75; width 0 keeps the width).
+    pub fn Rplot_set_series_line(plot: Rid, series: c_int, line: RPlotLine, width: f32);
+    /// The mark on each point and its radius (default none, 4; size 0 keeps the size).
+    pub fn Rplot_set_series_marker(plot: Rid, series: c_int, marker: RPlotMarker, size: f32);
+    /// Filled markers (the default) or only their outline.
+    pub fn Rplot_set_series_marker_filled(plot: Rid, series: c_int, filled: c_int);
+    /// Draws the line in steps: along at the height of a point, then up or down to the next.
+    pub fn Rplot_set_series_step(plot: Rid, series: c_int, step: c_int);
+    /// Shades the area between the line and zero, at this opacity (0: none, the default).
+    pub fn Rplot_set_series_fill(plot: Rid, series: c_int, opacity: f32);
+    /// The axes a series is drawn against: R_PLOT_X or R_PLOT_X2, R_PLOT_Y or R_PLOT_Y2.
+    pub fn Rplot_set_series_axes(plot: Rid, series: c_int, x_axis: RPlotAxis, y_axis: RPlotAxis);
+    /// Shows or hides a series (the user does it with a click on its name in the legend).
+    pub fn Rplot_set_series_visible(plot: Rid, series: c_int, visible: c_int);
+    pub fn Rplot_is_series_visible(plot: Rid, series: c_int) -> c_int;
+    /// The name written along an axis.
+    pub fn Rplot_set_axis_label(plot: Rid, axis: RPlotAxis, label: *const c_char);
+    pub fn Rplot_get_axis_label(plot: Rid, axis: RPlotAxis) -> *const c_char;
+    pub fn Rplot_set_axis_scale(plot: Rid, axis: RPlotAxis, scale: RPlotScale);
+    pub fn Rplot_get_axis_scale(plot: Rid, axis: RPlotAxis) -> RPlotScale;
+    /// R_PLOT_SCALE_SYMLOG: the axis is linear from -threshold to threshold (default 1).
+    pub fn Rplot_set_axis_linear_threshold(plot: Rid, axis: RPlotAxis, threshold: f64);
+    /// Shows this range of an axis; the axis then stops following the data.
+    pub fn Rplot_set_axis_range(plot: Rid, axis: RPlotAxis, min: f64, max: f64);
+    /// The range an axis shows now (after the user moved or zoomed it).
+    pub fn Rplot_get_axis_range(plot: Rid, axis: RPlotAxis, min: *mut f64, max: *mut f64);
+    /// The axis is fitted to the data whenever it changes (the default, until the view is moved; a double click turns it on again).
+    pub fn Rplot_set_axis_auto_fit(plot: Rid, axis: RPlotAxis, auto_fit: c_int);
+    pub fn Rplot_is_axis_auto_fit(plot: Rid, axis: RPlotAxis) -> c_int;
+    /// How the labels of an axis are written: a printf format for one double ("%.1f s", "%g"), NULL: chosen from the ticks.
+    pub fn Rplot_set_axis_format(plot: Rid, axis: RPlotAxis, format: *const c_char);
+    /// 1: shown, 0: hidden, -1: R_PLOT_X and R_PLOT_Y always, the second axes when something uses them (the default).
+    pub fn Rplot_set_axis_visible(plot: Rid, axis: RPlotAxis, visible: c_int);
+    /// Lines across the data at the ticks of an axis (on for R_PLOT_X and R_PLOT_Y).
+    pub fn Rplot_set_axis_grid(plot: Rid, axis: RPlotAxis, grid: c_int);
+    /// The values grow the other way (to the left, or down).
+    pub fn Rplot_set_axis_inverted(plot: Rid, axis: RPlotAxis, inverted: c_int);
+    /// The user cannot move or zoom this axis (the application still can).
+    pub fn Rplot_set_axis_locked(plot: Rid, axis: RPlotAxis, locked: c_int);
+    /// Fits every axis that is not locked to the data, and has them follow it again (what a double click does).
+    pub fn Rplot_fit(plot: Rid);
+    /// Where the legend is (default R_PLOT_LEGEND_TOP_RIGHT).
+    pub fn Rplot_set_legend(plot: Rid, legend: RPlotLegend);
+    /// Lines across the data through the pointer.
+    pub fn Rplot_set_crosshair(plot: Rid, crosshair: c_int);
+    /// The coordinates of the pointer in a corner of the data (on by default).
+    pub fn Rplot_set_mouse_text(plot: Rid, shown: c_int);
+    /// The values of the point under the pointer, written next to it (on by default).
+    pub fn Rplot_set_tooltips(plot: Rid, shown: c_int);
+    /// Where the pointer is, in the units of R_PLOT_X and R_PLOT_Y. Returns R_TRUE when it is over the data.
+    pub fn Rplot_get_mouse_position(plot: Rid, x: *mut f64, y: *mut f64) -> c_int;
+    /// Where a point of the data (R_PLOT_X, R_PLOT_Y) is in the widget, in logical units from its corner.
+    pub fn Rplot_data_to_point(plot: Rid, x: f64, y: f64, point_x: *mut f32, point_y: *mut f32);
+    /// The data (R_PLOT_X, R_PLOT_Y) at a point of the widget, in logical units from its corner.
+    pub fn Rplot_point_to_data(plot: Rid, point_x: f32, point_y: f32, x: *mut f64, y: *mut f64);
+    /// Adds a line across the data that the user drags: vertical at an X
+    /// (axis R_PLOT_X or R_PLOT_X2), horizontal at a Y (R_PLOT_Y or R_PLOT_Y2).
+    /// Its value is written on it, after `label` (may be NULL). Returns its index.
+    pub fn Rplot_add_drag_line(plot: Rid, axis: RPlotAxis, value: f64, label: *const c_char) -> c_int;
+    pub fn Rplot_remove_drag_line(plot: Rid, line: c_int);
+    pub fn Rplot_get_drag_line_count(plot: Rid) -> c_int;
+    pub fn Rplot_set_drag_line_value(plot: Rid, line: c_int, value: f64);
+    pub fn Rplot_get_drag_line_value(plot: Rid, line: c_int) -> f64;
+    /// The color of a drag line (by default the accent of the theme).
+    pub fn Rplot_set_drag_line_color(plot: Rid, line: c_int, r: f32, g: f32, b: f32, a: f32);
+    pub fn Rplot_set_view_changed_callback(plot: Rid, callback: RPlotViewCallback, user_data: *mut c_void);
+    pub fn Rplot_set_drag_line_callback(plot: Rid, callback: RPlotDragLineCallback, user_data: *mut c_void);
+    pub fn Rplot_set_series_toggled_callback(plot: Rid, callback: RPlotSeriesCallback, user_data: *mut c_void);
+    /// A chart of a kind (Rwidget_create(R_WIDGET_CHART) makes a pie).
+    pub fn Rchart_create(kind: RChartKind) -> Rid;
+    pub fn Rchart_set_kind(chart: Rid, kind: RChartKind);
+    pub fn Rchart_get_kind(chart: Rid) -> RChartKind;
+    /// The title over a pie, a donut or a heatmap, under the value of a gauge (a sparkline only tells it to screen readers).
+    pub fn Rchart_set_title(chart: Rid, title: *const c_char);
+    pub fn Rchart_get_title(chart: Rid) -> *const c_char;
+    /// How the values are written (the gauge, the middle of a donut, what
+    /// the pointer shows): a printf format for one double with its unit, "%.0f%%",
+    /// "$%.2f". NULL: whole numbers as they are, others with up to two decimals.
+    pub fn Rchart_set_format(chart: Rid, format: *const c_char);
+    /// The color of the arc of a gauge outside any band, and of the line of a sparkline (default: the accent).
+    pub fn Rchart_set_color(chart: Rid, r: f32, g: f32, b: f32, a: f32);
+    /// The legend: the slices beside a pie or a donut, the scale of colors under a heatmap (shown by default).
+    pub fn Rchart_set_legend(chart: Rid, shown: c_int);
+    /// Removes the slices, the bands, the grid and the values.
+    pub fn Rchart_clear(chart: Rid);
+    /// What is under the pointer: a slice, a point of a sparkline, or a
+    /// cell of a heatmap as row * columns + column; -1 for nothing.
+    pub fn Rchart_get_hovered(chart: Rid) -> c_int;
+    /// Adds a slice (a value of 0 or more). Returns its index, -1 when the value is not valid.
+    pub fn Rchart_add_slice(chart: Rid, label: *const c_char, value: f64) -> c_int;
+    pub fn Rchart_remove_slice(chart: Rid, slice: c_int);
+    pub fn Rchart_get_slice_count(chart: Rid) -> c_int;
+    pub fn Rchart_set_slice_value(chart: Rid, slice: c_int, value: f64);
+    pub fn Rchart_get_slice_value(chart: Rid, slice: c_int) -> f64;
+    pub fn Rchart_set_slice_label(chart: Rid, slice: c_int, label: *const c_char);
+    pub fn Rchart_get_slice_label(chart: Rid, slice: c_int) -> *const c_char;
+    /// The color of a slice; an alpha of 0 gives it back its color of the palette.
+    pub fn Rchart_set_slice_color(chart: Rid, slice: c_int, r: f32, g: f32, b: f32, a: f32);
+    /// The sum of the values of the slices.
+    pub fn Rchart_get_total(chart: Rid) -> f64;
+    /// The slice lifted as selected, or -1 for none (the user selects one with a click).
+    pub fn Rchart_set_selected(chart: Rid, slice: c_int);
+    pub fn Rchart_get_selected(chart: Rid) -> c_int;
+    /// The hole of a donut, as a part of its radius, from 0.2 to 0.9 (default 0.62).
+    pub fn Rchart_set_hole(chart: Rid, ratio: f32);
+    /// What the middle of a donut shows when the pointer is not over a
+    /// slice: `text` in large (NULL or "": the total) over `caption` in small
+    /// (NULL or "": none).
+    pub fn Rchart_set_center_text(chart: Rid, text: *const c_char, caption: *const c_char);
+    pub fn Rchart_set_slice_clicked_callback(chart: Rid, callback: RChartSliceCallback, user_data: *mut c_void);
+    /// The range of a gauge (default 0 to 100), and a fixed range for the
+    /// colors of a heatmap and the height of a sparkline, which otherwise follow
+    /// their values. min == max goes back to these defaults.
+    pub fn Rchart_set_range(chart: Rid, min: f64, max: f64);
+    /// The range in use now (a gauge's, or the one of the values of a heatmap or a sparkline).
+    pub fn Rchart_get_range(chart: Rid, min: *mut f64, max: *mut f64);
+    /// The value of a gauge, kept within its range when drawn.
+    pub fn Rchart_set_value(chart: Rid, value: f64);
+    pub fn Rchart_get_value(chart: Rid) -> f64;
+    /// Colors a part of the range of a gauge (an alpha of 0: the success,
+    /// warning and danger colors of the theme, one after the other). The arc
+    /// takes the color of the band its value is in. Returns the index of the band.
+    pub fn Rchart_add_band(chart: Rid, from: f64, to: f64, r: f32, g: f32, b: f32, a: f32) -> c_int;
+    pub fn Rchart_clear_bands(chart: Rid);
+    pub fn Rchart_get_band_count(chart: Rid) -> c_int;
+    /// The cells of a heatmap: `rows` x `columns` values, row after row,
+    /// copied (NULL: all 0). NaN leaves a cell empty.
+    pub fn Rchart_set_grid(chart: Rid, rows: c_int, columns: c_int, values: *const f32);
+    pub fn Rchart_get_row_count(chart: Rid) -> c_int;
+    pub fn Rchart_get_column_count(chart: Rid) -> c_int;
+    pub fn Rchart_set_cell(chart: Rid, row: c_int, column: c_int, value: f32);
+    pub fn Rchart_get_cell(chart: Rid, row: c_int, column: c_int) -> f32;
+    /// The names of the rows, separated by '|': "Mon|Tue|Wed" (shown at their left).
+    pub fn Rchart_set_row_labels(chart: Rid, labels: *const c_char);
+    /// The names of the columns, separated by '|' (shown over them, as many as fit).
+    pub fn Rchart_set_column_labels(chart: Rid, labels: *const c_char);
+    /// The name of a row or of a column, "" when it has none.
+    pub fn Rchart_get_row_label(chart: Rid, row: c_int) -> *const c_char;
+    pub fn Rchart_get_column_label(chart: Rid, column: c_int) -> *const c_char;
+    /// The colors of the lowest and of the highest values of a heatmap (default: a tint of the accent, the accent).
+    pub fn Rchart_set_color_scale(chart: Rid, low_r: f32, low_g: f32, low_b: f32, low_a: f32, high_r: f32, high_g: f32, high_b: f32, high_a: f32);
+    pub fn Rchart_set_cell_clicked_callback(chart: Rid, callback: RChartCellCallback, user_data: *mut c_void);
+    /// The values of a sparkline, copied. NaN leaves a gap.
+    pub fn Rchart_set_values(chart: Rid, values: *const f32, count: c_int);
+    /// Adds a value after the others, for live data; only the last `max_count` are kept (0: all of them).
+    pub fn Rchart_push_value(chart: Rid, value: f32, max_count: c_int);
+    pub fn Rchart_get_value_count(chart: Rid) -> c_int;
+    pub fn Rchart_get_value_at(chart: Rid, index: c_int) -> f32;
+    /// Shades the area under the line of a sparkline (on by default).
+    pub fn Rchart_set_fill(chart: Rid, fill: c_int);
+    /// A dot on the last value of a sparkline (on by default).
+    pub fn Rchart_set_marker(chart: Rid, shown: c_int);
+    /// R_TRUE when PDFium can be loaded (it is, the first time this is asked).
+    pub fn Rpdf_is_available() -> c_int;
+    /// Shows a PDF file. `password` may be NULL. Returns R_FALSE when it
+    /// cannot: Rpdf_view_get_status tells why (a password is needed, not a
+    /// PDF, no PDFium). The view then shows that instead of pages.
+    pub fn Rpdf_view_load_file(view: Rid, path: *const c_char, password: *const c_char) -> c_int;
+    /// Same as Rpdf_view_load_file, from bytes in memory (copied).
+    pub fn Rpdf_view_load_memory(view: Rid, data: *const c_char, data_size: usize, password: *const c_char) -> c_int;
+    /// Closes the document: the view is empty.
+    pub fn Rpdf_view_close(view: Rid);
+    pub fn Rpdf_view_get_status(view: Rid) -> RPdfStatus;
+    pub fn Rpdf_view_get_page_count(view: Rid) -> c_int;
+    /// Size of a page in points (1/72 inch), as it is shown (its rotation applied).
+    pub fn Rpdf_view_get_page_size(view: Rid, page: c_int, width: *mut f32, height: *mut f32);
+    /// Scrolls to the top of a page; it becomes the current page.
+    pub fn Rpdf_view_set_page(view: Rid, page: c_int);
+    /// The current page: the one a third down the view.
+    pub fn Rpdf_view_get_page(view: Rid) -> c_int;
+    /// A zoom of its own (1: the printed size): the fit becomes R_PDF_FIT_NONE.
+    pub fn Rpdf_view_set_zoom(view: Rid, zoom: f32);
+    /// The zoom the pages show at, the one a fit gives included.
+    pub fn Rpdf_view_get_zoom(view: Rid) -> f32;
+    pub fn Rpdf_view_set_fit(view: Rid, fit: RPdfFit);
+    pub fn Rpdf_view_get_fit(view: Rid) -> RPdfFit;
+    /// The title of the document (its information), "" when it has none.
+    pub fn Rpdf_view_get_title(view: Rid) -> *const c_char;
+    /// The text of a page (UTF-8), to search it or copy it. Valid until
+    /// the next call for this view.
+    pub fn Rpdf_view_get_page_text(view: Rid, page: c_int) -> *const c_char;
+    pub fn Rpdf_view_set_page_changed_callback(view: Rid, callback: RPdfPageChangedCallback, user_data: *mut c_void);
+    pub fn Rcarousel_create() -> Rid;
+    /// Shows a page, gliding to it when `animated` (and the animations
+    /// are on), at once otherwise. The page changed callback is not called.
+    pub fn Rcarousel_set_page(carousel: Rid, page: c_int, animated: c_int);
+    /// The page shown, -1 when the carousel has none.
+    pub fn Rcarousel_get_page(carousel: Rid) -> c_int;
+    /// Its children.
+    pub fn Rcarousel_get_page_count(carousel: Rid) -> c_int;
+    /// Glides to the next / previous page; nothing at the last / first one unless it loops.
+    pub fn Rcarousel_next(carousel: Rid);
+    pub fn Rcarousel_prev(carousel: Rid);
+    /// R_TRUE: after the last page comes the first one, and before the first the last (default R_FALSE).
+    pub fn Rcarousel_set_loop(carousel: Rid, loop_: c_int);
+    pub fn Rcarousel_get_loop(carousel: Rid) -> c_int;
+    /// Goes to the next page by itself every `seconds` (0: never, the
+    /// default); after the last page it comes back to the first. It waits
+    /// while the pointer is on the carousel, while the pages are dragged and
+    /// while the keyboard is in it; a page chosen by the user starts the
+    /// interval again.
+    pub fn Rcarousel_set_autoplay(carousel: Rid, seconds: f64);
+    pub fn Rcarousel_get_autoplay(carousel: Rid) -> f64;
+    /// The dots along the bottom edge (the right edge when vertical), one per page (default R_TRUE).
+    pub fn Rcarousel_set_indicators_visible(carousel: Rid, visible: c_int);
+    pub fn Rcarousel_get_indicators_visible(carousel: Rid) -> c_int;
+    /// The previous / next buttons shown while the pointer is on the carousel (default R_TRUE).
+    pub fn Rcarousel_set_arrows_visible(carousel: Rid, visible: c_int);
+    pub fn Rcarousel_get_arrows_visible(carousel: Rid) -> c_int;
+    /// R_HORIZONTAL: the pages side by side (default); R_VERTICAL: one above the other.
+    pub fn Rcarousel_set_orientation(carousel: Rid, orientation: ROrientation);
+    pub fn Rcarousel_get_orientation(carousel: Rid) -> ROrientation;
+    pub fn Rcarousel_set_page_changed_callback(carousel: Rid, callback: RCarouselPageChangedCallback, user_data: *mut c_void);
+    /// Prints the document shown (see Rpdf_print); the job is named after its title.
+    pub fn Rpdf_view_print(view: Rid, desc: *const RPdfPrintDesc) -> c_int;
+    pub fn Rmap_view_create() -> Rid;
+    /// Centers the map on a place. The latitude is held within +/-85.0511; the longitude wraps.
+    pub fn Rmap_view_set_center(map: Rid, latitude: f64, longitude: f64);
+    /// The place at the middle of the map (longitude from -180 to 180).
+    pub fn Rmap_view_get_center(map: Rid, latitude: *mut f64, longitude: *mut f64);
+    /// The zoom: 0 shows the whole world in one tile, each step doubles the scale. Fractions are allowed.
+    pub fn Rmap_view_set_zoom(map: Rid, zoom: f64);
+    pub fn Rmap_view_get_zoom(map: Rid) -> f64;
+    /// The zooms the user can reach (default 0 to 19, at most 0 to 24). Tiles are asked for at whole zooms of this range.
+    pub fn Rmap_view_set_zoom_range(map: Rid, min_zoom: f64, max_zoom: f64);
+    pub fn Rmap_view_get_zoom_range(map: Rid, min_zoom: *mut f64, max_zoom: *mut f64);
+    /// Glides to a place and a zoom (at once when animations are off).
+    pub fn Rmap_view_animate_to(map: Rid, latitude: f64, longitude: f64, zoom: f64);
+    /// The place at a point of the widget.
+    pub fn Rmap_view_screen_to_latlon(map: Rid, x: f32, y: f32, latitude: *mut f64, longitude: *mut f64);
+    /// Where a place is in the widget (of the copies of the world side by side, the one nearest the middle).
+    pub fn Rmap_view_latlon_to_screen(map: Rid, latitude: f64, longitude: f64, x: *mut f32, y: *mut f32);
+    /// Called once for each tile the map needs. Answer with
+    /// Rmap_view_set_tile, Rmap_view_set_tile_data or Rmap_view_set_tile_failed,
+    /// at once or later. Setting it forgets the tiles of the previous source.
+    pub fn Rmap_view_set_tile_callback(map: Rid, callback: RMapTileCallback, user_data: *mut c_void);
+    /// Called when a tile asked for and not answered yet is no longer wanted (the user went elsewhere). Optional.
+    pub fn Rmap_view_set_tile_cancel_callback(map: Rid, callback: RMapTileCallback, user_data: *mut c_void);
+    /// The pixels of a tile: `width` x `height` RGBA8, tightly packed
+    /// (they are copied; any size, shown at the tile size). Thread-safe: from
+    /// another thread it is applied on the UI thread during the next frame.
+    pub fn Rmap_view_set_tile(map: Rid, z: c_int, x: c_int, y: c_int, rgba: *const u8, width: c_int, height: c_int);
+    /// A tile as the bytes of an image file (PNG, JPEG...), decoded on the calling thread. Thread-safe.
+    pub fn Rmap_view_set_tile_data(map: Rid, z: c_int, x: c_int, y: c_int, data: *const c_void, data_size: usize);
+    /// There is no such tile: the coarser one stays shown in its place. Thread-safe.
+    pub fn Rmap_view_set_tile_failed(map: Rid, z: c_int, x: c_int, y: c_int);
+    /// Reads the tiles from files instead of asking for them: a path
+    /// where {z}, {x} and {y} are replaced ({-y}: the row counted from the
+    /// south, as in TMS and MBTiles). The files are read and decoded on a
+    /// worker thread; a missing file is a tile that failed. NULL or "": the
+    /// tile callback again. Local files only.
+    pub fn Rmap_view_set_tile_path(map: Rid, path_template: *const c_char);
+    pub fn Rmap_view_get_tile_path(map: Rid) -> *const c_char;
+    /// Logical size of a tile at a whole zoom (default 256, from 16 to 1024): larger tiles show the map larger.
+    pub fn Rmap_view_set_tile_size(map: Rid, size: c_int);
+    pub fn Rmap_view_get_tile_size(map: Rid) -> c_int;
+    /// Memory the decoded tiles may take, in bytes (default 64 MiB). The tiles on screen are always kept.
+    pub fn Rmap_view_set_cache_size(map: Rid, bytes: usize);
+    /// Memory the decoded tiles take now, in bytes.
+    pub fn Rmap_view_get_cache_usage(map: Rid) -> usize;
+    /// Forgets every tile (they are asked for again): the tiles of the source changed.
+    pub fn Rmap_view_clear_tiles(map: Rid);
+    pub fn Rmap_view_get_tile_state(map: Rid, z: c_int, x: c_int, y: c_int) -> RMapTileState;
+    /// Adds a pin at a place, with a label written next to it (may be NULL). Returns its id (from 1), or -1.
+    pub fn Rmap_view_add_marker(map: Rid, latitude: f64, longitude: f64, label: *const c_char) -> c_int;
+    pub fn Rmap_view_remove_marker(map: Rid, marker: c_int);
+    pub fn Rmap_view_clear_markers(map: Rid);
+    pub fn Rmap_view_get_marker_count(map: Rid) -> c_int;
+    pub fn Rmap_view_set_marker_position(map: Rid, marker: c_int, latitude: f64, longitude: f64);
+    pub fn Rmap_view_set_marker_label(map: Rid, marker: c_int, label: *const c_char);
+    /// The color of a pin (by default the accent of the theme).
+    pub fn Rmap_view_set_marker_color(map: Rid, marker: c_int, r: f32, g: f32, b: f32, a: f32);
+    pub fn Rmap_view_set_marker_clicked_callback(map: Rid, callback: RMapMarkerCallback, user_data: *mut c_void);
+    pub fn Rmap_view_set_view_changed_callback(map: Rid, callback: RMapViewCallback, user_data: *mut c_void);
+    /// A line written in the bottom right corner: the credit most tile
+    /// licences ask for, such as "(c) OpenStreetMap contributors". NULL or "": none.
+    pub fn Rmap_view_set_attribution(map: Rid, text: *const c_char);
+    pub fn Rmap_view_get_attribution(map: Rid) -> *const c_char;
+    /// Returns: R_TRUE when web views show pages here (the system has an engine Raven can embed, and Raven runs with a window system).
+    pub fn Rsystem_web_view_is_supported() -> c_int;
+    pub fn Rsystem_web_view_create() -> Rid;
+    /// Goes to an address ("https://...", "file:///...", "about:blank"). A file: address may read the files of its folder.
+    pub fn Rsystem_web_view_load_url(view: Rid, url: *const c_char);
+    /// Shows a file of the computer (an .html file, and what it refers to in its folder).
+    pub fn Rsystem_web_view_load_file(view: Rid, path: *const c_char);
+    /// Shows HTML given as text.
+    /// base_url Where the relative addresses of the text are looked
+    /// for ("file:///Users/me/app/pages/", "https://example.org/"), or NULL.
+    pub fn Rsystem_web_view_load_html(view: Rid, html: *const c_char, base_url: *const c_char);
+    pub fn Rsystem_web_view_reload(view: Rid);
+    pub fn Rsystem_web_view_stop(view: Rid);
+    pub fn Rsystem_web_view_go_back(view: Rid);
+    pub fn Rsystem_web_view_go_forward(view: Rid);
+    pub fn Rsystem_web_view_can_go_back(view: Rid) -> c_int;
+    pub fn Rsystem_web_view_can_go_forward(view: Rid) -> c_int;
+    /// Returns: The address of the page shown (the one asked for, where unsupported). Valid until it changes.
+    pub fn Rsystem_web_view_get_url(view: Rid) -> *const c_char;
+    /// Returns: The title of the page, "" when it has none. Valid until it changes.
+    pub fn Rsystem_web_view_get_title(view: Rid) -> *const c_char;
+    pub fn Rsystem_web_view_is_loading(view: Rid) -> c_int;
+    /// Returns: Why the last page could not be shown, or "" when all is well.
+    pub fn Rsystem_web_view_get_error(view: Rid) -> *const c_char;
+    /// Runs JavaScript in the page; the value of its last statement is
+    /// the result. If it is a promise, the result is what the promise
+    /// resolves to. The callback (may be NULL) always comes later, never
+    /// during this call.
+    pub fn Rsystem_web_view_run_javascript(view: Rid, script: *const c_char, callback: RSystemWebViewResultCallback, user_data: *mut c_void);
+    pub fn Rsystem_web_view_set_message_callback(view: Rid, callback: RSystemWebViewMessageCallback, user_data: *mut c_void);
+    /// Called when something happens in the page. The action of the
+    /// widget (Rwidget_set_action, OnChanged in XML) is fired as well each
+    /// time the address changes.
+    pub fn Rsystem_web_view_set_event_callback(view: Rid, callback: RSystemWebViewEventCallback, user_data: *mut c_void);
+    /// The view of the system, to go further than these functions:
+    /// a WKWebView* on macOS and iOS, an ICoreWebView2* on Windows (NULL
+    /// until WebView2 has made the view, a moment after it is created). NULL
+    /// where unsupported.
+    pub fn Rsystem_web_view_get_native_handle(view: Rid) -> *mut c_void;
+    /// Returns: R_TRUE when the system can play media here (the framework is there).
+    pub fn Rmedia_is_supported() -> c_int;
+    /// Returns: The framework that plays: "AVFoundation", "Media Foundation", "GStreamer"; "" where none.
+    pub fn Rmedia_get_backend_name() -> *const c_char;
+    /// A player with nothing loaded, for sound or for pictures drawn by the application.
+    pub fn Rmedia_player_create() -> Rid;
+    /// Stops and deletes a player made by Rmedia_player_create (the one of a VideoView goes with it).
+    pub fn Rmedia_player_destroy(player: Rid);
+    /// Returns: R_TRUE while the player exists (a sound of Rsound_play is gone once it ended).
+    pub fn Rmedia_player_is_valid(player: Rid) -> c_int;
+    /// Opens a file; it is then paused at its start (R_MEDIA_LOADING,
+    /// then R_MEDIA_PAUSED). What was loaded before is stopped.
+    /// Returns: R_FALSE when it cannot even be opened (the state is then R_MEDIA_ERROR).
+    pub fn Rmedia_player_load_file(player: Rid, path: *const c_char) -> c_int;
+    /// Opens an address ("https://...", "file:///..."), where the system streams it.
+    pub fn Rmedia_player_load_url(player: Rid, url: *const c_char) -> c_int;
+    /// Stops and lets go of what is loaded (R_MEDIA_EMPTY).
+    pub fn Rmedia_player_close(player: Rid);
+    /// Returns: The file or address loaded, "" when none.
+    pub fn Rmedia_player_get_source(player: Rid) -> *const c_char;
+    /// Plays. While it loads, it plays as soon as it can; at its end, it starts again.
+    pub fn Rmedia_player_play(player: Rid);
+    pub fn Rmedia_player_pause(player: Rid);
+    /// Pauses and goes back to the start.
+    pub fn Rmedia_player_stop(player: Rid);
+    /// Goes to a time, in seconds from the start (playing or paused, it stays so).
+    pub fn Rmedia_player_seek(player: Rid, seconds: f64);
+    pub fn Rmedia_player_get_state(player: Rid) -> RMediaState;
+    /// Returns: Seconds from the start.
+    pub fn Rmedia_player_get_position(player: Rid) -> f64;
+    /// Returns: Seconds; 0 while it loads, and for a live stream.
+    pub fn Rmedia_player_get_duration(player: Rid) -> f64;
+    /// Returns: R_TRUE when it has a picture; `width` and `height` (may be NULL) receive its size in pixels.
+    pub fn Rmedia_player_get_video_size(player: Rid, width: *mut c_int, height: *mut c_int) -> c_int;
+    pub fn Rmedia_player_has_audio(player: Rid) -> c_int;
+    /// Returns: Why it cannot be played, "" when all is well.
+    pub fn Rmedia_player_get_error(player: Rid) -> *const c_char;
+    /// The loudness, 0 (silent) to 1 (as recorded, the default).
+    pub fn Rmedia_player_set_volume(player: Rid, volume: f32);
+    pub fn Rmedia_player_get_volume(player: Rid) -> f32;
+    pub fn Rmedia_player_set_muted(player: Rid, muted: c_int);
+    pub fn Rmedia_player_is_muted(player: Rid) -> c_int;
+    /// R_TRUE: at its end it starts again (R_MEDIA_EVENT_ENDED is not sent).
+    pub fn Rmedia_player_set_loop(player: Rid, loop_: c_int);
+    pub fn Rmedia_player_get_loop(player: Rid) -> c_int;
+    /// The speed: 1 normal, 0.5 half, 2 twice (0.25 to 4; the sound follows where the system can).
+    pub fn Rmedia_player_set_rate(player: Rid, rate: f32);
+    pub fn Rmedia_player_get_rate(player: Rid) -> f32;
+    /// The picture of now, as a texture to draw (Rdraw_image, an
+    /// Image): brought up to date by this call, so call it each time you
+    /// draw, from the UI thread. The same texture all along, while the size of
+    /// the picture stays the same. R_INVALID_ID before the first picture.
+    pub fn Rmedia_player_get_texture(player: Rid) -> Rid;
+    /// Returns: The pictures taken from the stream since it was loaded (a measure of the frame rate, a test).
+    pub fn Rmedia_player_get_frame_count(player: Rid) -> c_int;
+    /// Called when the player changes; `player` is the player itself, even for the player of a VideoView.
+    pub fn Rmedia_player_set_event_callback(player: Rid, callback: RMediaEventCallback, user_data: *mut c_void);
+    /// Plays a sound once, for the interface (a click, a chime), and
+    /// forgets it: the player it makes deletes itself at the end, or on an
+    /// error. Several play at once.
+    /// volume 0 to 1.
+    /// Returns: That player, valid until the sound ends (to stop it sooner);
+    /// R_INVALID_ID when it cannot be played.
+    pub fn Rsound_play(path: *const c_char, volume: f32) -> Rid;
+    /// Stops every sound of Rsound_play.
+    pub fn Rsound_stop_all();
+    /// VideoView: the picture of a media player, fitted in the widget as an
+    /// Image (Rvideo_view_set_stretch), with controls over it when asked:
+    /// play / pause, the time, a bar to go anywhere in it, the sound and its
+    /// loudness, and full screen when the application handles it. The
+    /// keyboard: Space or K plays and pauses, Left / Right go 5 seconds back
+    /// and forth, Home / End to the start and the end, Up / Down change the
+    /// loudness, M turns the sound off and on. A sound without picture shows
+    /// its name. Where media cannot be played (Rmedia_is_supported) it shows
+    /// why.
+    ///
+    /// The action of the widget (Rwidget_set_action, OnChanged in XML) is
+    /// fired each time its state changes.
+    pub fn Rvideo_view_create() -> Rid;
+    /// Returns: Its player, for every Rmedia_player_* function (they also take the VideoView itself).
+    pub fn Rvideo_view_get_player(view: Rid) -> Rid;
+    /// Shortcuts for Rmedia_player_load_file / _load_url on its player; with AutoPlay, it plays.
+    pub fn Rvideo_view_load_file(view: Rid, path: *const c_char) -> c_int;
+    pub fn Rvideo_view_load_url(view: Rid, url: *const c_char) -> c_int;
+    /// R_TRUE: what is loaded plays at once (XML AutoPlay). Default R_FALSE.
+    pub fn Rvideo_view_set_autoplay(view: Rid, autoplay: c_int);
+    pub fn Rvideo_view_get_autoplay(view: Rid) -> c_int;
+    /// How the picture fills the widget, as an Image: R_STRETCH_FIT (the default) keeps all of it.
+    pub fn Rvideo_view_set_stretch(view: Rid, stretch: RStretch);
+    pub fn Rvideo_view_get_stretch(view: Rid) -> RStretch;
+    /// R_TRUE shows the controls over the bottom of the picture (XML
+    /// Controls): always while it does not play, while the pointer moves
+    /// over it or the keyboard uses them; they hide 3 seconds after. Default R_FALSE.
+    pub fn Rvideo_view_set_controls(view: Rid, shown: c_int);
+    pub fn Rvideo_view_get_controls(view: Rid) -> c_int;
+    /// Returns: R_TRUE while the controls are shown (they hide while it plays).
+    pub fn Rvideo_view_are_controls_visible(view: Rid) -> c_int;
+    /// The controls get a full screen button, which calls this with
+    /// the state asked for: the application gives the view the room (hides
+    /// what is around it, makes its window fill the screen) and the button
+    /// shows the way back. NULL removes the button.
+    pub fn Rvideo_view_set_fullscreen_callback(view: Rid, callback: RVideoViewFullscreenCallback, user_data: *mut c_void);
+    /// The state the button shows (also set by its clicks).
+    pub fn Rvideo_view_set_fullscreen(view: Rid, fullscreen: c_int);
+    pub fn Rvideo_view_is_fullscreen(view: Rid) -> c_int;
+    pub fn Rpdf_document_create() -> Rid;
+    pub fn Rpdf_document_delete(document: Rid);
+    /// The information of the document, shown by readers (the title in their window).
+    pub fn Rpdf_document_set_title(document: Rid, title: *const c_char);
+    pub fn Rpdf_document_set_author(document: Rid, author: *const c_char);
+    pub fn Rpdf_document_set_subject(document: Rid, subject: *const c_char);
+    /// Adds a page of a size in points; drawing goes to it. Returns its index, -1 for an invalid size.
+    pub fn Rpdf_document_add_page(document: Rid, width: f32, height: f32) -> c_int;
+    pub fn Rpdf_document_get_page_count(document: Rid) -> c_int;
+    pub fn Rpdf_document_set_fill_color(document: Rid, r: f32, g: f32, b: f32, a: f32);
+    pub fn Rpdf_document_set_stroke_color(document: Rid, r: f32, g: f32, b: f32, a: f32);
+    /// Width of the lines and outlines, in points (default 1).
+    pub fn Rpdf_document_set_line_width(document: Rid, width: f32);
+    /// A rectangle, its corners rounded by `radius`; `paint` is a bitmask of RPdfPaint.
+    pub fn Rpdf_document_draw_rect(document: Rid, x: f32, y: f32, width: f32, height: f32, radius: f32, paint: u32);
+    /// The ellipse inside a rectangle.
+    pub fn Rpdf_document_draw_ellipse(document: Rid, x: f32, y: f32, width: f32, height: f32, paint: u32);
+    /// A line in the stroke color.
+    pub fn Rpdf_document_draw_line(document: Rid, x1: f32, y1: f32, x2: f32, y2: f32);
+    /// Adds a TrueType font (.ttf) to the document (the data is
+    /// copied, and embedded in the file). Returns its number for
+    /// Rpdf_document_set_font, -1 when it is not a TrueType font.
+    pub fn Rpdf_document_add_font(document: Rid, data: *const c_char, data_size: usize) -> c_int;
+    pub fn Rpdf_document_add_font_from_file(document: Rid, path: *const c_char) -> c_int;
+    /// The font of the text drawn next: an RPdfFont or a number of Rpdf_document_add_font, a size in points, a bitmask of RPdfTextStyle.
+    pub fn Rpdf_document_set_font(document: Rid, font: c_int, size: f32, style: u32);
+    /// Distance between two lines of text in the current font.
+    pub fn Rpdf_document_get_line_height(document: Rid) -> f32;
+    /// Width of a text in the current font, in points (of its widest line).
+    pub fn Rpdf_document_measure_text(document: Rid, text: *const c_char) -> f32;
+    /// Text in the fill color, the top of its first line at y ('\n'
+    /// starts a line below). Returns its width.
+    pub fn Rpdf_document_draw_text(document: Rid, x: f32, y: f32, text: *const c_char) -> f32;
+    /// Text wrapped at the spaces to fit `width`, each line placed by
+    /// `align` (R_HALIGN_LEFT, R_HALIGN_CENTER or R_HALIGN_RIGHT). Returns the
+    /// height it took.
+    pub fn Rpdf_document_draw_paragraph(document: Rid, x: f32, y: f32, width: f32, text: *const c_char, align: RHAlign) -> f32;
+    /// A picture of RGBA8 pixels stretched over a rectangle. A width or
+    /// height of 0 keeps the proportions of the picture; both 0: 96 pixels per inch.
+    pub fn Rpdf_document_draw_image(document: Rid, x: f32, y: f32, width: f32, height: f32, rgba: *const u8, pixels_width: c_int, pixels_height: c_int);
+    /// What a window shows (Rwindow_capture), as a picture: a report of
+    /// the screen, a chart. A width and height of 0: the size it has on the
+    /// screen. Returns R_FALSE when the window cannot be captured.
+    pub fn Rpdf_document_draw_window(document: Rid, window: Rid, x: f32, y: f32, width: f32, height: f32) -> c_int;
+    /// Writes the file. Returns R_FALSE when it cannot be written.
+    pub fn Rpdf_document_save(document: Rid, path: *const c_char) -> c_int;
+    /// The file in memory (followed by a '\0' not counted), to release with Rmemory_free; `size` receives its length.
+    pub fn Rpdf_document_save_memory(document: Rid, size: *mut usize) -> *mut c_char;
+    /// Prints a PDF document with the print system: on macOS the print
+    /// panel, on Windows the print dialog (the pages are drawn by PDFium, see
+    /// PDF VIEW), on Linux and the other systems CUPS (lp or lpr) after a
+    /// dialog of Raven that chooses the printer. It waits until the job is
+    /// sent. `desc` may be NULL. Returns R_FALSE when cancelled or when it
+    /// cannot print. Not in the browser.
+    pub fn Rpdf_print(desc: *const RPdfPrintDesc, data: *const c_char, data_size: usize) -> c_int;
+    pub fn Rpdf_print_file(desc: *const RPdfPrintDesc, path: *const c_char) -> c_int;
+    /// Prints a document written by the application.
+    pub fn Rpdf_document_print(document: Rid, desc: *const RPdfPrintDesc) -> c_int;
     /// text Initial content, or NULL.
     pub fn Rtext_editor_create(text: *const c_char) -> Rid;
     /// Replaces the whole text. The history of undo is cleared; the changed callback is not called.
@@ -2310,7 +5150,8 @@ extern "C" {
     /// Returns: One line, without its line break. Valid until the next edit. NULL when `line` is out of range.
     pub fn Rtext_editor_get_line(editor: Rid, line: c_int) -> *const c_char;
     /// Types a text at the cursor, replacing the selection, as the user
-    /// would: it can be undone and the changed callback is called.
+    /// would (at every cursor when there are several): it can be undone and
+    /// the changed callback is called.
     pub fn Rtext_editor_insert_text(editor: Rid, text: *const c_char);
     pub fn Rtext_editor_set_cursor(editor: Rid, line: c_int, column: c_int);
     pub fn Rtext_editor_get_cursor(editor: Rid, line: *mut c_int, column: *mut c_int);
@@ -2323,6 +5164,57 @@ extern "C" {
     pub fn Rtext_editor_get_selected_text(editor: Rid) -> *const c_char;
     /// Scrolls so that a line is visible.
     pub fn Rtext_editor_scroll_to_line(editor: Rid, line: c_int);
+    /// Adds a cursor (a caret) to the editor; the main cursor stays
+    /// the main one. A cursor over another one, or at the place of another
+    /// caret, becomes one with it. Rtext_editor_set_cursor,
+    /// Rtext_editor_select and Rtext_editor_set_text go back to one cursor.
+    pub fn Rtext_editor_add_cursor(editor: Rid, line: c_int, column: c_int);
+    /// Adds a cursor that selects from one position to another (its caret on the second).
+    pub fn Rtext_editor_add_selection(editor: Rid, from_line: c_int, from_column: c_int, to_line: c_int, to_column: c_int);
+    /// Returns: The number of cursors, the main one included (1 at least).
+    pub fn Rtext_editor_get_cursor_count(editor: Rid) -> c_int;
+    /// A cursor by its index, in the order of the text (0 for the
+    /// first): its caret and the anchor of its selection (the same position
+    /// when nothing is selected). Returns R_FALSE when `index` is out of range.
+    pub fn Rtext_editor_get_cursor_at(editor: Rid, index: c_int, line: *mut c_int, column: *mut c_int, anchor_line: *mut c_int, anchor_column: *mut c_int) -> c_int;
+    /// Returns: The index of the main cursor, in the order of Rtext_editor_get_cursor_at.
+    pub fn Rtext_editor_get_main_cursor(editor: Rid) -> c_int;
+    /// Back to the main cursor alone, as Escape does.
+    pub fn Rtext_editor_clear_cursors(editor: Rid);
+    /// What Ctrl+D does: with nothing selected, selects the word at
+    /// each caret; else adds a cursor on the next occurrence of the main
+    /// selection (with its case, a whole word when it was selected so) that no
+    /// cursor selects, going on from the start of the text. Returns R_FALSE
+    /// when there is none.
+    pub fn Rtext_editor_add_next_occurrence(editor: Rid) -> c_int;
+    /// What Ctrl+Shift+L does: a cursor on every occurrence of the main selection (or of the word at the caret). Returns their number.
+    pub fn Rtext_editor_select_all_occurrences(editor: Rid) -> c_int;
+    /// Folds the region that starts at a line: the lines after it, up
+    /// to the one before the bracket that closes it (or to the last one more
+    /// indented), are hidden. When the line starts none, or it is folded
+    /// already, the nearest region around the line is folded. Cursors in it
+    /// go to the end of its first line. Returns R_FALSE when there is none.
+    /// Line numbers stay those of the text. Folds follow the lines when text
+    /// is added or removed elsewhere; editing a hidden line (or the line break
+    /// of the first line) unfolds its region, and so does a match of the
+    /// search or a cursor that goes into it.
+    pub fn Rtext_editor_fold(editor: Rid, line: c_int) -> c_int;
+    /// Unfolds the region that starts at a line, or what hides it. Returns R_FALSE when nothing was folded there.
+    pub fn Rtext_editor_unfold(editor: Rid, line: c_int) -> c_int;
+    /// Folds every region, those inside others too.
+    pub fn Rtext_editor_fold_all(editor: Rid);
+    pub fn Rtext_editor_unfold_all(editor: Rid);
+    /// Returns: R_TRUE when a folded region starts at this line.
+    pub fn Rtext_editor_is_folded(editor: Rid, line: c_int) -> c_int;
+    /// Returns: R_TRUE when the line is hidden in a folded region.
+    pub fn Rtext_editor_is_line_hidden(editor: Rid, line: c_int) -> c_int;
+    /// Returns: The last line of the region that starts at a line (folded or not), -1 when it starts none.
+    pub fn Rtext_editor_get_fold_end(editor: Rid, line: c_int) -> c_int;
+    /// R_FALSE unfolds everything and stops folding: no markers, and
+    /// Ctrl+Shift+[ / ] go to the shortcuts of the window. On by default.
+    /// XML: Folding="false".
+    pub fn Rtext_editor_set_folding(editor: Rid, enabled: c_int);
+    pub fn Rtext_editor_get_folding(editor: Rid) -> c_int;
     pub fn Rtext_editor_undo(editor: Rid);
     pub fn Rtext_editor_redo(editor: Rid);
     pub fn Rtext_editor_can_undo(editor: Rid) -> c_int;
@@ -2383,6 +5275,14 @@ extern "C" {
     /// R_TRUE renders non-caret Markdown lines with native inline presentation.
     pub fn Rtext_editor_set_live_markdown(editor: Rid, enabled: c_int);
     pub fn Rtext_editor_get_live_markdown(editor: Rid) -> c_int;
+    /// Underlines the misspelled words with a wavy line (R_COLOR_SPELLING);
+    /// a right click on one offers corrections (see SPELL CHECKING in
+    /// raven_controls.h). Only the lines shown are checked, again when they
+    /// change. Off by default: it is meant for prose, not for code.
+    pub fn Rtext_editor_set_spell_check(editor: Rid, enabled: c_int);
+    pub fn Rtext_editor_get_spell_check(editor: Rid) -> c_int;
+    /// Language of the spell checking ("en_US", "fr"...). NULL: the default (Rspell_set_language).
+    pub fn Rtext_editor_set_spell_language(editor: Rid, language: *const c_char);
     /// What the language of the editor makes of the character at a
     /// position: the colors come from it. R_TOKEN_TEXT without a language.
     pub fn Rtext_editor_get_token(editor: Rid, line: c_int, column: c_int) -> RToken;
@@ -2392,11 +5292,25 @@ extern "C" {
     pub fn Rtext_editor_show_completions(editor: Rid);
     pub fn Rtext_editor_is_completing(editor: Rid) -> c_int;
     pub fn Rtext_editor_set_completion_callback(editor: Rid, callback: RCompletionCallback, user_data: *mut c_void);
+    /// Keeps the list of proposals clear of a widget that holds the
+    /// editor (a composer around a prompt field): the list opens below it, or
+    /// above it when there is no room below, 8 apart. R_INVALID_ID goes back
+    /// to opening under the word being typed.
+    pub fn Rtext_editor_set_completion_clear_of(editor: Rid, widget: Rid);
     /// Adds a proposal. Only from a completion callback. Proposals that
     /// do not start with the prefix are left out; the others keep the order
     /// they were added in.
     /// detail A few words shown beside it ("function", "int"), or NULL.
     pub fn Rtext_editor_add_completion(editor: Rid, text: *const c_char, detail: *const c_char);
+    /// Adds a proposal that writes another text than the one it shows
+    /// and is matched on: "Threshold", listed and filtered as such, that
+    /// writes "Threshold(" when chosen. Only from a completion callback.
+    /// insert What replaces the word being typed; NULL or "" is `text`.
+    pub fn Rtext_editor_add_completion_insert(editor: Rid, text: *const c_char, detail: *const c_char, insert: *const c_char);
+    /// R_FALSE leaves the words of the language and the names of the
+    /// text out of the proposals: only the completion callback's are listed
+    /// (a language server that knows better). On by default.
+    pub fn Rtext_editor_set_completion_words(editor: Rid, enabled: c_int);
     /// R_FALSE stops the editor from closing brackets and quotes and
     /// from indenting after them. On by default; it only acts with a language.
     pub fn Rtext_editor_set_auto_pairs(editor: Rid, enabled: c_int);
@@ -2408,6 +5322,59 @@ extern "C" {
     pub fn Rtext_editor_add_marker(editor: Rid, line: c_int, from_column: c_int, to_column: c_int, kind: RMarkerKind, message: *const c_char);
     pub fn Rtext_editor_clear_markers(editor: Rid);
     pub fn Rtext_editor_get_marker_count(editor: Rid) -> c_int;
+    pub fn Rtext_editor_set_hover_callback(editor: Rid, callback: RTextEditorHoverCallback, user_data: *mut c_void);
+    /// Sets what is searched for, with RSearchFlags, and shows every
+    /// match of the visible text (theme colors R_COLOR_SEARCH_MATCH and
+    /// R_COLOR_SEARCH_CURRENT). A match lies on one line: a query with a line
+    /// break finds nothing. NULL or "" clears the search. The selection does
+    /// not move; Rtext_editor_find_next goes to a match.
+    pub fn Rtext_editor_set_search(editor: Rid, query: *const c_char, flags: u32);
+    /// Returns: The text searched for, "" when there is none.
+    pub fn Rtext_editor_get_search(editor: Rid) -> *const c_char;
+    /// Returns: The RSearchFlags of the search.
+    pub fn Rtext_editor_get_search_flags(editor: Rid) -> u32;
+    /// Selects the next match after the selection (or the cursor),
+    /// going on from the start of the text after its end, and scrolls to it.
+    /// Returns R_FALSE when the text has no match.
+    pub fn Rtext_editor_find_next(editor: Rid) -> c_int;
+    /// The same, toward the start: the match before the selection, from the end of the text after its start.
+    pub fn Rtext_editor_find_previous(editor: Rid) -> c_int;
+    /// Returns: The number of matches in the whole text. Counted once per change of the text or of the search.
+    pub fn Rtext_editor_get_match_count(editor: Rid) -> c_int;
+    /// Returns: The index of the selected match (0 for the first in the text), -1 when the selection is not a match.
+    pub fn Rtext_editor_get_match_index(editor: Rid) -> c_int;
+    /// Where a match is: its line and the columns of its first byte and
+    /// of the byte after it. Returns R_FALSE when `index` is out of range.
+    pub fn Rtext_editor_get_match(editor: Rid, index: c_int, line: *mut c_int, from_column: *mut c_int, to_column: *mut c_int) -> c_int;
+    /// Selects a match by its index and scrolls to it. Returns R_FALSE when `index` is out of range.
+    pub fn Rtext_editor_select_match(editor: Rid, index: c_int) -> c_int;
+    /// Replaces the selected match by `replacement`, as one step of
+    /// the history, then selects the next match. When the selection is not a
+    /// match, only selects the next one (the user sees what will be replaced).
+    /// Returns R_TRUE when something was replaced. As with
+    /// Rtext_editor_insert_text, the changed callback is called.
+    pub fn Rtext_editor_replace(editor: Rid, replacement: *const c_char) -> c_int;
+    /// Replaces every match by `replacement`, as a single step of the
+    /// history (one undo puts them all back). Returns the number of matches
+    /// replaced.
+    pub fn Rtext_editor_replace_all(editor: Rid, replacement: *const c_char) -> c_int;
+    /// Opens the find bar of the editor (Ctrl+F), with the row to
+    /// replace when `replace` is R_TRUE (Ctrl+H), and gives it the keyboard.
+    /// Text selected on one line becomes the text searched for.
+    /// Its texts are English unless the locale has the keys Raven.Find,
+    /// Raven.Replace, Raven.ReplaceAll, Raven.FindNoResults, Raven.FindCount
+    /// ("{0} of {1}"), Raven.FindMatchCase, Raven.FindWholeWord,
+    /// Raven.FindPrevious, Raven.FindNext, Raven.FindClose and
+    /// Raven.FindToggleReplace.
+    pub fn Rtext_editor_show_find(editor: Rid, replace: c_int);
+    /// Closes the find bar; the matches are no longer shown, F3 still goes to the next one.
+    pub fn Rtext_editor_hide_find(editor: Rid);
+    pub fn Rtext_editor_is_find_shown(editor: Rid) -> c_int;
+    /// R_FALSE removes the find bar and its keys (Ctrl+F, Ctrl+H, F3,
+    /// Cmd+G), which then go to the shortcuts of the window: for an
+    /// application with its own search, built on Rtext_editor_set_search. On
+    /// by default. XML: FindBar="false".
+    pub fn Rtext_editor_set_find_bar(editor: Rid, enabled: c_int);
     /// Color of a kind of token in the theme in use, instead of the
     /// one Raven picks for dark and for light themes. Theme files set them
     /// with <Syntax Keyword="#FF7AB2" String="..."/>.
@@ -2416,14 +5383,98 @@ extern "C" {
     /// Back to the colors Raven picks.
     pub fn Rtheme_clear_token_colors();
     pub fn Rtext_editor_set_changed_callback(editor: Rid, callback: RTextEditorChangedCallback, user_data: *mut c_void);
+    pub fn Rrich_text_editor_create() -> Rid;
+    /// Replaces the document with Markdown (CommonMark: titles, lists, quotes, code, emphasis, links; <u> for underlined). Clears the history. XML: the text inside the element, or Markdown.
+    pub fn Rrich_text_editor_set_markdown(editor: Rid, markdown: *const c_char);
+    /// The document as Markdown; set_markdown gives the same document back. Valid until the next call.
+    pub fn Rrich_text_editor_get_markdown(editor: Rid) -> *const c_char;
+    /// Replaces the document with HTML, keeping what it can hold. Clears the history. XML: Html.
+    pub fn Rrich_text_editor_set_html(editor: Rid, html: *const c_char);
+    /// The document as HTML (a fragment: h1-h3, p, ul / ol / li, blockquote, pre, strong, em, u, s, code, a). Valid until the next call.
+    pub fn Rrich_text_editor_get_html(editor: Rid) -> *const c_char;
+    /// Replaces the document with plain text: a paragraph per line. Clears the history.
+    pub fn Rrich_text_editor_set_text(editor: Rid, text: *const c_char);
+    /// The text without its looks, a line per paragraph. Valid until the next call.
+    pub fn Rrich_text_editor_get_text(editor: Rid) -> *const c_char;
+    /// Types plain text in place of the selection, as one step of the history (the changed callback is called).
+    pub fn Rrich_text_editor_insert_text(editor: Rid, text: *const c_char);
+    /// Puts HTML in place of the selection, as pasting it would (one step of the history).
+    pub fn Rrich_text_editor_insert_html(editor: Rid, html: *const c_char);
+    /// Puts Markdown in place of the selection (one step of the history).
+    pub fn Rrich_text_editor_insert_markdown(editor: Rid, markdown: *const c_char);
+    pub fn Rrich_text_editor_get_paragraph_count(editor: Rid) -> c_int;
+    /// The text of a paragraph, without its looks. Valid until the next call.
+    pub fn Rrich_text_editor_get_paragraph_text(editor: Rid, paragraph: c_int) -> *const c_char;
+    pub fn Rrich_text_editor_get_paragraph_block(editor: Rid, paragraph: c_int) -> RRichTextBlock;
+    /// How deep an item of a list is (0: not in another list).
+    pub fn Rrich_text_editor_get_paragraph_indent(editor: Rid, paragraph: c_int) -> c_int;
+    /// The looks (RRichTextStyle) of the character at `offset` of a paragraph.
+    pub fn Rrich_text_editor_get_style_at(editor: Rid, paragraph: c_int, offset: c_int) -> u32;
+    /// Selects from the anchor to the caret (equal: no selection, the caret there).
+    pub fn Rrich_text_editor_set_selection(editor: Rid, anchor_paragraph: c_int, anchor_offset: c_int, caret_paragraph: c_int, caret_offset: c_int);
+    pub fn Rrich_text_editor_get_selection(editor: Rid, anchor_paragraph: *mut c_int, anchor_offset: *mut c_int, caret_paragraph: *mut c_int, caret_offset: *mut c_int);
+    pub fn Rrich_text_editor_select_all(editor: Rid);
+    /// The selected text, without its looks. Valid until the next call.
+    pub fn Rrich_text_editor_get_selected_text(editor: Rid) -> *const c_char;
+    /// Turns looks (RRichTextStyle, R_RICH_TEXT_LINK aside) on or off
+    /// over the selection; with no selection, for what is typed next at the
+    /// caret.
+    pub fn Rrich_text_editor_set_style(editor: Rid, style: u32, enabled: c_int);
+    /// Turns a look off where all the selection has it, else on (Ctrl+B...).
+    pub fn Rrich_text_editor_toggle_style(editor: Rid, style: u32);
+    /// The looks the whole selection has (with no selection: those
+    /// that what is typed will have), R_RICH_TEXT_LINK when some of it is a link.
+    pub fn Rrich_text_editor_get_style(editor: Rid) -> u32;
+    /// Makes the paragraphs of the selection of a kind. Lines of code lose their looks.
+    pub fn Rrich_text_editor_set_block(editor: Rid, block: RRichTextBlock);
+    /// The kind of the paragraph of the caret.
+    pub fn Rrich_text_editor_get_block(editor: Rid) -> RRichTextBlock;
+    /// Indents (`levels` > 0) or outdents the items of lists of the selection (Tab, Shift+Tab).
+    pub fn Rrich_text_editor_indent(editor: Rid, levels: c_int);
+    /// Makes the selection a link to `url` (NULL or "": no link any
+    /// more). With no selection: the link the caret is in; outside of any, the
+    /// address is typed as a link.
+    pub fn Rrich_text_editor_set_link(editor: Rid, url: *const c_char);
+    /// The address of the link at the caret (or at the start of the selection), NULL when there is none.
+    pub fn Rrich_text_editor_get_link(editor: Rid) -> *const c_char;
+    /// Opens the bar where the address of the link of the selection is typed (Ctrl+K).
+    pub fn Rrich_text_editor_edit_link(editor: Rid);
+    pub fn Rrich_text_editor_undo(editor: Rid) -> c_int;
+    pub fn Rrich_text_editor_redo(editor: Rid) -> c_int;
+    pub fn Rrich_text_editor_can_undo(editor: Rid) -> c_int;
+    pub fn Rrich_text_editor_can_redo(editor: Rid) -> c_int;
+    pub fn Rrich_text_editor_clear_history(editor: Rid);
+    /// The text can be selected and copied, not changed; links follow on a plain click. XML: ReadOnly.
+    pub fn Rrich_text_editor_set_read_only(editor: Rid, read_only: c_int);
+    pub fn Rrich_text_editor_is_read_only(editor: Rid) -> c_int;
+    /// Text shown while the document is empty. XML: Placeholder.
+    pub fn Rrich_text_editor_set_placeholder(editor: Rid, text: *const c_char);
+    /// Shows or hides the toolbar (shown by default). XML: Toolbar.
+    pub fn Rrich_text_editor_set_toolbar(editor: Rid, visible: c_int);
+    pub fn Rrich_text_editor_get_toolbar(editor: Rid) -> c_int;
+    /// Formats what is typed as Markdown ("# ", "- ", **bold**...), on by default. XML: MarkdownShortcuts.
+    pub fn Rrich_text_editor_set_markdown_shortcuts(editor: Rid, enabled: c_int);
+    /// Underlines the misspelled words (off by default; widgets/spelling.c, as TextEditor). XML: SpellCheck, SpellLanguage.
+    pub fn Rrich_text_editor_set_spell_check(editor: Rid, enabled: c_int);
+    pub fn Rrich_text_editor_set_spell_language(editor: Rid, language: *const c_char);
+    /// The font of the text (titles are made from it, code is in the monospace font) and its size (0: the theme's). XML: Font, TextSize.
+    pub fn Rrich_text_editor_set_font(editor: Rid, font: Rid, size: f32);
+    /// Scrolls so that the caret is seen.
+    pub fn Rrich_text_editor_scroll_to_caret(editor: Rid);
+    pub fn Rrich_text_editor_set_changed_callback(editor: Rid, callback: RRichTextChangedCallback, user_data: *mut c_void);
+    /// Called when the selection or the caret moved (to update a toolbar of the application).
+    pub fn Rrich_text_editor_set_selection_callback(editor: Rid, callback: RRichTextChangedCallback, user_data: *mut c_void);
+    pub fn Rrich_text_editor_set_link_callback(editor: Rid, callback: RRichTextLinkCallback, user_data: *mut c_void);
     /// title Text shown in the bar; NULL shows the title of the window.
     pub fn Rheader_bar_create(title: *const c_char) -> Rid;
     /// title NULL shows the title of the window.
     pub fn Rheader_bar_set_title(bar: Rid, title: *const c_char);
     /// buttons Bitmask of RHeaderButtons. All by default; the maximize button only shows on a resizable window.
     pub fn Rheader_bar_set_buttons(bar: Rid, buttons: u32);
-    /// side R_HALIGN_RIGHT (default): minimize, maximize, close, as on
-    /// Windows. R_HALIGN_LEFT: three round colored buttons, as on macOS.
+    /// side R_HALIGN_RIGHT: minimize, maximize, close, as on Windows.
+    /// R_HALIGN_LEFT: three round colored buttons, as on macOS. Until it is
+    /// set, the side is the one of the system the program runs on (left on
+    /// macOS, right elsewhere), whatever the look.
     pub fn Rheader_bar_set_button_side(bar: Rid, side: RHAlign);
     /// align R_HALIGN_CENTER (default) or R_HALIGN_LEFT.
     pub fn Rheader_bar_set_title_align(bar: Rid, align: RHAlign);
@@ -2488,7 +5539,8 @@ extern "C" {
     pub fn Rdock_area_save_layout(area: Rid) -> *const c_char;
     /// Arranges the panels as a saved description says. Panels of the
     /// area that the description does not name keep a place; names it has
-    /// that match no panel are ignored.
+    /// that match no panel are ignored in legacy descriptions. Versioned
+    /// descriptions with floating cards reject unknown or duplicate names.
     /// Returns: R_FALSE when the text is not a layout (nothing is changed).
     pub fn Rdock_area_load_layout(area: Rid, layout: *const c_char) -> c_int;
     pub fn Rdock_area_set_close_callback(area: Rid, callback: RDockCloseCallback, user_data: *mut c_void);
@@ -2502,7 +5554,19 @@ extern "C" {
     /// work on its panels that are in floating windows.
     pub fn Rdock_area_set_tearable(area: Rid, tearable: c_int);
     pub fn Rdock_area_is_tearable(area: Rid) -> c_int;
-    /// Takes a panel to a window of its own, its top left corner at (x, y) on the screen. Returns the window.
+    /// Default for future floats/tears; existing floating panels keep their mode.
+    pub fn Rdock_area_set_float_mode(area: Rid, mode: RDockFloatMode);
+    /// How the windows of torn-off panels are made (native windows,
+    /// R_DOCK_FLOAT_WINDOW; in-window cards are not windows).
+    /// flags    RWindowFlags they are created with: R_WINDOW_NO_RESIZE,
+    ///                 R_WINDOW_BORDERLESS, R_WINDOW_CUSTOM_HEADER and
+    ///                 R_WINDOW_TRANSPARENT (the others are ignored).
+    ///                 R_WINDOW_DEFAULT by default.
+    /// callback May be NULL: the floating area is the whole window.
+    /// Dragging the only tab of such a window still moves it, and closing
+    /// it (its header bar's close button too) docks its panels back.
+    pub fn Rdock_area_set_float_window(area: Rid, flags: u32, callback: RDockFloatWindowCallback, user_data: *mut c_void);
+    /// Floats a panel. Native mode: screen x/y; in-window mode: window-local logical x/y. Returns its containing window.
     pub fn Rdock_area_float_panel(area: Rid, panel: Rid, x: c_int, y: c_int) -> Rid;
     /// A floating panel goes back where it was in the area.
     pub fn Rdock_area_dock_panel(area: Rid, panel: Rid);
@@ -2523,6 +5587,23 @@ extern "C" {
     /// R_TRUE gives the island square upper corners: a notch that hangs
     /// from the edge it touches, instead of a capsule that floats under it.
     pub fn Risland_set_attached(island: Rid, attached: c_int);
+    /// R_TRUE: on a screen with a camera housing at its top (the notch
+    /// of a MacBook), the island of a window (Rwindow_set_island) lives in the
+    /// housing itself, in a window of its own anchored to the screen: it stays
+    /// there when the window is moved, and takes the mouse and the keyboard as
+    /// usual. Folded, it is the housing grown into two ears: the first Spacer
+    /// of its folded content becomes the room of the camera (what is before
+    /// it shows on the left, what is after on the right). Unfolded, its
+    /// content starts under the camera.
+    ///
+    /// It is in the housing while its window is the last one of the
+    /// application the user worked in, is shown, and is on that screen; it
+    /// goes back into its window otherwise, and on the window systems and
+    /// screens without a housing (where nothing changes). XML: Notch="true".
+    pub fn Risland_set_notch(island: Rid, enabled: c_int);
+    pub fn Risland_get_notch(island: Rid) -> c_int;
+    /// R_TRUE while the island is in the camera housing of the screen.
+    pub fn Risland_is_in_notch(island: Rid) -> c_int;
     pub fn Risland_set_changed_callback(island: Rid, callback: RIslandChangedCallback, user_data: *mut c_void);
     /// Shows a widget (usually an island) floating at the top of a
     /// window, in the middle, above its content. The window takes ownership;
@@ -2530,6 +5611,71 @@ extern "C" {
     /// its slot (Rslot_set_padding) is its distance from the top edge.
     pub fn Rwindow_set_island(window: Rid, widget: Rid);
     pub fn Rwindow_get_island(window: Rid) -> Rid;
+    /// A progress bar on the icon of the application: on the button of
+    /// the window in the taskbar (Windows), on the icon in the Dock (macOS),
+    /// on the launcher (Linux). There is one icon for the whole application in
+    /// the Dock and the launchers: the last window that set it is shown.
+    /// value From 0 to 1 (not used by NONE and INDETERMINATE).
+    /// Returns: R_FALSE where the system shows no progress.
+    pub fn Rwindow_set_taskbar_progress(window: Rid, state: RTaskbarProgress, value: f32) -> c_int;
+    /// Asks the user to look at the window when it is not the active
+    /// one: its taskbar button flashes (Windows), the icon bounces in the
+    /// Dock (macOS), the window is marked urgent (X11, the launchers of
+    /// Linux). `critical`: until the user comes to the window; otherwise a few
+    /// times. Nothing happens when the window is already the active one.
+    pub fn Rwindow_request_attention(window: Rid, critical: c_int) -> c_int;
+    /// A short text on the icon of the application: a number of unread
+    /// messages, "!". macOS: the badge of the Dock. Windows: a small round
+    /// icon on the taskbar buttons of the windows, drawn from the text (one
+    /// to three characters fit). Linux: a number only (the text is read as
+    /// one; anything else shows nothing). NULL or "": no badge.
+    pub fn Rtaskbar_set_badge(text: *const c_char) -> c_int;
+    /// The menu of the icon of the application in the Dock (macOS),
+    /// above the entries of the system. A MENU without a parent: its
+    /// MenuItems fire as when chosen in a window (clicked callback, action),
+    /// and what changes in it shows the next time the menu opens.
+    /// R_INVALID_ID: none. R_FALSE where the system has no such menu.
+    pub fn Rtaskbar_set_menu(menu: Rid) -> c_int;
+    /// The tasks of the jump list of Windows (right click on the button
+    /// of the application in the taskbar, or on its tile in the Start menu).
+    /// Choosing one starts the application again with its arguments: the
+    /// application reads them as any other command line. count 0: none.
+    /// R_FALSE where there is no jump list.
+    pub fn Rtaskbar_set_jump_list(tasks: *const RJumpTask, count: c_int) -> c_int;
+    /// Returns: R_TRUE when the system shows tray icons: always on Windows and
+    /// macOS; on Linux, when a host of StatusNotifierItem runs (the panel of
+    /// the desktop). An icon made where none runs yet appears when one starts.
+    pub fn Rtray_is_supported() -> c_int;
+    /// Puts an icon of the application beside the clock. While one
+    /// exists, the application goes on running when its last window closes
+    /// (Ris_running): Rquit (or the action app.quit) ends it.
+    /// Returns: R_INVALID_ID where the system has none.
+    pub fn Rtray_create() -> Rid;
+    pub fn Rtray_destroy(tray: Rid);
+    pub fn Rtray_is_valid(tray: Rid) -> c_int;
+    /// The picture, from tightly packed RGBA8 pixels (straight alpha);
+    /// the system scales it (16 to 32 pixels square fit everywhere). Copied.
+    pub fn Rtray_set_icon(tray: Rid, rgba: *const u8, width: c_int, height: c_int);
+    /// The text shown when the pointer rests on the icon (and its title for the Linux panels).
+    pub fn Rtray_set_tooltip(tray: Rid, text: *const c_char);
+    /// The menu the system shows for the icon: on a right click
+    /// (Windows, Linux), on a click (macOS). A MENU without a parent, whose
+    /// MenuItems fire as when chosen in a window; what changes in it shows
+    /// the next time it opens. R_INVALID_ID: none.
+    pub fn Rtray_set_menu(tray: Rid, menu: Rid);
+    /// Called on a click: the left button (activate), the right one
+    /// when there is no menu, the middle one. On macOS an icon with a menu
+    /// opens it instead.
+    pub fn Rtray_set_clicked_callback(tray: Rid, callback: RTrayClickedCallback, user_data: *mut c_void);
+    /// A short text shown beside the icon (macOS menu bar), drawn by the
+    /// system in its own font and colors; the item widens to fit it. NULL or
+    /// "": the icon alone. Systems that show no text there ignore it (the
+    /// tooltip is the place for it).
+    pub fn Rtray_set_title(tray: Rid, text: *const c_char);
+    /// Where the icon is on the screen, in the units and coordinates of
+    /// Rwindow_set_position (a window can then open just under it).
+    /// Returns: R_FALSE when the system does not tell (the outputs are then 0).
+    pub fn Rtray_get_rect(tray: Rid, x: *mut c_int, y: *mut c_int, width: *mut c_int, height: *mut c_int) -> c_int;
     pub fn Rcolor_picker_create() -> Rid;
     /// Sets the color (0..1 each). The callback is not called.
     pub fn Rcolor_picker_set_color(picker: Rid, r: f32, g: f32, b: f32, a: f32);
@@ -2587,6 +5733,16 @@ extern "C" {
     pub fn Rtimeline_set_playing(timeline: Rid, playing: c_int);
     pub fn Rtimeline_is_playing(timeline: Rid) -> c_int;
     pub fn Rtimeline_set_loop(timeline: Rid, loop_: c_int);
+    /// Width of the column of the names of the tracks. 0 (default): fits the longest name.
+    pub fn Rtimeline_set_header_width(timeline: Rid, width: f32);
+    /// Returns: The width of the column of the names, as laid out now.
+    pub fn Rtimeline_get_header_width(timeline: Rid) -> f32;
+    /// Height of the ruler of time (and of the markers' flags band). 0 (default): automatic.
+    pub fn Rtimeline_set_ruler_height(timeline: Rid, height: f32);
+    pub fn Rtimeline_get_ruler_height(timeline: Rid) -> f32;
+    /// Height of the tracks that have none of their own (Rtimeline_set_track_height). 0 (default): automatic.
+    pub fn Rtimeline_set_default_track_height(timeline: Rid, height: f32);
+    pub fn Rtimeline_get_default_track_height(timeline: Rid) -> f32;
     /// Returns: The track, or 0. Tracks are shown in the order they were added.
     pub fn Rtimeline_add_track(timeline: Rid, name: *const c_char) -> c_int;
     /// Removes a track and everything on it.
@@ -2604,6 +5760,13 @@ extern "C" {
     pub fn Rtimeline_set_track_locked(timeline: Rid, track: c_int, locked: c_int);
     /// A muted track is drawn dimmed; what muting means is up to the application.
     pub fn Rtimeline_set_track_muted(timeline: Rid, track: c_int, muted: c_int);
+    /// A property of the look of a track: "ClipStyle" (Solid,
+    /// Gradient, Tint, Outline), "KeyShape" (Diamond, Circle, Square...),
+    /// "KeySize", "ClipRadius", "Background" (its lane), or a part and a
+    /// property ("Clip.Glow", "Key.BorderColor"). "" or "Default" gives back
+    /// the one of the timeline.
+    /// Returns: R_FALSE when the name or the value is not one.
+    pub fn Rtimeline_set_track_style(timeline: Rid, track: c_int, property: *const c_char, value: *const c_char) -> c_int;
     pub fn Rtimeline_is_track_muted(timeline: Rid, track: c_int) -> c_int;
     /// Returns: The clip, or 0 when the track does not exist.
     pub fn Rtimeline_add_clip(timeline: Rid, track: c_int, start: f64, length: f64, label: *const c_char) -> c_int;
@@ -2625,6 +5788,14 @@ extern "C" {
     pub fn Rtimeline_set_item_label(timeline: Rid, item: c_int, label: *const c_char);
     pub fn Rtimeline_get_item_label(timeline: Rid, item: c_int) -> *const c_char;
     pub fn Rtimeline_set_item_color(timeline: Rid, item: c_int, r: f32, g: f32, b: f32);
+    /// A property of the look of one clip, key or marker: "Style"
+    /// (Solid, Gradient, Tint, Outline: clips), "Shape" (keys), or any
+    /// property of its part ("Background", "BorderColor", "Glow",
+    /// "CornerRadius", "Foreground" for its label...).
+    pub fn Rtimeline_set_item_style(timeline: Rid, item: c_int, property: *const c_char, value: *const c_char) -> c_int;
+    /// The look the timeline starts from (R_PRESET_AUTO by default; Preset="..." in XML).
+    pub fn Rtimeline_set_preset(timeline: Rid, preset: RVisualPreset);
+    pub fn Rtimeline_get_preset(timeline: Rid) -> RVisualPreset;
     pub fn Rtimeline_get_item_count(timeline: Rid) -> c_int;
     /// Returns: The index-th item, in the order they were added, or 0.
     pub fn Rtimeline_get_item(timeline: Rid, index: c_int) -> c_int;
@@ -2663,6 +5834,14 @@ extern "C" {
     pub fn Rnode_graph_get_node_size(graph: Rid, node: c_int, width: *mut f32, height: *mut f32);
     /// Color of the header of the node; without one it takes the accent color of the theme.
     pub fn Rnode_graph_set_node_color(graph: Rid, node: c_int, r: f32, g: f32, b: f32);
+    /// A property of the look of one node: "HeaderStyle" (Solid,
+    /// Gradient, Stripe, Tint, None), "HeaderColor", "TitleColor",
+    /// "Background", "BorderColor", "BorderWidth", "CornerRadius", "Glow",
+    /// "Icon" (an image file shown before its title), or a part and a property
+    /// ("Header.Gradient", "Node.ShadowSize"). "" or "Default" gives back the
+    /// one of the graph.
+    /// Returns: R_FALSE when the name or the value is not one.
+    pub fn Rnode_graph_set_node_style(graph: Rid, node: c_int, property: *const c_char, value: *const c_char) -> c_int;
     /// Puts a widget inside the node, under its pins: the graph owns
     /// it from now on. R_INVALID_ID removes (and deletes) the one it had.
     pub fn Rnode_graph_set_node_content(graph: Rid, node: c_int, widget: Rid);
@@ -2695,6 +5874,12 @@ extern "C" {
     pub fn Rnode_graph_get_output(graph: Rid, node: c_int, index: c_int) -> c_int;
     /// Color of the pins of a type and of the links between them.
     pub fn Rnode_graph_set_type_color(graph: Rid, type_: *const c_char, r: f32, g: f32, b: f32);
+    /// A property of the pins of a type and of their links: "Shape"
+    /// (Circle, Ring, Square, Diamond, Triangle, Arrow), "Size", "Glow",
+    /// "LinkShape" (Bezier, Straight, Step, Angled), "LinkWidth", "LinkGlow".
+    pub fn Rnode_graph_set_type_style(graph: Rid, type_: *const c_char, property: *const c_char, value: *const c_char) -> c_int;
+    /// The same for one pin ("Shape", "Size", "Glow", "Color").
+    pub fn Rnode_graph_set_pin_style(graph: Rid, pin: c_int, property: *const c_char, value: *const c_char) -> c_int;
     /// Links an output to an input, as the user does by dragging.
     /// The connect callback is not asked.
     /// Returns: The link; 0 when the pins cannot be linked (two inputs, the
@@ -2724,6 +5909,9 @@ extern "C" {
     pub fn Rnode_graph_set_flow_visible(graph: Rid, visible: c_int);
     /// R_TRUE: the user can look but not move, link or delete.
     pub fn Rnode_graph_set_read_only(graph: Rid, read_only: c_int);
+    /// The look the graph starts from (R_PRESET_AUTO by default; Preset="..." in XML).
+    pub fn Rnode_graph_set_preset(graph: Rid, preset: RVisualPreset);
+    pub fn Rnode_graph_get_preset(graph: Rid) -> RVisualPreset;
     pub fn Rnode_graph_select_node(graph: Rid, node: c_int, add: c_int);
     pub fn Rnode_graph_clear_selection(graph: Rid);
     pub fn Rnode_graph_is_node_selected(graph: Rid, node: c_int) -> c_int;
@@ -2744,6 +5932,24 @@ extern "C" {
     /// Called when the user double-clicks a node (to open what it stands for).
     pub fn Rnode_graph_set_activated_callback(graph: Rid, callback: RNodeGraphItemCallback, user_data: *mut c_void);
     pub fn Rnode_graph_set_context_callback(graph: Rid, callback: RNodeGraphContextCallback, user_data: *mut c_void);
+    /// Double click on the empty canvas (`item` 0): the application acts
+    /// there (a search to add a node...). Without this callback it frames all nodes.
+    pub fn Rnode_graph_set_canvas_activated_callback(graph: Rid, callback: RNodeGraphPointCallback, user_data: *mut c_void);
+    /// A wire the user pulled from a pin was released on nothing: `item` is
+    /// that pin, x, y where it was dropped (to offer a node to connect it to). The
+    /// wire draws back as usual.
+    pub fn Rnode_graph_set_wire_dropped_callback(graph: Rid, callback: RNodeGraphPointCallback, user_data: *mut c_void);
+    /// A pin was clicked, not dragged (`item` is the pin, x, y on the canvas):
+    /// the application may link in two clicks (Rnode_graph_set_pin_emphasis shows where
+    /// the second may go). With this callback such a click neither detaches the wire
+    /// of an input nor counts as a wire dropped on nothing.
+    pub fn Rnode_graph_set_pin_clicked_callback(graph: Rid, callback: RNodeGraphPointCallback, user_data: *mut c_void);
+    /// The node under a point of the widget (x, y as in the events: Rnode_graph_to_canvas), or 0.
+    pub fn Rnode_graph_get_node_at(graph: Rid, x: f32, y: f32) -> c_int;
+    /// The pin near a point of the widget (or whose tag is under it: Rnode_graph_set_pin_tag), or 0 (a menu for a pin).
+    pub fn Rnode_graph_get_pin_at(graph: Rid, x: f32, y: f32) -> c_int;
+    /// The link under a point of the widget, or 0 (hidden links are never under it).
+    pub fn Rnode_graph_get_link_at(graph: Rid, x: f32, y: f32) -> c_int;
     /// R_TRUE: this input keeps every link made to it (a state that several
     /// transitions enter) instead of one. Pulling a wire from it starts a new one.
     pub fn Rnode_graph_set_pin_multiple(graph: Rid, pin: c_int, multiple: c_int);
@@ -2753,8 +5959,37 @@ extern "C" {
     pub fn Rnode_graph_set_node_active_color(graph: Rid, node: c_int, r: f32, g: f32, b: f32);
     /// R_FALSE: the Delete key does not remove this node (the root of a tree, the output of a graph).
     pub fn Rnode_graph_set_node_deletable(graph: Rid, node: c_int, deletable: c_int);
+    /// Shows a node at once, without the animation a node added to a shown graph pops in with (an application that rebuilds its graph).
+    pub fn Rnode_graph_set_node_shown(graph: Rid, node: c_int);
+    /// The same for a link made with Rnode_graph_connect: drawn whole at once instead of growing from its output.
+    pub fn Rnode_graph_set_link_shown(graph: Rid, link: c_int);
+    /// An icon before the title: a texture of the application, shared by many nodes and not deleted with them (the "Icon" style loads one per node from a file). R_INVALID_ID removes it.
+    pub fn Rnode_graph_set_node_icon(graph: Rid, node: c_int, texture: Rid);
     /// A short text in a pill on the top right corner of the node ("1", "!"...); NULL or "" removes it.
     pub fn Rnode_graph_set_node_badge(graph: Rid, node: c_int, text: *const c_char);
+    /// A short text in a chip of the pin's color outside the node, beside the pin
+    /// (left of an input, right of an output): the name of what goes out or comes in
+    /// there, as a net label of a schematic. NULL or "" removes it.
+    pub fn Rnode_graph_set_pin_tag(graph: Rid, pin: c_int, text: *const c_char);
+    /// R_TRUE: the link stays (its pins are linked, the application keeps
+    /// it) but is not drawn and not picked: its two ends are shown otherwise (pin
+    /// tags naming it, as the labels of a schematic stand for a wire).
+    pub fn Rnode_graph_set_link_hidden(graph: Rid, link: c_int, hidden: c_int);
+    /// How much a pin stands out, as while a wire is pulled: 1 shows it as a pin
+    /// to go to, -1 steps it back, 0 as usual (an application that links in two clicks).
+    pub fn Rnode_graph_set_pin_emphasis(graph: Rid, pin: c_int, emphasis: c_int);
+    /// The pin whose tag (Rnode_graph_set_pin_tag) is under a point of the widget, or 0: the chip only, not the pin.
+    pub fn Rnode_graph_get_tag_at(graph: Rid, x: f32, y: f32) -> c_int;
+    /// R_TRUE: the pin's tag is drawn as under the pointer (a stronger fill, a
+    /// thicker edge) — every tag of one net lit while the pointer is on one of them.
+    pub fn Rnode_graph_set_pin_tag_lit(graph: Rid, pin: c_int, lit: c_int);
+    /// Pin labels wider than `width` (logical units) are cut short with an
+    /// ellipsis and the nodes are laid out with them so (compact ports); 0, the
+    /// default, shows every label whole.
+    pub fn Rnode_graph_set_pin_label_width(graph: Rid, width: f32);
+    pub fn Rnode_graph_get_pin_label_width(graph: Rid) -> f32;
+    /// Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color.
+    pub fn Rnode_graph_set_node_badge_color(graph: Rid, node: c_int, r: f32, g: f32, b: f32);
     pub fn Rblock_editor_create() -> Rid;
     /// A kind of block, and its block in the palette. Returns its index, -1 on an error.
     pub fn Rblock_editor_add_kind(editor: Rid, name: *const c_char, label: *const c_char, shape: RBlockShape, category: *const c_char) -> c_int;
@@ -2813,6 +6048,138 @@ extern "C" {
     /// Pan (canvas units at the top left) and zoom.
     pub fn Rblock_editor_get_view(editor: Rid, x: *mut f32, y: *mut f32, zoom: *mut f32);
     pub fn Rblock_editor_set_view(editor: Rid, x: f32, y: f32, zoom: f32);
+    /// The differences between two texts as a unified diff (the format
+    /// of `diff -u` and `git diff`), with `context` unchanged lines around each
+    /// change (3 is usual). `left_name` and `right_name` follow `---` and `+++`
+    /// (NULL: "a" and "b"). `flags`: RDiffFlags. It touches nothing else of
+    /// the library: it may be called from any thread.
+    /// Returns: The patch followed by a '\0' (an empty text when the texts are
+    /// the same), to release with Rmemory_free; NULL when a text is NULL.
+    /// `size` receives its length in bytes, and may be NULL.
+    pub fn Rdiff_unified(left: *const c_char, right: *const c_char, left_name: *const c_char, right_name: *const c_char, context: c_int, flags: u32, size: *mut usize) -> *mut c_char;
+    /// The number of changes (runs of lines removed and / or added) between two texts. Any thread.
+    pub fn Rdiff_count_changes(left: *const c_char, right: *const c_char, flags: u32) -> c_int;
+    pub fn Rdiff_view_create() -> Rid;
+    /// The two texts to compare (NULL: empty). Lines end with "\n" or "\r\n".
+    pub fn Rdiff_view_set_texts(diff_view: Rid, left: *const c_char, right: *const c_char);
+    /// Names shown over the two sides (file names, "Before" / "After"); NULL: none. Their extension chooses the colors of the code.
+    pub fn Rdiff_view_set_names(diff_view: Rid, left_name: *const c_char, right_name: *const c_char);
+    /// Compares two files. Their paths become the names unless names
+    /// were given. Returns: R_FALSE when a file cannot be read (it is compared
+    /// as empty).
+    pub fn Rdiff_view_load_files(diff_view: Rid, left_path: *const c_char, right_path: *const c_char) -> c_int;
+    /// Shows a patch (unified diff: the output of `git diff`, `diff -u`)
+    /// instead of two texts: each file with its name, each hunk with its header.
+    /// Returns: R_FALSE when the text holds no hunk (nothing is shown).
+    pub fn Rdiff_view_set_patch(diff_view: Rid, patch: *const c_char) -> c_int;
+    pub fn Rdiff_view_set_mode(diff_view: Rid, mode: RDiffViewMode);
+    pub fn Rdiff_view_get_mode(diff_view: Rid) -> RDiffViewMode;
+    /// Unchanged lines shown around each change (3 by default); the
+    /// others are folded. A negative number shows every line.
+    pub fn Rdiff_view_set_context(diff_view: Rid, lines: c_int);
+    pub fn Rdiff_view_get_context(diff_view: Rid) -> c_int;
+    /// How lines are compared: RDiffFlags (0 by default). Not used by a patch.
+    pub fn Rdiff_view_set_flags(diff_view: Rid, flags: u32);
+    pub fn Rdiff_view_get_flags(diff_view: Rid) -> u32;
+    /// Marks the words that changed inside a changed line (default R_TRUE).
+    pub fn Rdiff_view_set_word_diff(diff_view: Rid, enabled: c_int);
+    /// Shows the numbers of the lines (default R_TRUE).
+    pub fn Rdiff_view_set_line_numbers(diff_view: Rid, visible: c_int);
+    /// Colors the code as the text editor does: a language name of
+    /// Rlanguage_register ("C", "Python", "JSON"...), "None" for plain text,
+    /// NULL (default) to guess it from the extension of the names.
+    pub fn Rdiff_view_set_language(diff_view: Rid, language: *const c_char);
+    /// The number of changes: runs of lines removed and / or added.
+    pub fn Rdiff_view_get_change_count(diff_view: Rid) -> c_int;
+    /// Where a change is: its first line and its number of lines on
+    /// each side (a count of 0: nothing on that side; the line is then the one
+    /// after which the other side's lines go). Returns: R_FALSE when there is
+    /// no such change.
+    pub fn Rdiff_view_get_change(diff_view: Rid, change: c_int, left_line: *mut c_int, left_count: *mut c_int, right_line: *mut c_int, right_count: *mut c_int) -> c_int;
+    /// Scrolls to a change (from 0) and marks it as the current one.
+    pub fn Rdiff_view_go_to_change(diff_view: Rid, change: c_int);
+    /// The current change, -1 before the first one is gone to.
+    pub fn Rdiff_view_get_current_change(diff_view: Rid) -> c_int;
+    /// Goes to the next / previous change. Returns: Its index, -1 when there is none.
+    pub fn Rdiff_view_next_change(diff_view: Rid) -> c_int;
+    pub fn Rdiff_view_prev_change(diff_view: Rid) -> c_int;
+    /// The rows shown, folds, hunk headers and notes included.
+    pub fn Rdiff_view_get_row_count(diff_view: Rid) -> c_int;
+    /// What a row shows, and the numbers of its lines (0 for a side it
+    /// has no line of). A fold gives the first line it hides on each side.
+    pub fn Rdiff_view_get_row(diff_view: Rid, row: c_int, left_line: *mut c_int, right_line: *mut c_int) -> RDiffRowKind;
+    /// The text of a row on one side (in unified mode the side does not
+    /// matter for a line); a fold, a hunk, a file or a note give their label.
+    /// Valid until the next call. "" when there is none.
+    pub fn Rdiff_view_get_row_text(diff_view: Rid, row: c_int, side: RDiffSide) -> *const c_char;
+    /// Shows the lines of a fold. Returns: R_FALSE when the row is not a fold.
+    pub fn Rdiff_view_expand(diff_view: Rid, row: c_int) -> c_int;
+    /// The first row at the top of the view; Rdiff_view_scroll_to_row brings one there.
+    pub fn Rdiff_view_get_first_visible_row(diff_view: Rid) -> c_int;
+    pub fn Rdiff_view_scroll_to_row(diff_view: Rid, row: c_int);
+    /// Attaches a short note to a line (a review comment, an error): a
+    /// mark in the gutter and the text in a row under the line, which is never
+    /// folded away. Several notes may go to one line.
+    pub fn Rdiff_view_add_annotation(diff_view: Rid, side: RDiffSide, line: c_int, text: *const c_char);
+    pub fn Rdiff_view_clear_annotations(diff_view: Rid);
+    /// The text selected by the user ("" when none), one line after another.
+    pub fn Rdiff_view_get_selected_text(diff_view: Rid) -> *const c_char;
+    /// Called when a line or its number is clicked (the action of the widget is fired too).
+    pub fn Rdiff_view_set_line_clicked_callback(diff_view: Rid, callback: RDiffViewLineCallback, user_data: *mut c_void);
+    pub fn Rmermaid_view_create(source: *const c_char) -> Rid;
+    /// The text of the diagram (NULL: none). It is read and laid out again.
+    pub fn Rmermaid_view_set_source(view: Rid, source: *const c_char);
+    pub fn Rmermaid_view_get_source(view: Rid) -> *const c_char;
+    /// Reads the text of a file (a .mmd) as the diagram. Returns: R_FALSE when it cannot be read.
+    pub fn Rmermaid_view_load_file(view: Rid, path: *const c_char) -> c_int;
+    /// The kind of diagram read; R_MERMAID_NONE for an empty text or an error.
+    pub fn Rmermaid_view_get_kind(view: Rid) -> RMermaidKind;
+    /// The line (from 1) of the first error of the text; 0 when it was read.
+    pub fn Rmermaid_view_get_error_line(view: Rid) -> c_int;
+    /// What the error is ("unknown statement \"foo\""); "" when none.
+    pub fn Rmermaid_view_get_error(view: Rid) -> *const c_char;
+    /// "flowchart with 12 nodes and 11 links": the accessible name of the view.
+    pub fn Rmermaid_view_get_summary(view: Rid) -> *const c_char;
+    /// The nodes of a flowchart or a state diagram (states, the start
+    /// and end points), the participants of a sequence diagram, the slices of
+    /// a pie.
+    pub fn Rmermaid_view_get_node_count(view: Rid) -> c_int;
+    /// A node: its name in the text, its label, and its rectangle in the
+    /// units of the diagram (Rmermaid_view_get_scale gives the size on screen).
+    /// Any pointer may be NULL. The texts are valid until the source changes.
+    /// Returns: R_FALSE when `index` is out of range.
+    pub fn Rmermaid_view_get_node(view: Rid, index: c_int, id: *mut *const c_char, label: *mut *const c_char, x: *mut f32, y: *mut f32, width: *mut f32, height: *mut f32) -> c_int;
+    /// Links of a graph, transitions of a state diagram, messages of a sequence diagram.
+    pub fn Rmermaid_view_get_edge_count(view: Rid) -> c_int;
+    /// The nodes a link goes from and to (indices of Rmermaid_view_get_node), and its label.
+    pub fn Rmermaid_view_get_edge(view: Rid, index: c_int, from: *mut c_int, to: *mut c_int, label: *mut *const c_char) -> c_int;
+    /// The size of the diagram in its own units (at the font size of the widget).
+    pub fn Rmermaid_view_get_diagram_size(view: Rid, width: *mut f32, height: *mut f32);
+    pub fn Rmermaid_view_set_fit(view: Rid, fit: RMermaidFit);
+    pub fn Rmermaid_view_get_fit(view: Rid) -> RMermaidFit;
+    /// A factor applied to the size of the diagram (1 by default; 0.25 to 8).
+    pub fn Rmermaid_view_set_zoom(view: Rid, zoom: f32);
+    pub fn Rmermaid_view_get_zoom(view: Rid) -> f32;
+    /// The scale the diagram is drawn at: the zoom, and what the fit made of it.
+    pub fn Rmermaid_view_get_scale(view: Rid) -> f32;
+    /// Writes the view as shown as a PNG file (the window is captured,
+    /// Rwindow_capture). Returns: R_FALSE when the view is not in a shown
+    /// window, the backend cannot capture, or the file cannot be written.
+    pub fn Rmermaid_view_save_png(view: Rid, path: *const c_char) -> c_int;
+    /// Writes the diagram as an SVG file, in the colors of the theme.
+    pub fn Rmermaid_view_save_svg(view: Rid, path: *const c_char) -> c_int;
+    /// The diagram as an SVG document, to release with Rmemory_free.
+    /// `size` receives its length in bytes, and may be NULL.
+    pub fn Rmermaid_view_to_svg(view: Rid, size: *mut usize) -> *mut c_char;
+    /// Reads a text without drawing it: what an editor checks as the
+    /// user types. Callable from any thread.
+    /// error_line Receives the line of the first error (from 1), 0 when none; may be NULL.
+    /// Returns: The kind of diagram; R_MERMAID_NONE when the text is empty or has an error.
+    pub fn Rmermaid_check(source: *const c_char, error_line: *mut c_int) -> RMermaidKind;
+    /// What the first error of a text is ("unknown statement \"foo\""),
+    /// to release with Rmemory_free; NULL when the text has none. `size`
+    /// receives its length in bytes, and may be NULL. Callable from any thread.
+    pub fn Rmermaid_check_message(source: *const c_char, size: *mut usize) -> *mut c_char;
     /// Shows a widget as a dialog of a window. The window takes
     /// ownership of `content`: it is deleted when the dialog closes, so read
     /// what you need from it before, or in `closed`.
@@ -2824,6 +6191,18 @@ extern "C" {
     pub fn Rdialog_close(widget: Rid, result: c_int);
     /// Shows a dialog and waits until it closes. Returns its result.
     pub fn Rdialog_run(window: Rid, content: Rid) -> c_int;
+    /// Shows a widget as a popup over the window, its top-left corner at
+    /// x, y (window coordinates; moved to stay inside the window): a search box,
+    /// a palette, a picker. Unlike a dialog it does not block the window: a click
+    /// outside it, or Escape, closes it. The application keeps the content (it is
+    /// not deleted on close) and can open it again. `closed` (may be NULL) is
+    /// called when it closes, with the result given to Rpopup_close (0 when dismissed).
+    /// The content draws its own background (a Border with a Background...).
+    pub fn Rpopup_open(window: Rid, content: Rid, x: f32, y: f32, closed: RDialogClosedCallback, user_data: *mut c_void);
+    /// Closes the popup that contains a widget (the content or anything inside it).
+    pub fn Rpopup_close(widget: Rid, result: c_int);
+    /// Returns: R_TRUE while the widget is shown as a popup.
+    pub fn Rpopup_is_open(content: Rid) -> c_int;
     /// Returns: R_TRUE while a dialog is shown in the window.
     pub fn Rwindow_has_dialog(window: Rid) -> c_int;
     /// Shows a message with buttons and waits for the answer.
@@ -2856,6 +6235,9 @@ extern "C" {
     /// R_TRUE when `path` is a file registered with Rfile_register_memory.
     pub fn Rfile_is_memory(path: *const c_char) -> c_int;
     /// Whole files, with UTF-8 paths on every platform.
+    /// On Android and iOS, a relative path that names no file held in memory
+    /// and no file on disk is read from the app's package (the APK's assets/,
+    /// the bundle's resources), and so is every file Raven reads by its path.
     /// Returns: Rfile_read: the content followed by a '\0', to release with
     /// Rmemory_free; NULL when the file cannot be read. `size` may be NULL.
     pub fn Rfile_read(path: *const c_char, size: *mut usize) -> *mut c_char;
@@ -2891,6 +6273,95 @@ extern "C" {
     pub fn Rfile_browser_set_cancelled_callback(browser: Rid, callback: RFileBrowserCallback, user_data: *mut c_void);
     /// Called when the selection changes; `path` is the entry under the cursor, or NULL.
     pub fn Rfile_browser_set_selection_changed_callback(browser: Rid, callback: RFileBrowserCallback, user_data: *mut c_void);
+    /// Returns: R_TRUE when the system took the notification.
+    pub fn Rnotification_show(title: *const c_char, body: *const c_char, urgency: RNotificationUrgency) -> c_int;
+    /// R_FALSE when the system shows no notifications here (Rnotification_show then always uses
+    /// the fallback): the null platform, no notification server on Linux, an executable outside of a
+    /// bundle on macOS.
+    pub fn Rnotification_is_supported() -> c_int;
+    /// Called with the notifications the system could not show; NULL: none.
+    pub fn Rnotification_set_fallback(callback: RNotificationFallback, user_data: *mut c_void);
+    /// Called when the user clicks a notification of Rnotification_show
+    /// (on the UI thread), as R_NOTIFICATION_ACTIVATED of
+    /// Rnotification_set_callback, which also tells which one. NULL: none.
+    pub fn Rnotification_set_clicked_callback(callback: RNotificationClickedCallback, user_data: *mut c_void);
+    /// Shows a notification described by `desc` (see RNotificationDesc).
+    /// Returns: R_TRUE when the system took it; R_FALSE when it went to the fallback (or nowhere).
+    pub fn Rnotification_show_desc(desc: *const RNotificationDesc) -> c_int;
+    /// Takes away the notification of that tag, shown by the system or by the fallback toast. The callback is not called.
+    pub fn Rnotification_close(tag: *const c_char);
+    pub fn Rnotification_set_callback(callback: RNotificationCallback, user_data: *mut c_void);
+    /// R_TRUE (the default): a click on a notification (not on one of
+    /// its buttons) brings its window back before the callback is called:
+    /// shown again if it was hidden or minimized, in front, with the keyboard.
+    /// R_FALSE: the application does what it wants in the callback.
+    pub fn Rnotification_set_bring_to_front(enabled: c_int);
+    /// A Toast that shows the notifications the system could not show,
+    /// with their title, icon and buttons; a click on one, or on a button, is
+    /// reported to Rnotification_set_callback as for the system's. Put it in
+    /// an Overlay (Queue="Stack" shows several at once). It takes the place
+    /// of the fallback callback (Rnotification_set_fallback). R_INVALID_ID: none.
+    pub fn Rnotification_set_fallback_toast(toast: Rid);
+    /// Whether the notifications of the system have that feature here (R_FALSE where there are none).
+    pub fn Rnotification_supports(feature: RNotificationFeature) -> c_int;
+    /// What the user answered, without asking. Cheap: the platform
+    /// remembers it. On iOS the status of notifications is known shortly after
+    /// the start (R_PERMISSION_NOT_ASKED until then).
+    pub fn Rpermission_get_status(permission: RPermission) -> RPermissionStatus;
+    /// Asks the user, with the question of the system, when the status
+    /// is R_PERMISSION_NOT_ASKED or R_PERMISSION_DENIED; otherwise only answers
+    /// with the status. Several requests for the same permission share one
+    /// question. `callback` may be NULL.
+    pub fn Rpermission_request(permission: RPermission, callback: RPermissionCallback, user_data: *mut c_void);
+    /// Opens the page of the application in the Settings of the system,
+    /// where the user changes what was refused for good (R_PERMISSION_BLOCKED).
+    /// Returns: R_FALSE when the platform has no such page.
+    pub fn Rpermission_open_settings() -> c_int;
+    /// Returns: The name of a permission or a status ("camera", "granted"...), for logs.
+    pub fn Rpermission_to_string(permission: RPermission) -> *const c_char;
+    pub fn Rpermission_status_to_string(status: RPermissionStatus) -> *const c_char;
+    /// Asks for one file to read (several with R_FILE_DIALOG_MULTIPLE). `desc` may be NULL.
+    pub fn Rfile_open_async(desc: *const RFileDialogDesc, callback: RDeviceCallback, user_data: *mut c_void);
+    /// Saves `size` bytes (copied: `data` may be freed at once) as a
+    /// file where the user chooses, proposed under `desc->file_name`. The
+    /// callback gives the file as saved: its name, and its path on desktops.
+    pub fn Rfile_save_async(desc: *const RFileDialogDesc, data: *const c_void, size: usize, callback: RDeviceCallback, user_data: *mut c_void);
+    /// Same as Rfile_save_async, for a file that already exists (a path Raven can read), copied where the user chooses.
+    pub fn Rfile_export_async(desc: *const RFileDialogDesc, path: *const c_char, callback: RDeviceCallback, user_data: *mut c_void);
+    /// Asks for a folder: desktops only for now (R_DEVICE_UNSUPPORTED on iOS and Android).
+    pub fn Rfile_select_folder_async(desc: *const RFileDialogDesc, callback: RDeviceCallback, user_data: *mut c_void);
+    /// Returns: R_TRUE when Rcamera_take_photo can show a camera (none on desktops, nor in the iOS Simulator).
+    pub fn Rcamera_is_available() -> c_int;
+    /// Shows the camera of the system to take one photo. It asks for
+    /// R_PERMISSION_CAMERA first when needed (R_DEVICE_DENIED when refused).
+    /// The photo is a JPEG file in the cache of the application, with its
+    /// size in pixels, upright.
+    pub fn Rcamera_take_photo(callback: RDeviceCallback, user_data: *mut c_void);
+    /// Shows the photo picker of the system (desktops: a file dialog for
+    /// images). No permission is needed: the application only sees what the
+    /// user picks. Each photo is a file Raven can load (iOS: converted to JPEG
+    /// when it is HEIC).
+    /// max_count How many photos may be picked; 0: no limit.
+    pub fn Rphoto_pick(max_count: c_int, callback: RDeviceCallback, user_data: *mut c_void);
+    /// Returns: R_TRUE when the device can play haptics (a phone; never a desktop).
+    pub fn Rhaptic_is_supported() -> c_int;
+    /// A short vibration, as the controls of the system play when
+    /// touched. Nothing happens where there are none, or when the user turned
+    /// them off. Returns: R_TRUE when it was handed to the system.
+    pub fn Rhaptic_play(haptic: RHaptic) -> c_int;
+    /// Shows the share sheet of the system with a text and / or a file,
+    /// to send them to another application (mail, chat, Files...). The
+    /// callback says R_DEVICE_DONE once something was chosen (Android: once the
+    /// sheet was shown; it does not tell more), R_DEVICE_CANCELLED when it was
+    /// closed. R_DEVICE_UNSUPPORTED on desktops.
+    pub fn Rshare_show(desc: *const RShareDesc, callback: RDeviceCallback, user_data: *mut c_void);
+    /// Sets the function that gets the answers to requests made before
+    /// a restart. Set it at the start, after Rinit: the answers waiting are
+    /// then given to it, and those that come later too, on the UI thread at a
+    /// later frame (never inside this call), each once. Until a callback is
+    /// set they are kept (Android: also across further restarts, for a day).
+    /// `callback` NULL keeps them again. Forgotten by Rshutdown.
+    pub fn Rdevice_set_restored_callback(callback: RDeviceRestoredCallback, user_data: *mut c_void);
     /// Shows a texture. R_INVALID_ID shows nothing.
     pub fn Rviewport_set_texture(viewport: Rid, texture: Rid);
     /// How the texture is fitted in the widget. Default: R_STRETCH_FILL.
@@ -2915,6 +6386,10 @@ extern "C" {
     pub fn Rcustom_set_measure_callback(widget: Rid, callback: RMeasureCallback, user_data: *mut c_void);
     /// Filled rectangle with rounded corners (radius 0 = sharp).
     pub fn Rdraw_rect(painter: *mut RPainter, x: f32, y: f32, width: f32, height: f32, radius: f32, r: f32, g: f32, b: f32, a: f32);
+    /// Soft shadow or glow: a rounded rectangle blurred by `blur` logical units.
+    /// Offset the rectangle for a drop shadow, or draw it under a shape for a glow.
+    /// Nonpositive width, height or blur draws nothing. Uses the same primitive as Border shadows.
+    pub fn Rdraw_shadow(painter: *mut RPainter, x: f32, y: f32, width: f32, height: f32, radius: f32, blur: f32, r: f32, g: f32, b: f32, a: f32);
     /// Outline of a rounded rectangle, drawn inside its bounds.
     pub fn Rdraw_rect_outline(painter: *mut RPainter, x: f32, y: f32, width: f32, height: f32, radius: f32, thickness: f32, r: f32, g: f32, b: f32, a: f32);
     pub fn Rdraw_circle(painter: *mut RPainter, center_x: f32, center_y: f32, radius: f32, r: f32, g: f32, b: f32, a: f32);
@@ -2992,16 +6467,19 @@ extern "C" {
     /// widget. The caller owns the returned widget until it is added to a parent.
     pub fn Rwidget_create_from_xml(xml: *const c_char, size: usize) -> Rid;
     pub fn Rwidget_create_from_xml_file(path: *const c_char) -> Rid;
-    /// Builds the window described by a compiled table whose root is <Window>. `source` names the file in the errors.
-    pub fn Rwindow_create_from_compiled(nodes: *const RXmlCompiledNode, count: c_int, source: *const c_char) -> Rid;
-    /// Builds the widget tree described by a compiled table.
-    pub fn Rwidget_create_from_compiled(nodes: *const RXmlCompiledNode, count: c_int, source: *const c_char) -> Rid;
-    /// Folder used to resolve relative paths found in XML (Source="...",
-    /// Font="..."). The *FromXmlFile functions use the folder of the file.
+    /// A folder looked into after the one of the document (see above),
+    /// and the first one for the documents given from memory. NULL or "": none.
     pub fn Rxml_set_base_path(path: *const c_char);
-    /// Turns live reload on or off. It is on by default; the
-    /// environment variable RAVEN_LIVE_RELOAD=0 turns it off without
-    /// rebuilding. When off, files are never looked at again.
+    /// Turns auto-loading on or off (see above). It is on by default;
+    /// the environment variable RAVEN_AUTO_LOAD=0 turns it off without
+    /// rebuilding. Turned off, the register functions are the only way in;
+    /// the places where paths are looked for stay the same.
+    pub fn Rxml_set_auto_load(enabled: c_int);
+    pub fn Rxml_get_auto_load() -> c_int;
+    /// Turns live reload on or off. It is on by default, except in
+    /// the browser (Emscripten), where watching files would keep the page
+    /// drawing; the environment variable RAVEN_LIVE_RELOAD=0 or 1 changes the
+    /// default without rebuilding. When off, files are never looked at again.
     pub fn Rxml_set_live_reload(enabled: c_int);
     pub fn Rxml_get_live_reload() -> c_int;
     pub fn Rxml_set_reload_callback(callback: RXmlReloadCallback, user_data: *mut c_void);
@@ -3026,9 +6504,12 @@ extern "C" {
     pub fn Rxml_unregister_tag(tag: *const c_char);
     pub fn Rxml_is_tag_registered(tag: *const c_char) -> c_int;
     /// The path of a file named in a document: as the attributes
-    /// Source of Raven read it, relative to the folder of the document being
-    /// loaded (while it loads), else to the base path. For the attributes of
-    /// the tags made by code that name files.
+    /// Source of Raven read it, looked for where files are looked for (see
+    /// Rxml_set_base_path): the folder of the document being loaded (while it
+    /// loads) and its subfolders, the base path, the current folder, PATH.
+    /// When no place holds it, the path it would have next to the document
+    /// (else in the base path). For the attributes of the tags made by code
+    /// that name files.
     /// Returns: The path; valid until the next call.
     pub fn Rxml_resolve_path(path: *const c_char) -> *const c_char;
     /// Sets a property from text, with the names and value syntax of the
@@ -3074,6 +6555,9 @@ extern "C" {
     /// Returns: The place of a node among the children of its parent; 0 for the root.
     pub fn Rxml_node_get_index(node: Rid) -> c_int;
     /// index Where among the children; -1 for the end.
+    /// Returns: The new node; R_INVALID_ID (R_ERROR_XML) when it would be nested
+    ///         deeper than a document can be: 256 levels under the root, as
+    ///         when a text is read. The same holds for the functions below.
     pub fn Rxml_node_add_child(parent: Rid, tag: *const c_char, index: c_int) -> Rid;
     pub fn Rxml_node_add_comment(parent: Rid, text: *const c_char, index: c_int) -> Rid;
     /// Reads a piece of XML (one element and what it contains) and
@@ -3084,7 +6568,7 @@ extern "C" {
     /// Moves a node, with what it contains, under another parent of
     /// the same document or elsewhere under its own.
     /// index Where among the children of the new parent, counted once the node has left its place; -1 for the end.
-    /// Returns: R_FALSE when it cannot be done (the root, or a parent that is inside the node).
+    /// Returns: R_FALSE when it cannot be done (the root, a parent that is inside the node, or a place too deep).
     pub fn Rxml_node_move(node: Rid, new_parent: Rid, index: c_int) -> c_int;
     /// Copies a node and what it contains, right after it. Returns the copy.
     pub fn Rxml_node_duplicate(node: Rid) -> Rid;
@@ -3121,6 +6605,43 @@ extern "C" {
     /// <Widget>, its own are its parameters.
     pub fn Rxml_get_attribute_count(tag: *const c_char) -> c_int;
     pub fn Rxml_get_attribute_info(tag: *const c_char, index: c_int, info: *mut RXmlAttributeInfo) -> c_int;
+    /// Loads a script given as text (not an XML document): its
+    /// functions become actions, its globals are initialized.
+    /// name Names it in the diagnostics (a file name); may be NULL.
+    /// Returns: R_FALSE when it has an error (nothing of it is installed).
+    pub fn Rscript_load(source: *const c_char, size: usize, name: *const c_char) -> c_int;
+    /// The same from a file (.rvs).
+    pub fn Rscript_load_file(path: *const c_char) -> c_int;
+    /// Checks a script, or the scripts of an XML document and the
+    /// functions its widgets name, without running anything nor building a
+    /// widget. The diagnostics are reported as usual.
+    /// source A script, or an XML document (text that starts with '<').
+    /// Returns: The number of errors.
+    pub fn Rscript_check(source: *const c_char, size: usize, name: *const c_char) -> c_int;
+    /// Returns: The number of errors in the file (a .rvs or an .xml), -1 when it cannot be read.
+    pub fn Rscript_check_file(path: *const c_char) -> c_int;
+    /// Formats a script: one statement per line, blocks indented,
+    /// spaces around operators; comments are kept.
+    /// indent One level of indentation; NULL for four spaces.
+    /// Returns: The text, valid until the next call; NULL when the script has a
+    /// syntax error (it is not changed).
+    pub fn Rscript_format(source: *const c_char, size: usize, indent: *const c_char) -> *const c_char;
+    /// Removes every script function (their actions are unbound) and every global. Not while a script runs.
+    pub fn Rscript_reset();
+    /// Returns: R_TRUE when a script function has that name.
+    pub fn Rscript_has_function(name: *const c_char) -> c_int;
+    /// R_FALSE: the <Script> elements of the documents are read but not
+    /// compiled nor run (a design tool that shows interfaces without running
+    /// them). On by default.
+    pub fn Rscript_set_enabled(enabled: c_int);
+    pub fn Rscript_is_enabled() -> c_int;
+    /// The limits of the scripts. 0 keeps a value.
+    /// max_instructions Instructions one invocation (an event) may run (10 000 000).
+    /// max_depth Calls nested (200).
+    /// max_memory Bytes of strings and arrays alive (64 MB).
+    pub fn Rscript_set_limits(max_instructions: u32, max_depth: c_int, max_memory: usize);
+    pub fn Rscript_set_log_callback(callback: RScriptLogCallback, user_data: *mut c_void);
+    pub fn Rscript_set_diagnostic_callback(callback: RScriptDiagnosticCallback, user_data: *mut c_void);
     /// Loads a CSV table of translations from a file. Returns the number of keys read, -1 on an error.
     pub fn Rlocale_load_csv(path: *const c_char) -> c_int;
     /// Same, from text in memory (UTF-8).
@@ -3167,6 +6688,54 @@ extern "C" {
     pub fn Rwidget_set_text_key(widget: Rid, attribute: *const c_char, key: *const c_char);
     /// A number written in the conventions of the language: decimal separator and digit grouping ("1 234,5" in French).
     pub fn Rlocale_format_number(value: f64, decimals: c_int) -> *const c_char;
+    /// Forces the clock of every time shown (a setting of the
+    /// application): R_CLOCK_12_HOUR, R_CLOCK_24_HOUR, or R_CLOCK_AUTO (default)
+    /// to follow the locale. A TimePicker can still choose its own (Clock="24").
+    pub fn Rlocale_set_clock(clock: RClock);
+    pub fn Rlocale_get_clock() -> RClock;
+    /// R_TRUE when times are shown on 12 hours with AM and PM. With
+    /// Rlocale_set_clock, what it forces; else, when the application chose a
+    /// language (Rlocale_set_language), the usage of that language (from CLDR:
+    /// en-US, en-CA, en-AU, en-IN, hi, ar, ko, zh-TW, fil... use 12 hours, most
+    /// others 24); else the setting of the user on the system (Windows, macOS,
+    /// the LC_TIME of Linux), or the usage of the language of the system.
+    pub fn Rlocale_uses_12_hour_clock() -> c_int;
+    /// "AM" (pm = R_FALSE) or "PM" in the language: the keys Raven.AM / Raven.PM when the tables have them. Never NULL.
+    pub fn Rlocale_get_day_period(pm: c_int) -> *const c_char;
+    /// A time of the day (hour 0 to 23) as the locale writes it: "3:05 PM", "15:05", "오후 3:05".
+    pub fn Rlocale_format_time(hour: c_int, minute: c_int, second: c_int, show_seconds: c_int) -> *const c_char;
+    /// The zone of the system ("Europe/Paris"): the TZ variable, the
+    /// link /etc/localtime, else what the system says; "UTC" when it says
+    /// nothing. Valid until the next call.
+    pub fn Rtimezone_get_system() -> *const c_char;
+    /// The folder of the tz database (the files "Europe/Paris"...), or
+    /// the packed tzdata file of Android, to read instead of the system's: for
+    /// a database shipped with the application, or tests. It is then the only
+    /// one read. NULL: the system's (or the TZDIR variable). Forgets the zones
+    /// read so far.
+    pub fn Rtimezone_set_directory(path: *const c_char);
+    /// R_TRUE when the zone is known. Every function takes a name of
+    /// the tz database, "UTC", a POSIX TZ rule ("EST5EDT,M3.2.0,M11.1.0"), or
+    /// NULL / "" for the zone of the system.
+    pub fn Rtimezone_is_valid(zone: *const c_char) -> c_int;
+    /// The date and time an instant shows in a zone (month 1 to 12). R_FALSE for an unknown zone.
+    pub fn Rtimezone_to_local(zone: *const c_char, utc: f64, year: *mut c_int, month: *mut c_int, day: *mut c_int, hour: *mut c_int, minute: *mut c_int, second: *mut c_int) -> c_int;
+    /// The instant a date and time of a zone is. When the clocks go
+    /// forward, the times they skip do not exist: such a time is moved forward
+    /// by the length of the gap (02:30 becomes 03:30). When they go back, the
+    /// times of the hour repeated happen twice: the first is taken (still in
+    /// summer time). Rtimezone_count_local tells these cases apart.
+    pub fn Rtimezone_from_local(zone: *const c_char, year: c_int, month: c_int, day: c_int, hour: c_int, minute: c_int, second: c_int) -> f64;
+    /// How many instants show this date and time in the zone: 1, 0 (skipped when the clocks went forward) or 2 (repeated when they went back).
+    pub fn Rtimezone_count_local(zone: *const c_char, year: c_int, month: c_int, day: c_int, hour: c_int, minute: c_int, second: c_int) -> c_int;
+    /// Seconds the zone is ahead of UTC at an instant (3600 in Paris in winter, -14400 in New York in summer).
+    pub fn Rtimezone_get_offset(zone: *const c_char, utc: f64) -> c_int;
+    /// R_TRUE when the zone is on summer (daylight saving) time at the instant.
+    pub fn Rtimezone_is_daylight_saving(zone: *const c_char, utc: f64) -> c_int;
+    /// The abbreviation of the zone at an instant ("CET", "EDT"; "+03" where the database has no name).
+    pub fn Rtimezone_get_abbreviation(zone: *const c_char, utc: f64) -> *const c_char;
+    /// The zone at an instant, to show: "CET, UTC+1", "EDT, UTC-4", "IST, UTC+5:30", "UTC+3" when it has no name.
+    pub fn Rtimezone_get_label(zone: *const c_char, utc: f64) -> *const c_char;
     /// Size of every text, 1 = as designed (0.5 to 4). Controls grow with their text.
     pub fn Raccessibility_set_text_scale(scale: f32);
     pub fn Raccessibility_get_text_scale() -> f32;
@@ -3203,8 +6772,206 @@ extern "C" {
     pub fn Rwidget_set_accessible_hidden(widget: Rid, hidden: c_int);
     /// The widget is named by another one (a label): its text is the name.
     pub fn Rwidget_set_accessible_labelled_by(widget: Rid, label: Rid);
+    /// Explicit screen-reader press action, including for custom widgets.
+    /// NULL removes the override. Does not change pointer or keyboard handling.
+    /// Disabled widgets (including disabled ancestors) cannot be pressed.
+    pub fn Rwidget_set_accessible_action(widget: Rid, press: RAccessiblePressCallback, user_data: *mut c_void);
+    /// Override the checked state: 1 checked, 0 unchecked, -1 restores the
+    /// widget's default (not checkable for a custom widget). The application owns
+    /// this state; a press callback updates it when appropriate.
+    pub fn Rwidget_set_accessible_checked(widget: Rid, checked: c_int);
     /// Has a message read (a save that ended, an error). `assertive`: interrupts what is being read.
     pub fn Raccessibility_announce(text: *const c_char, assertive: c_int);
     /// R_TRUE when a screen reader is reading the windows of the application.
     pub fn Raccessibility_is_screen_reader_active() -> c_int;
+    /// Makes the next Rinit use the host platform. The structure is copied; NULL restores the default.
+    pub fn Rhost_platform_register(desc: *const RHostPlatformDesc);
+    /// Returns: R_TRUE while the running library uses the host platform.
+    pub fn Rhost_platform_is_active() -> c_int;
+    /// Size of a host window in pixels, and pixels per logical unit.
+    pub fn Rhost_window_set_size(window: Rid, width: c_int, height: c_int, scale: f32);
+    /// What covers a host window on a phone or a tablet, in pixels: the
+    /// safe area (status bar, notch, home indicator; NULL: none) and the height
+    /// of the on-screen keyboard over its bottom (0: hidden). The content is laid
+    /// out inside them (Rwindow_get_safe_area, Rwindow_get_keyboard_area).
+    pub fn Rhost_window_set_insets(window: Rid, safe_area: *const RInsets, keyboard_height: c_int);
+    /// The application's system is in dark (R_TRUE) or light (R_FALSE)
+    /// mode, -1 when it does not tell (the default): Rtheme_get_system_dark,
+    /// and Rtheme_follow_system follows it.
+    pub fn Rhost_set_system_dark(dark: c_int);
+    pub fn Rhost_inject_mouse_move(window: Rid, x: c_int, y: c_int, modifiers: u32);
+    pub fn Rhost_inject_mouse_button(window: Rid, x: c_int, y: c_int, button: RMouseButton, pressed: c_int, modifiers: u32);
+    pub fn Rhost_inject_mouse_wheel(window: Rid, wheel_x: f32, wheel_y: f32, modifiers: u32);
+    /// The pointer left the window: hover states end.
+    pub fn Rhost_inject_mouse_leave(window: Rid);
+    /// repeat R_TRUE for a key held down (auto-repeat).
+    pub fn Rhost_inject_key(window: Rid, key: RKey, pressed: c_int, modifiers: u32, repeat: c_int);
+    /// One typed Unicode code point.
+    pub fn Rhost_inject_text(window: Rid, codepoint: u32);
+    /// The input method of the application's system composes `text`
+    /// (preedit), with its selection in bytes (see Rwindow_inject_composition).
+    /// NULL or "" cancels it; the committed text then comes through
+    /// Rhost_inject_text. Rwindow_get_text_input_rect tells where to put the
+    /// candidate window.
+    pub fn Rhost_inject_composition(window: Rid, text: *const c_char, selection_start: c_int, selection_end: c_int);
+    /// The window gained or lost the keyboard. Losing it closes popups and drops captures.
+    pub fn Rhost_inject_focus(window: Rid, focused: c_int);
+    /// The user asked to close the window (its close callback decides).
+    pub fn Rhost_inject_close(window: Rid);
+    /// The user answered a permission_request (or the status changed
+    /// by itself). The waiting Rpermission_request callbacks get it at the
+    /// next frame. Any thread.
+    pub fn Rhost_permission_answer(permission: RPermission, status: RPermissionStatus);
+    /// The end of a service_request: the files it gave (copied; paths
+    /// Raven can read; size 0 is read from the file), at the next frame. Once
+    /// per request. Any thread.
+    pub fn Rhost_service_complete(request: u32, result: RDeviceResult, files: *const RPickedFile, count: c_int);
+    /// The answer to a request made before the application was started
+    /// again (an embedder whose process the system ended while its screen was
+    /// in front), for the Rdevice_set_restored_callback of the application:
+    /// `service` is the kind of request it was (not R_HOST_SERVICE_SHARE); the
+    /// files are copied. Kept until the application sets the callback, then
+    /// given to it at a later frame. Any thread.
+    pub fn Rhost_service_restored(service: RHostService, result: RDeviceResult, files: *const RPickedFile, count: c_int);
+    /// R_TRUE makes what is drawn depend only on what the test does:
+    /// every frame advances the animations by 1/60 s (Rset_animation_time_step),
+    /// and the carets of the text fields stay lit instead of blinking. R_FALSE
+    /// gives the clock back (time step 0).
+    pub fn Rtest_set_deterministic(enabled: c_int);
+    pub fn Rtest_is_deterministic() -> c_int;
+    /// Media players (raven_controls.h, VIDEO AND SOUND) made from now
+    /// on play a fake clip instead of their file: `duration` seconds of
+    /// `width` x `height` pictures, `fps` per second, computed from the time
+    /// (the red channel of the top-left pixel is the number of the picture,
+    /// modulo 256), with a sound track. It plays on the clock of the
+    /// animations, so with Rtest_set_deterministic each frame is 1/60 s of
+    /// it. It opens at the first frame after the load; a source whose name
+    /// contains "invalid" fails then, one that ends in .wav, .mp3, .m4a, .aac,
+    /// .ogg or .flac has no picture. Rmedia_is_supported is then R_TRUE.
+    /// A duration of 0 or less gives the media of the system back.
+    pub fn Rtest_set_fake_media(duration: f64, width: c_int, height: c_int, fps: f64);
+    /// Returns: What the goldens of this run are made with, "OS-backend":
+    /// "macos-metal", "linux-vulkan", "windows-vulkan", "web-webgl"... and
+    /// "null" with the null backend.
+    pub fn Rtest_get_platform_tag() -> *const c_char;
+    /// Finds a widget by name (Rwidget_set_name, Name="" in XML). The
+    /// path may have several names separated by '/': "settings/ok" is the
+    /// widget named "ok" inside the one named "settings". In a window, the
+    /// open popups (menus, dialogs) are searched first, top first, then the
+    /// content.
+    /// scope A window or a widget.
+    /// Returns: R_INVALID_ID when nothing has that name (no error is reported).
+    pub fn Rtest_find(scope: Rid, path: *const c_char) -> Rid;
+    /// Moves the mouse to the middle of the widget, presses and releases the left button.
+    pub fn Rtest_click(widget: Rid) -> c_int;
+    /// Two clicks in a row on the middle of the widget, seen as a double click.
+    pub fn Rtest_double_click(widget: Rid) -> c_int;
+    /// A click of the right button on the middle of the widget (a context menu).
+    pub fn Rtest_right_click(widget: Rid) -> c_int;
+    /// Clicks at a position of a widget or a window.
+    /// clicks 1 for a click, 2 for a double click, 3 for a triple click.
+    /// modifiers RModifier held during the clicks (R_MOD_SHIFT...).
+    pub fn Rtest_click_at(target: Rid, x: f32, y: f32, button: RMouseButton, clicks: c_int, modifiers: u32) -> c_int;
+    /// Moves the mouse over the middle of the widget, without clicking.
+    pub fn Rtest_hover(widget: Rid) -> c_int;
+    /// Moves the mouse to a position of a widget or a window.
+    pub fn Rtest_hover_at(target: Rid, x: f32, y: f32) -> c_int;
+    /// Presses the left button on the middle of the widget, moves by
+    /// (dx, dy) in several steps, and releases: a slider, a splitter, a
+    /// window dragged by a widget.
+    pub fn Rtest_drag(widget: Rid, dx: f32, dy: f32) -> c_int;
+    /// Drags from the middle of one widget to the middle of another (drag and drop).
+    pub fn Rtest_drag_to(from: Rid, to: Rid) -> c_int;
+    /// Turns the mouse wheel over the middle of the widget: `wheel_y`
+    /// notches (positive: toward the top, as a wheel turned away from the
+    /// user), `wheel_x` notches sideways.
+    pub fn Rtest_scroll(widget: Rid, wheel_x: f32, wheel_y: f32) -> c_int;
+    /// Presses and releases a key, with RModifier held. A widget
+    /// target gets the keyboard focus first; a window sends the key to what
+    /// has the focus.
+    pub fn Rtest_key(target: Rid, key: RKey, modifiers: u32) -> c_int;
+    /// Types UTF-8 text as a keyboard would. A widget target gets the
+    /// keyboard focus first. '\n', '\t' and '\b' are sent as the keys Enter,
+    /// Tab and Backspace.
+    pub fn Rtest_type_text(target: Rid, text: *const c_char) -> c_int;
+    /// A finger touches the middle of the widget and leaves at once.
+    pub fn Rtest_tap(widget: Rid) -> c_int;
+    /// A finger put on the middle of the widget moves by (dx, dy) in
+    /// `seconds`, and leaves: a fast swipe flicks a list, which then coasts
+    /// (Rtest_settle lets it stop).
+    pub fn Rtest_swipe(widget: Rid, dx: f32, dy: f32, seconds: f64) -> c_int;
+    /// Produces `frames` frames (Rdraw_frame). Returns: R_FALSE once the application quits.
+    pub fn Rtest_pump(frames: c_int) -> c_int;
+    /// Returns: R_TRUE when nothing waits for a frame: no posted task, no layout
+    /// to do, nothing to paint, no animation, no layout spring, no inertia.
+    /// Windows that redraw all the time (Rwindow_set_continuous_redraw, a
+    /// realtime viewport) and the timers are not counted.
+    pub fn Rtest_is_idle() -> c_int;
+    /// Produces frames until Rtest_is_idle, each advancing the
+    /// animations by the time step (1/60 s unless Rset_animation_time_step
+    /// gives another), for at most `max_seconds` of that time.
+    /// Returns: R_FALSE when it was still moving at the end.
+    pub fn Rtest_settle(max_seconds: f64) -> c_int;
+    /// Returns: What the user reads in the widget: the text of a field, else
+    /// its label (as screen readers say it: the text of a Label, a Button, a
+    /// Checkbox...). "" when it has none. Valid until the next call.
+    pub fn Rtest_get_text(widget: Rid) -> *const c_char;
+    /// Returns: R_TRUE when the widget can be seen: in a window, Visible with
+    /// all that holds it, on the page a Switcher or a TabView shows, and laid
+    /// out with a size.
+    pub fn Rtest_is_shown(widget: Rid) -> c_int;
+    /// Returns: R_TRUE for a checked Checkbox, Switch, RadioButton, toggle Button or menu item.
+    pub fn Rtest_is_checked(widget: Rid) -> c_int;
+    /// Captures a window, or the rectangle of one widget, and compares
+    /// it with the PNG file `golden_path` (see the top of this file).
+    /// target A window or a widget.
+    /// options NULL for the defaults.
+    /// result Receives the details; may be NULL.
+    /// Returns: R_TRUE when the capture matches (or the golden was written
+    /// because RAVEN_UPDATE_GOLDENS=1).
+    pub fn Rtest_expect_golden(target: Rid, golden_path: *const c_char, options: *const RGoldenOptions, result: *mut RGoldenResult) -> c_int;
+    /// Compares two RGBA8 images of the same size as Rtest_expect_golden
+    /// does, without files.
+    /// diff_rgba When not NULL, receives width * height * 4 bytes: the
+    /// expected image faded, with the different pixels in red.
+    /// Returns: The number of pixels farther apart than `channel_tolerance`;
+    /// -1 when an image is missing.
+    pub fn Rtest_compare_pixels(actual: *const u8, expected: *const u8, width: c_int, height: c_int, channel_tolerance: c_int, max_channel_difference: *mut c_int, diff_rgba: *mut u8) -> c_int;
+    /// The widgets as JSON, what a test, a script or an agent reads of
+    /// the interface. Each widget gives its "type" (its XML tag), "name" and
+    /// "path" (for Rtest_find) when it has a name, its accessibility "role",
+    /// its "text" (Rtest_get_text), "label" and "value" when they differ,
+    /// "bounds" [x, y, width, height] in logical units of its window,
+    /// "shown", "enabled", and when they apply "focused", "checked",
+    /// "selected", "expanded", "number"/"minimum"/"maximum", the rows of a
+    /// list ("items") and its "children", in the order of the layout.
+    /// target A window or a widget; R_INVALID_ID for every window of
+    /// the application: {"raven": version, "backend": tag, "windows": [...]},
+    /// each with its "title", "size", "scale", "content", "popups".
+    /// Returns: The JSON text, valid until the next call. "" on error.
+    pub fn Rtest_dump_tree(target: Rid) -> *const c_char;
+    /// Rtest_dump_tree written to a file ("-": the standard output).
+    pub fn Rtest_save_tree(target: Rid, path: *const c_char) -> c_int;
+    /// Captures a window, or the rectangle of a widget, into a PNG
+    /// file. The null backend draws nothing: its picture is the clear color.
+    pub fn Rtest_save_png(target: Rid, path: *const c_char) -> c_int;
+    /// Runs a script of steps, one per line, as RAVEN_SCRIPT does (see
+    /// "Driving any application headlessly" in README.md):
+    ///
+    ///     click form/user
+    ///     type "ada"
+    ///     key Enter
+    ///     expect status text "Welcome, ada"
+    ///     snap after-login
+    ///
+    /// The frames are produced by the function (Rdraw_frame) until the script
+    /// ends. A widget is named by its name or path, by "text:Sign in" (the
+    /// first one shown that reads it), or a point of the window by "@x,y".
+    /// script The text of the script.
+    /// source_name The name its messages give it ("login.script"); may be NULL.
+    /// Returns: R_TRUE when every step was done and every check was true;
+    /// R_FALSE otherwise, with the reason in Rtest_get_script_error.
+    pub fn Rtest_run_script(script: *const c_char, source_name: *const c_char) -> c_int;
+    /// Returns: Why the last Rtest_run_script failed ("login.script:4: expect: ..."), "" when it passed.
+    pub fn Rtest_get_script_error() -> *const c_char;
 }

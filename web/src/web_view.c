@@ -6,6 +6,13 @@
  * A view is a "target" of the browser (a tab). It is created, then attached
  * to (which gives the session all later commands name), and from then on it
  * is ready. Commands asked before that wait in a list.
+ *
+ * Ready means set up: the page is attached to, and the browser answered
+ * every command that prepares it (its events, the bridge of the page, the
+ * pictures). Only then does what waits go out, the first page to show
+ * included: a navigation sent with them may be done before the page listens
+ * (Chromium answers it from another process), and the view would then miss
+ * its address, its title and every picture of a page that does not move.
  */
 
 #include "web_internal.h"
@@ -19,6 +26,8 @@ typedef enum rw_state_t {
 	RW_STATE_CREATING = 0,
 	/** Asked to be attached to it. */
 	RW_STATE_ATTACHING,
+	/** Attached: the commands that prepare the page are on their way (rw_view_t::setup_left). */
+	RW_STATE_SETTING_UP,
 	RW_STATE_READY,
 	RW_STATE_FAILED
 } rw_state_t;
@@ -33,8 +42,16 @@ typedef enum rw_kind_t {
 	/** The selection of the page, for the clipboard. */
 	RW_KIND_COPY,
 	/** The title of the page, asked when it has loaded. */
-	RW_KIND_TITLE
+	RW_KIND_TITLE,
+	/** A command that prepares the page: the view is ready once all of them are answered. */
+	RW_KIND_SETUP,
+	/** A picture of the page asked for when the screencast sent none (rw_view_want_picture). */
+	RW_KIND_CAPTURE
 } rw_kind_t;
+
+/* How long the view waits for a picture of the screencast before it asks the browser for one, and how many times. */
+#define RW_PICTURE_WAIT 0.3
+#define RW_PICTURE_TRIES 10
 
 /** A command whose answer is awaited. */
 typedef struct rw_request_t {
@@ -59,12 +76,22 @@ typedef struct rw_view_t {
 	struct rw_view_t* next;
 	Rid widget;
 	rw_state_t state;
+	/** RW_STATE_SETTING_UP: the answers still awaited. */
+	int setup_left;
 	char* target;
 	char* session;
 	Rid texture;
 	char* url;
 	char* title;
 	int loading;
+	/** Something was asked to be shown: until then the view holds the empty page it was created with. */
+	int has_page;
+	/**
+	 * The script that writes a page given as text, held until the empty page
+	 * asked before it has finished loading (html_started: it began to).
+	 */
+	char* html_write;
+	int html_started;
 	/** Entries of the history to go back and forward to, or -1. */
 	int back_entry, forward_entry;
 	/** What the browser was last told about the size of the page. */
@@ -81,6 +108,20 @@ typedef struct rw_view_t {
 	void* event_user;
 	/** Mouse buttons held, as the protocol counts them. */
 	int buttons;
+	/*
+	 * The screencast only sends a picture when the page is drawn again: one
+	 * drawn before it started, or before its size was set, sends none. When
+	 * the picture was asked (picture_wanted) and none came since
+	 * (picture_time), the view asks for one (capturing, picture_asked).
+	 */
+	double picture_wanted;
+	double picture_time;
+	double picture_asked;
+	int capturing;
+	/** Pictures asked since one last came: the view stops asking after RW_PICTURE_TRIES. */
+	int picture_tries;
+	/** R_TRUE while a timer will look whether a picture came. */
+	int picture_timer;
 	char error[256];
 } rw_view_t;
 
@@ -216,6 +257,15 @@ static void rw_view_script(rw_view_t* view, const char* script, rw_kind_t kind, 
 	rw_text_free(&params);
 }
 
+/* Forgets a page given as text that was not written yet (another page was asked meanwhile). */
+static void rw_view_drop_html(rw_view_t* view) {
+	rw_free(view->html_write);
+	view->html_write = NULL;
+	view->html_started = 0;
+}
+
+static void rw_view_want_picture(rw_view_t* view);
+
 /* Tells the browser how large the page is shown. */
 static void rw_view_metrics(rw_view_t* view, float width, float height, float scale) {
 	char params[200];
@@ -229,6 +279,7 @@ static void rw_view_metrics(rw_view_t* view, float width, float height, float sc
 	view->sent_zoom = zoom;
 	snprintf(params, sizeof(params), "{\"width\":%d,\"height\":%d,\"deviceScaleFactor\":%.4f,\"mobile\":false}", w, h, (double)(scale * zoom));
 	rw_view_send(view, "Emulation.setDeviceMetricsOverride", params, RW_KIND_NONE, NULL, NULL);
+	if (view->state == RW_STATE_READY) rw_view_want_picture(view);
 }
 
 static void rw_view_cast(rw_view_t* view) {
@@ -238,26 +289,47 @@ static void rw_view_cast(rw_view_t* view) {
 	rw_view_send(view, "Page.startScreencast", params, RW_KIND_NONE, NULL, NULL);
 }
 
-/* The session exists: the page is set up, and what was asked meanwhile is sent. */
-static void rw_view_ready(rw_view_t* view) {
-	rw_pending_t* pending = view->pending;
-	rw_text_t params;
-	view->pending = view->pending_last = NULL;
-	view->state = RW_STATE_READY;
+static void rw_view_ready(rw_view_t* view);
 
-	rw_view_send(view, "Page.enable", NULL, RW_KIND_NONE, NULL, NULL);
-	rw_view_send(view, "Runtime.enable", NULL, RW_KIND_NONE, NULL, NULL);
-	rw_view_send(view, "Runtime.addBinding", "{\"name\":\"ravenPostMessage\"}", RW_KIND_NONE, NULL, NULL);
+/* A command that prepares the page, sent at once (what is asked meanwhile waits): its answer is counted. */
+static void rw_view_setup(rw_view_t* view, const char* method, const char* params) {
+	int id = rw_browser_send(view->session, method, params);
+	if (!id) return;
+	view->setup_left++;
+	rw_view_expect(view, id, RW_KIND_SETUP, NULL, NULL);
+}
+
+/* The session exists: the page is prepared, and the view is ready once the browser answered (rw_view_ready). */
+static void rw_view_attached(rw_view_t* view) {
+	rw_text_t params;
+	char cast[120];
+	view->state = RW_STATE_SETTING_UP;
+	view->setup_left = 0;
+	rw_view_setup(view, "Page.enable", NULL);
+	rw_view_setup(view, "Runtime.enable", NULL);
+	rw_view_setup(view, "Runtime.addBinding", "{\"name\":\"ravenPostMessage\"}");
 	memset(&params, 0, sizeof(params));
 	rw_text_puts(&params, "{\"source\":");
 	rw_text_json(&params, g_rw_bridge);
 	rw_text_puts(&params, "}");
-	rw_view_send(view, "Page.addScriptToEvaluateOnNewDocument", params.data, RW_KIND_NONE, NULL, NULL);
+	rw_view_setup(view, "Page.addScriptToEvaluateOnNewDocument", params.data);
 	rw_text_free(&params);
 	/* the page believes it has the focus: carets blink, :focus applies */
-	rw_view_send(view, "Emulation.setFocusEmulationEnabled", "{\"enabled\":true}", RW_KIND_NONE, NULL, NULL);
+	rw_view_setup(view, "Emulation.setFocusEmulationEnabled", "{\"enabled\":true}");
+	/* the pictures, from now on: the first page is drawn while it loads */
+	if (view->frames == R_WEB_FRAMES_JPEG) snprintf(cast, sizeof(cast), "{\"format\":\"jpeg\",\"quality\":%d,\"everyNthFrame\":1}", view->quality);
+	else snprintf(cast, sizeof(cast), "{\"format\":\"png\",\"everyNthFrame\":1}");
+	rw_view_setup(view, "Page.startScreencast", cast);
+	/* (nothing could be sent: the browser is gone, and says so by itself) */
+	if (view->setup_left == 0) rw_view_ready(view);
+}
+
+/* Prepared: what was asked meanwhile is sent, in the order it was asked. */
+static void rw_view_ready(rw_view_t* view) {
+	rw_pending_t* pending = view->pending;
+	view->pending = view->pending_last = NULL;
+	view->state = RW_STATE_READY;
 	if (view->sent_width > 0.0f) rw_view_metrics(view, view->sent_width, view->sent_height, view->sent_scale);
-	rw_view_cast(view);
 
 	while (pending) {
 		rw_pending_t* next = pending->next;
@@ -303,6 +375,67 @@ static rw_view_t* rw_view_by_target(const char* target) {
 	return NULL;
 }
 
+static rw_view_t* rw_view_by_widget(Rid widget) {
+	rw_view_t* view;
+	for (view = g_rw_views; view; view = view->next) {
+		if (view->widget == widget) return view;
+	}
+	return NULL;
+}
+
+/* The pixels of the page become its texture. */
+static void rw_view_show_picture(rw_view_t* view, const uint8_t* pixels, int width, int height) {
+	int expected_width = (int)floorf(view->sent_width * view->sent_scale + 0.5f);
+	int expected_height = (int)floorf(view->sent_height * view->sent_scale + 0.5f);
+	if (view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture)) Rtexture_update(view->texture, pixels, width, height);
+	else view->texture = Rtexture_create_from_pixels(pixels, width, height);
+	Rwidget_invalidate(view->widget);
+	/*
+	 * A picture drawn at another size than the one asked (one made before
+	 * the size was set, that arrives late): shown until the right one comes,
+	 * which is asked for.
+	 */
+	if (view->sent_width > 0.0f && (abs(width - expected_width) > 1 || abs(height - expected_height) > 1)) {
+		if (view->state == RW_STATE_READY && view->picture_time >= view->picture_wanted) rw_view_want_picture(view);
+		return;
+	}
+	view->picture_time = Rget_time();
+	view->picture_tries = 0;
+}
+
+static void rw_view_picture_timer(Rid timer, void* user_data);
+
+static void rw_view_picture_later(rw_view_t* view) {
+	if (view->picture_timer) return;
+	view->picture_timer = 1;
+	Rtimer_create(RW_PICTURE_WAIT, R_FALSE, rw_view_picture_timer, (void*)(uintptr_t)view->widget);
+}
+
+static void rw_view_picture_timer(Rid timer, void* user_data) {
+	rw_view_t* view = rw_view_by_widget((Rid)(uintptr_t)user_data);
+	(void)timer;
+	if (!view) return;
+	view->picture_timer = 0;
+	/* (a picture came since it was wanted: nothing to do) */
+	if (view->state == RW_STATE_FAILED || view->picture_time >= view->picture_wanted) return;
+	if (view->picture_tries >= RW_PICTURE_TRIES) return;
+	/* not ready yet, or a picture already asked: looked at again later */
+	if (view->state == RW_STATE_READY && !view->capturing) {
+		view->capturing = 1;
+		view->picture_tries++;
+		view->picture_asked = Rget_time();
+		rw_view_send(view, "Page.captureScreenshot", "{\"format\":\"png\"}", RW_KIND_CAPTURE, NULL, NULL);
+	}
+	rw_view_picture_later(view);
+}
+
+/* Something that changes the picture was asked (the size, a new page): a picture should come. */
+static void rw_view_want_picture(rw_view_t* view) {
+	view->picture_wanted = Rget_time();
+	view->picture_tries = 0;
+	rw_view_picture_later(view);
+}
+
 static void rw_view_navigated(rw_view_t* view, const char* url) {
 	Rid widget = view->widget;
 	if (!url || (view->url && strcmp(view->url, url) == 0)) return;
@@ -340,9 +473,31 @@ static void rw_answer(rw_view_t* view, rw_request_t* request, const rw_json_t* m
 				return;
 			}
 			rw_view_set(&view->session, session);
-			rw_view_ready(view);
+			rw_view_attached(view);
 			break;
 		}
+		case RW_KIND_CAPTURE: {
+			const rw_json_t* data = rw_json_get(result, "data");
+			view->capturing = 0;
+			/* (a picture of the screencast came meanwhile: it is newer) */
+			if (!data || data->type != RW_JSON_STRING || view->picture_time >= view->picture_asked) break;
+			{
+				size_t bytes = 0;
+				uint8_t* file = rw_base64_decode(data->string, data->length, &bytes);
+				int width = 0, height = 0;
+				uint8_t* pixels = file ? Rimage_decode(file, bytes, &width, &height) : NULL;
+				rw_free(file);
+				if (pixels) {
+					rw_view_show_picture(view, pixels, width, height);
+					Rpixels_free(pixels);
+				}
+			}
+			break;
+		}
+		case RW_KIND_SETUP:
+			/* (a command the browser refused only leaves the page without that: it is shown all the same) */
+			if (view->state == RW_STATE_SETTING_UP && --view->setup_left <= 0) rw_view_ready(view);
+			break;
 		case RW_KIND_SCRIPT: {
 			const rw_json_t* exception = rw_json_get(result, "exceptionDetails");
 			rw_text_t text;
@@ -398,11 +553,20 @@ static void rw_answer(rw_view_t* view, rw_request_t* request, const rw_json_t* m
 
 static void rw_event(rw_view_t* view, const char* method, const rw_json_t* params) {
 	if (strcmp(method, "Page.frameStartedLoading") == 0) {
+		if (view->html_write && view->target && strcmp(rw_json_string(params, "frameId", ""), view->target) == 0) view->html_started = 1;
 		if (view->target && strcmp(rw_json_string(params, "frameId", ""), view->target) == 0 && !view->loading) {
 			view->loading = 1;
 			rw_view_notify(view, R_WEB_EVENT_LOADING);
 		}
 	} else if (strcmp(method, "Page.frameStoppedLoading") == 0) {
+		if (view->html_write && view->html_started && view->target && strcmp(rw_json_string(params, "frameId", ""), view->target) == 0) {
+			/* the empty page is there: the page given as text can be written into it */
+			char* script = view->html_write;
+			view->html_write = NULL;
+			view->html_started = 0;
+			rw_view_script(view, script, RW_KIND_NONE, NULL, NULL);
+			rw_free(script);
+		}
 		if (view->target && strcmp(rw_json_string(params, "frameId", ""), view->target) == 0 && view->loading) {
 			view->loading = 0;
 			rw_view_send(view, "Page.getNavigationHistory", NULL, RW_KIND_HISTORY, NULL, NULL);
@@ -414,6 +578,7 @@ static void rw_event(rw_view_t* view, const char* method, const rw_json_t* param
 	} else if (strcmp(method, "Page.navigatedWithinDocument") == 0) {
 		if (view->target && strcmp(rw_json_string(params, "frameId", ""), view->target) == 0) rw_view_navigated(view, rw_json_string(params, "url", NULL));
 	} else if (strcmp(method, "Page.domContentEventFired") == 0 || strcmp(method, "Page.loadEventFired") == 0) {
+		rw_view_want_picture(view);
 		/* (the browser only tells the titles of the pages it loaded itself, not of those written into the view) */
 		rw_view_script(view, "document.title || location.href", RW_KIND_TITLE, NULL, NULL);
 		/* (asked again here: when the page has only just been reached, the history may not hold it yet) */
@@ -440,7 +605,8 @@ void rw_views_incoming(rw_incoming_t* incoming) {
 
 	if (incoming->closed) {
 		/* nothing will come any more */
-		const char* reason = incoming->closed == 2 ? "The browser was stopped." : "The browser stopped.";
+		/* (when it left by itself, how it ended: what to look for) */
+		const char* reason = incoming->closed == 2 ? "The browser was stopped." : rw_browser_stop_reason();
 		for (view = g_rw_views; view; view = view->next) {
 			if (view->state != RW_STATE_FAILED) {
 				rw_view_fail(view, reason);
@@ -455,14 +621,12 @@ void rw_views_incoming(rw_incoming_t* incoming) {
 	if (incoming->pixels) {
 		view = rw_view_by_session(incoming->session);
 		if (!view || !Rwidget_is_valid(view->widget)) return;
-		if (view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture)) Rtexture_update(view->texture, incoming->pixels, incoming->width, incoming->height);
-		else view->texture = Rtexture_create_from_pixels(incoming->pixels, incoming->width, incoming->height);
-		Rwidget_invalidate(view->widget);
+		rw_view_show_picture(view, incoming->pixels, incoming->width, incoming->height);
 		return;
 	}
 	if (!incoming->message) return;
 	/* RAVEN_WEB_TRACE=1 shows what the browser says */
-	if (getenv("RAVEN_WEB_TRACE")) fprintf(stderr, "[raven_web] < %.300s\n", incoming->message);
+	if (getenv("RAVEN_WEB_TRACE")) fprintf(stderr, "[raven_web] %.3f < %.300s\n", Rget_time(), incoming->message);
 	if (!rw_json_parse(&document, incoming->message, incoming->size)) return;
 	{
 		const rw_json_t* id = rw_json_get(document.root, "id");
@@ -834,6 +998,7 @@ static void rw_view_destroyed(Rid widget, void* user_data) {
 	rw_free(view->session);
 	rw_free(view->url);
 	rw_free(view->title);
+	rw_free(view->html_write);
 	rw_free(view);
 	/* the browser only runs while there is something to show */
 	if (!g_rw_views) rw_browser_stop();
@@ -880,6 +1045,8 @@ void Rweb_view_load_url(Rid widget, const char* url) {
 	rw_view_t* view = rw_view_checked(widget, "Rweb_view_load_url");
 	rw_text_t params;
 	if (!view) return;
+	rw_view_drop_html(view);
+	view->has_page = 1;
 	memset(&params, 0, sizeof(params));
 	rw_text_puts(&params, "{\"url\":");
 	rw_text_json(&params, url && url[0] ? url : "about:blank");
@@ -908,19 +1075,38 @@ void Rweb_view_load_html(Rid widget, const char* html, const char* base_url) {
 		rw_text_puts(&page, "\">");
 	}
 	rw_text_puts(&page, html ? html : "");
-	/* an empty page, then the text written into it as a page that loads would be: its scripts run */
-	rw_view_send(view, "Page.navigate", "{\"url\":\"about:blank\"}", RW_KIND_NONE, NULL, NULL);
+	/* The bridge is set up here as well: recent Chromium does not run the scripts of
+	   Page.addScriptToEvaluateOnNewDocument for an about:blank that replaces about:blank,
+	   so the page written below would find no window.raven (issue #10). */
+	rw_text_puts(&script, g_rw_bridge);
 	rw_text_puts(&script, "(function(html){ document.open(); document.write(html); document.close(); })(");
 	rw_text_json(&script, page.data ? page.data : "");
 	rw_text_puts(&script, ")");
-	rw_view_script(view, script.data, RW_KIND_NONE, NULL, NULL);
+	rw_view_drop_html(view);
+	if (!view->has_page) {
+		/* the view still holds the empty page it was created with: the text is written into it */
+		view->has_page = 1;
+		rw_view_script(view, script.data, RW_KIND_NONE, NULL, NULL);
+	} else {
+		/*
+		 * Another page is shown: an empty one first, then the text written into it as a
+		 * page that loads would be (its scripts run). The text waits until the empty page
+		 * has finished loading: written while it is still being committed, it crashes the
+		 * page of recent Chromium ("The page stopped working.").
+		 */
+		view->html_write = script.data;
+		script.data = NULL;
+		rw_view_send(view, "Page.navigate", "{\"url\":\"about:blank\"}", RW_KIND_NONE, NULL, NULL);
+	}
 	rw_text_free(&page);
 	rw_text_free(&script);
 }
 
 void Rweb_view_reload(Rid widget) {
 	rw_view_t* view = rw_view_checked(widget, "Rweb_view_reload");
-	if (view) rw_view_send(view, "Page.reload", NULL, RW_KIND_NONE, NULL, NULL);
+	if (!view) return;
+	rw_view_drop_html(view);
+	rw_view_send(view, "Page.reload", NULL, RW_KIND_NONE, NULL, NULL);
 }
 
 void Rweb_view_stop(Rid widget) {
@@ -931,6 +1117,7 @@ void Rweb_view_stop(Rid widget) {
 static void rw_view_history(rw_view_t* view, int entry) {
 	char params[64];
 	if (entry < 0) return;
+	rw_view_drop_html(view);
 	snprintf(params, sizeof(params), "{\"entryId\":%d}", entry);
 	rw_view_send(view, "Page.navigateToHistoryEntry", params, RW_KIND_NONE, NULL, NULL);
 }

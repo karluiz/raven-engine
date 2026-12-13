@@ -11,7 +11,7 @@ pip install raven-gui
 ```python
 import raven as r
 
-r.Rinit(r.R_BACKEND_VULKAN)
+r.Rinit(r.R_BACKEND_DEFAULT)
 window = r.Rwindow_create_from_xml("""
     <Window Title="Hello" Width="320" Height="160">
         <VBox Spacing="10" Slot.Padding="16">
@@ -29,10 +29,6 @@ r.Rshutdown()
 Every function of the C API is there under its own name. Texts are `str`,
 callbacks are Python functions, and the values a C function writes through
 pointers are returned.
-
-Interfaces written in Raven XML with their Python code (`.xmlpy` files) can
-be imported directly after `import raven_xmlpy`; the `ravenc` compiler they
-need is included.
 
 Raven draws with Vulkan: the machine needs a Vulkan driver (current graphics
 drivers include one on Windows and Linux; on macOS, install

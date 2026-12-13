@@ -1268,6 +1268,8 @@ static stbtt__buf stbtt__cff_index_get(stbtt__buf b, int i)
    stbtt__buf_skip(&b, i*offsize);
    start = stbtt__buf_get(&b, offsize);
    end = stbtt__buf_get(&b, offsize);
+   // Raven: offsets of a damaged font (4 bytes: past the range of an int) give nothing, as one past the data does
+   if (start < 0 || end < start || start > b.size) return stbtt__new_buf(NULL, 0);
    return stbtt__buf_range(&b, 2+(count+1)*offsize+start, end - start);
 }
 
@@ -1285,8 +1287,9 @@ static stbtt__buf stbtt__cff_index_get(stbtt__buf b, int i)
 
 static stbtt_uint16 ttUSHORT(stbtt_uint8 *p) { return p[0]*256 + p[1]; }
 static stbtt_int16 ttSHORT(stbtt_uint8 *p)   { return p[0]*256 + p[1]; }
-static stbtt_uint32 ttULONG(stbtt_uint8 *p)  { return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
-static stbtt_int32 ttLONG(stbtt_uint8 *p)    { return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
+// Raven: shifted as unsigned (p[0] << 24 is an int: past its range when p[0] >= 128, which is undefined)
+static stbtt_uint32 ttULONG(stbtt_uint8 *p)  { return ((stbtt_uint32)p[0]<<24) + ((stbtt_uint32)p[1]<<16) + ((stbtt_uint32)p[2]<<8) + p[3]; }
+static stbtt_int32 ttLONG(stbtt_uint8 *p)    { return (stbtt_int32)ttULONG(p); }
 
 #define stbtt_tag4(p,c0,c1,c2,c3) ((p)[0] == (c0) && (p)[1] == (c1) && (p)[2] == (c2) && (p)[3] == (c3))
 #define stbtt_tag(p,str)           stbtt_tag4(p,str[0],str[1],str[2],str[3])
@@ -1312,6 +1315,20 @@ static stbtt_uint32 stbtt__find_table(stbtt_uint8 *data, stbtt_uint32 fontstart,
       stbtt_uint32 loc = tabledir + 16*i;
       if (stbtt_tag(data+loc+0, tag))
          return ttULONG(data+loc+8);
+   }
+   return 0;
+}
+
+// Raven: the length of a table (0 when the font has none), to read the CFF table within it
+static stbtt_uint32 stbtt__find_table_length(stbtt_uint8 *data, stbtt_uint32 fontstart, const char *tag)
+{
+   stbtt_int32 num_tables = ttUSHORT(data+fontstart+4);
+   stbtt_uint32 tabledir = fontstart + 12;
+   stbtt_int32 i;
+   for (i=0; i < num_tables; ++i) {
+      stbtt_uint32 loc = tabledir + 16*i;
+      if (stbtt_tag(data+loc+0, tag))
+         return ttULONG(data+loc+12);
    }
    return 0;
 }
@@ -1403,6 +1420,9 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
    if (info->glyf) {
       // required for truetype
       if (!info->loca) return 0;
+   } else if (!stbtt__find_table(data, fontstart, "CFF ") &&
+      (stbtt__find_table(data, fontstart, "CBDT") || stbtt__find_table(data, fontstart, "sbix"))) {
+      // Raven: a font of color bitmaps only (Noto Color Emoji) has no outlines; Raven reads its bitmaps
    } else {
       // initialization for CFF / Type2 fonts (OTF)
       stbtt__buf b, topdict, topdictidx;
@@ -1415,8 +1435,8 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
       info->fontdicts = stbtt__new_buf(NULL, 0);
       info->fdselect = stbtt__new_buf(NULL, 0);
 
-      // @TODO this should use size from table (not 512MB)
-      info->cff = stbtt__new_buf(data+cff, 512*1024*1024);
+      // Raven: the size of the table, not 512MB, so that a damaged font is never read past its end
+      info->cff = stbtt__new_buf(data+cff, (size_t)stbtt__find_table_length(data, fontstart, "CFF "));
       b = info->cff;
 
       // read the header
@@ -1671,6 +1691,15 @@ static int stbtt__close_shape(stbtt_vertex *vertices, int num_vertices, int was_
    return num_vertices;
 }
 
+// Raven: a component placed outside the range of a vertex (a damaged composite) is clamped to it;
+// converting the float to short directly is undefined when it does not fit
+static stbtt_vertex_type stbtt__clamp_vertex(float v)
+{
+   if (!(v > -32768.0f)) return -32768; // NaN as well
+   if (v > 32767.0f) return 32767;
+   return (stbtt_vertex_type) v;
+}
+
 static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, stbtt_vertex **pvertices)
 {
    stbtt_int16 numberOfContours;
@@ -1863,11 +1892,11 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
                stbtt_vertex* v = &comp_verts[i];
                stbtt_vertex_type x,y;
                x=v->x; y=v->y;
-               v->x = (stbtt_vertex_type)(m * (mtx[0]*x + mtx[2]*y + mtx[4]));
-               v->y = (stbtt_vertex_type)(n * (mtx[1]*x + mtx[3]*y + mtx[5]));
+               v->x = stbtt__clamp_vertex(m * (mtx[0]*x + mtx[2]*y + mtx[4]));
+               v->y = stbtt__clamp_vertex(n * (mtx[1]*x + mtx[3]*y + mtx[5]));
                x=v->cx; y=v->cy;
-               v->cx = (stbtt_vertex_type)(m * (mtx[0]*x + mtx[2]*y + mtx[4]));
-               v->cy = (stbtt_vertex_type)(n * (mtx[1]*x + mtx[3]*y + mtx[5]));
+               v->cx = stbtt__clamp_vertex(m * (mtx[0]*x + mtx[2]*y + mtx[4]));
+               v->cy = stbtt__clamp_vertex(n * (mtx[1]*x + mtx[3]*y + mtx[5]));
             }
             // Append vertices.
             tmp = (stbtt_vertex*)STBTT_malloc((num_vertices+comp_num_verts)*sizeof(stbtt_vertex), info->userdata);

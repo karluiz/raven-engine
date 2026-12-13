@@ -99,6 +99,8 @@ struct RPainter {
 	float dt;
 	/** R_TRUE in a right-to-left part of the window: texts that start on the left start on the right. */
 	int rtl;
+	/** R_TRUE while painting a widget whose look does not bounce (the platforms): bouncy springs settle without overshoot. */
+	int calm;
 };
 
 /* ---------------------------------------------------------------------------
@@ -118,6 +120,14 @@ struct RPainter {
 float rvn_paint_spring(RPainter* painter, RSpring* spring, float target, RMotion motion);
 /** Same, starting from where the spring is even on the first call (appearances). */
 float rvn_paint_spring_from(RPainter* painter, RSpring* spring, float target, RMotion motion);
+/**
+ * A highlight that follows the pointer: like rvn_paint_spring, but when the
+ * target last moved because the pointer did (`by_pointer`), the spring jumps
+ * straight to it instead of sliding. The pointer is already where the user is
+ * looking, so animating the bar behind it only reads as lag; keyboard
+ * navigation, which has no pointer to anchor to, keeps the glide.
+ */
+float rvn_paint_track(RPainter* painter, RSpring* spring, float target, RMotion motion, int by_pointer);
 /** Gives the spring a push, in units per second: it leaves its target and comes back. */
 void rvn_spring_kick(RSpring* spring, float velocity);
 /** Puts the spring at rest on a value. */
@@ -126,6 +136,12 @@ void rvn_spring_set(RSpring* spring, float value);
 int rvn_spring_moving(const RSpring* spring, float target);
 /** Tells the window being painted that something is still moving: another frame is needed. */
 void rvn_paint_keep_animating(RPainter* painter);
+/**
+ * Asks for another frame of the window in `seconds` (of the clock), rather
+ * than at once: what changes at its own pace, a frame of a GIF. Several
+ * requests during a paint keep the soonest. Thread-safe (paint jobs).
+ */
+void rvn_paint_wake_after(RPainter* painter, double seconds);
 
 /**
  * Scales and moves everything that was added to a list from `first_instance`

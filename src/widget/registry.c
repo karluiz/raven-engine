@@ -50,7 +50,25 @@ static const rvn_widget_class_t* const g_classes[] = {
 	&rvn_class_timeline,
 	&rvn_class_node_graph,
 	&rvn_class_tile_view,
-	&rvn_class_block_editor
+	&rvn_class_block_editor,
+	&rvn_class_table,
+	&rvn_class_date_picker,
+	&rvn_class_time_picker,
+	&rvn_class_toast,
+	&rvn_class_breadcrumb,
+	&rvn_class_rating,
+	&rvn_class_pagination,
+	&rvn_class_plot,
+	&rvn_class_pdf_view,
+	&rvn_class_chart,
+	&rvn_class_map_view,
+	&rvn_class_carousel,
+	&rvn_class_system_web_view,
+	&rvn_class_diff_view,
+	&rvn_class_mermaid_view,
+	&rvn_class_tree_table,
+	&rvn_class_rich_text_editor,
+	&rvn_class_video_view
 };
 
 /** Other tags accepted in XML, for people coming from Slate / UMG. */
@@ -73,7 +91,26 @@ static const struct { const char* alias; RWidgetType type; } g_aliases[] = {
 	{ "MultiLineEditableText", R_WIDGET_TEXT_EDITOR },
 	{ "TitleBar", R_WIDGET_HEADER_BAR },
 	{ "Notch", R_WIDGET_ISLAND },
-	{ "DynamicIsland", R_WIDGET_ISLAND }
+	{ "DynamicIsland", R_WIDGET_ISLAND },
+	{ "DataGrid", R_WIDGET_TABLE },
+	{ "TableView", R_WIDGET_TABLE },
+	{ "Snackbar", R_WIDGET_TOAST },
+	{ "LinePlot", R_WIDGET_PLOT },
+	{ "XYPlot", R_WIDGET_PLOT },
+	{ "PdfViewer", R_WIDGET_PDF_VIEW },
+	{ "PDFView", R_WIDGET_PDF_VIEW },
+	{ "Map", R_WIDGET_MAP_VIEW },
+	{ "TileMap", R_WIDGET_MAP_VIEW },
+	{ "PageView", R_WIDGET_CAROUSEL },
+	{ "Video", R_WIDGET_VIDEO_VIEW },
+	{ "VideoPlayer", R_WIDGET_VIDEO_VIEW },
+	{ "Slideshow", R_WIDGET_CAROUSEL },
+	{ "DiffViewer", R_WIDGET_DIFF_VIEW },
+	{ "Mermaid", R_WIDGET_MERMAID_VIEW },
+	{ "TreeGrid", R_WIDGET_TREE_TABLE },
+	{ "TreeListView", R_WIDGET_TREE_TABLE },
+	{ "RichText", R_WIDGET_RICH_TEXT_EDITOR },
+	{ "RichTextBox", R_WIDGET_RICH_TEXT_EDITOR }
 };
 
 const rvn_widget_class_t* rvn_widget_class_by_type(RWidgetType type) {

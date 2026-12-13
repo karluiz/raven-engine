@@ -47,6 +47,21 @@ static const rvn_effect_info_t g_effects[] = {
 /* the built-in effects, made the first time they are asked for */
 static Rid g_effect_ids[RVN_EFFECT_COUNT];
 
+/*
+ * The words of the built-in effects are constant data: the render thread may
+ * compare with them (the Metal backend recognises the effects it has in MSL),
+ * unlike rvn_shader_get, which reads the pool of the UI thread. A .spv file
+ * that holds a built-in effect is recognised too: it is the same effect.
+ */
+int rvn_effect_index_of(const uint32_t* spirv, size_t size) {
+	int i;
+	if (!spirv) return -1;
+	for (i = 0; i < RVN_EFFECT_COUNT; i++) {
+		if (g_effects[i].size == size && memcmp(g_effects[i].code, spirv, size) == 0) return i;
+	}
+	return -1;
+}
+
 rvn_shader_t* rvn_shader_get(Rid id) {
 	return (rvn_shader_t*)rvn_pool_get(&g_rvn.shaders, id);
 }
@@ -71,9 +86,29 @@ static Rid rvn_shader_make(const void* spirv, size_t size, Ruint flags, int effe
 	}
 	copy = (uint32_t*)rvn_alloc(size);
 	memcpy(copy, spirv, size);
+	shader->spirv = (uint32_t*)rvn_alloc(size);
+	memcpy(shader->spirv, spirv, size);
+	shader->spirv_size = size;
 	rvn_renderer_create_shader(shader->id, copy, size);
 	shader->created = R_TRUE;
 	return shader->id;
+}
+
+void rvn_shader_restore(rvn_shader_t* shader) {
+	uint32_t* copy;
+	shader->created = R_FALSE;
+#if defined(RAVEN_BACKEND_WEBGL_ENABLED)
+    if (shader->source_glsl) {
+        rvn_renderer_create_shader(shader->id, NULL, 0);
+        shader->created = R_TRUE;
+        return;
+    }
+#endif
+    if (!shader->spirv) return;
+	copy = (uint32_t*)rvn_alloc(shader->spirv_size);
+	memcpy(copy, shader->spirv, shader->spirv_size);
+	rvn_renderer_create_shader(shader->id, copy, shader->spirv_size);
+	shader->created = R_TRUE;
 }
 
 Rid Rshader_create(const void* spirv, size_t size, Ruint flags) {
@@ -133,6 +168,8 @@ void Rshader_destroy(Rid id) {
 	/* (the frames already queued were drawn with it before the command arrives: the render thread keeps the order) */
 	if (shader->created) rvn_renderer_destroy_shader(id);
 	rvn_pool_remove(&g_rvn.shaders, id);
+	rvn_free(shader->source_glsl);
+	rvn_free(shader->spirv);
 	rvn_free(shader);
 }
 
@@ -152,6 +189,8 @@ void rvn_shaders_shutdown(void) {
 		if (!shader) continue;
 		if (shader->created) rvn_renderer_destroy_shader(shader->id);
 		rvn_pool_remove(&g_rvn.shaders, shader->id);
+		rvn_free(shader->source_glsl);
+		rvn_free(shader->spirv);
 		rvn_free(shader);
 	}
 	memset(g_effect_ids, 0, sizeof(g_effect_ids));

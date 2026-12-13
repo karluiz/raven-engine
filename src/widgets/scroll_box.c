@@ -83,7 +83,16 @@ static void rvn_scroll_box_arrange(rvn_widget_t* widget) {
 
 	box->main_bar.content = content.x;
 	box->main_bar.viewport = view_main;
-	rvn_scrollbar_clamp(&box->main_bar);
+	{
+		float before = box->main_bar.offset;
+		rvn_scrollbar_clamp(&box->main_bar);
+		/* the content got shorter under a view at its end, and the offset came
+		 * back with it: what is drawn comes back at once too. The smooth scroll
+		 * would draw past the end of the content (a blank band) for a few frames. */
+		if (box->main_bar.offset < before && box->main_bar.shown.started && box->main_bar.shown.value > box->main_bar.offset) {
+			rvn_spring_set(&box->main_bar.shown, box->main_bar.offset);
+		}
+	}
 	/* without cross scrolling the children are simply as wide as the view */
 	cross_size = box->scroll_both ? rvn_maxf(content.y, view_cross) : view_cross;
 	box->cross_bar.content = cross_size;
@@ -273,6 +282,24 @@ static int rvn_scroll_box_set_attribute(rvn_widget_t* widget, const char* name, 
 	return R_TRUE;
 }
 
+/* A finger drags the content; on the scrollbars, it drags the thumb. */
+static int rvn_scroll_box_pan(rvn_widget_t* widget, float dx, float dy, int coasting) {
+	rvn_scroll_box_t* box = (rvn_scroll_box_t*)widget;
+	int vertical = rvn_scroll_box_vertical(widget);
+	int moved = rvn_scrollbar_pan(&box->main_bar, -(vertical ? dy : dx), coasting);
+	moved |= rvn_scrollbar_pan(&box->cross_bar, -(vertical ? dx : dy), coasting);
+	if (moved) rvn_scroll_box_apply(widget);
+	return moved;
+}
+
+static int rvn_scroll_box_touch_drags(rvn_widget_t* widget, float x, float y) {
+	rvn_scroll_box_t* box = (rvn_scroll_box_t*)widget;
+	rvn_rect_t main_track, cross_track;
+	rvn_scroll_box_tracks(widget, &main_track, &cross_track);
+	return (rvn_scrollbar_needed(&box->main_bar) && rvn_rect_contains(main_track, x, y)) ||
+		(rvn_scrollbar_needed(&box->cross_bar) && rvn_rect_contains(cross_track, x, y));
+}
+
 const rvn_widget_class_t rvn_class_scroll_box = {
 	.type = R_WIDGET_SCROLL_BOX,
 	.name = "ScrollBox",
@@ -285,7 +312,9 @@ const rvn_widget_class_t rvn_class_scroll_box = {
 	.paint_overlay = rvn_scroll_box_paint_overlay,
 	.event = rvn_scroll_box_event,
 	.set_attribute = rvn_scroll_box_set_attribute,
-	.tab_stop = rvn_scroll_box_tab_stop
+	.tab_stop = rvn_scroll_box_tab_stop,
+	.pan = rvn_scroll_box_pan,
+	.touch_drags = rvn_scroll_box_touch_drags
 };
 
 /* ---------------------------------------------------------------------------
@@ -364,28 +393,44 @@ void Rscroll_box_skip_motion(Rid id) {
 	rvn_widget_invalidate_paint(widget);
 }
 
-void Rwidget_scroll_into_view(Rid id) {
+/* Moves a scroll bar so that a span of `size`, `position` away from the start of the view, is shown. */
+static void rvn_scroll_box_reveal(rvn_scrollbar_t* bar, float position, float size) {
+	float start = position + bar->offset;
+	float end = start + size;
+	if (start < bar->offset) rvn_scrollbar_set(bar, start);
+	else if (end > bar->offset + bar->viewport) rvn_scrollbar_set(bar, end - bar->viewport);
+}
+
+void rvn_widget_reveal(rvn_widget_t* widget, float margin) {
 	rvn_widget_t* ancestor;
 	rvn_widget_t* target;
-	RVN_WIDGET_VOID(widget, id, 0);
 	rvn_scroll_box_sync(widget);
 	target = widget;
 	/* every scroll box above the widget brings it into its own view */
 	for (ancestor = widget->parent; ancestor; ancestor = ancestor->parent) {
 		rvn_scroll_box_t* box;
 		rvn_vec2_t inner, outer;
-		float start, end;
 		int vertical;
 		if (ancestor->cls->type != R_WIDGET_SCROLL_BOX) continue;
 		box = (rvn_scroll_box_t*)ancestor;
 		vertical = rvn_scroll_box_vertical(ancestor);
 		inner = rvn_widget_origin(target);
 		outer = rvn_widget_origin(ancestor);
-		start = (vertical ? inner.y - outer.y : inner.x - outer.x) + box->main_bar.offset;
-		end = start + (vertical ? target->rect.h : target->rect.w);
-		if (start < box->main_bar.offset) rvn_scrollbar_set(&box->main_bar, start);
-		else if (end > box->main_bar.offset + box->main_bar.viewport) rvn_scrollbar_set(&box->main_bar, end - box->main_bar.viewport);
+		/* (the margin only around the widget itself: a scroll box inside another one is shown as it is) */
+		if (vertical) {
+			rvn_scroll_box_reveal(&box->main_bar, inner.y - outer.y - margin, target->rect.h + margin * 2.0f);
+			if (box->scroll_both) rvn_scroll_box_reveal(&box->cross_bar, inner.x - outer.x - margin, target->rect.w + margin * 2.0f);
+		} else {
+			rvn_scroll_box_reveal(&box->main_bar, inner.x - outer.x - margin, target->rect.w + margin * 2.0f);
+			if (box->scroll_both) rvn_scroll_box_reveal(&box->cross_bar, inner.y - outer.y - margin, target->rect.h + margin * 2.0f);
+		}
 		rvn_scroll_box_apply(ancestor);
 		target = ancestor;
+		margin = 0.0f;
 	}
+}
+
+void Rwidget_scroll_into_view(Rid id) {
+	RVN_WIDGET_VOID(widget, id, 0);
+	rvn_widget_reveal(widget, 0.0f);
 }

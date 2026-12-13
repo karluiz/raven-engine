@@ -19,6 +19,10 @@
 
 #if !defined(_WIN32) && !defined(__APPLE__)
 
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE /* popen, pclose */
+#endif
+
 #include "platform.h"
 #include "atspi.h"
 #include "../core/accessibility.h"
@@ -287,10 +291,10 @@ static uint32_t atspi_role(RAccessibleRole role, uint32_t states) {
 		case R_ROLE_DOCUMENT: return 94;       /* DOCUMENT_TEXT */
 		case R_ROLE_COMBO_BOX: return 11;
 		case R_ROLE_LIST: return 98;           /* LIST_BOX */
-		case R_ROLE_LIST_ITEM: return 32;
+		case R_ROLE_LIST_ITEM: return (states & RVN_A11Y_TABLE_ROW) ? 90 : 32;
 		case R_ROLE_TREE: return 65;
 		case R_ROLE_TREE_ITEM: return 91;
-		case R_ROLE_TABLE: return 55;
+		case R_ROLE_TABLE: return (states & RVN_A11Y_TREE_GRID) ? 66 : 55; /* TREE_TABLE, TABLE */
 		case R_ROLE_MENU_BAR: return 34;
 		case R_ROLE_MENU: return 33;
 		case R_ROLE_MENU_ITEM: return (states & RVN_A11Y_CHECKABLE) ? 8 : 35;
@@ -327,6 +331,7 @@ static void put_states(DBusMessageIter* it, rvn_a11y_id_t id, const rvn_a11y_nod
 		if (st & RVN_A11Y_EXPANDABLE) { S(9); if (st & RVN_A11Y_EXPANDED) S(10); else S(5); }
 		if (st & RVN_A11Y_SELECTABLE) S(22);
 		if (st & RVN_A11Y_SELECTED) S(23);
+		if (st & RVN_A11Y_MULTI_SELECT) S(18);
 		if (st & RVN_A11Y_EDITABLE) S(7);
 		if (st & RVN_A11Y_READONLY) S(43);
 		if (st & RVN_A11Y_MODAL) S(16);
@@ -346,7 +351,7 @@ static int has_action(const rvn_a11y_node_t* node) {
 }
 
 static const char* action_name(const rvn_a11y_node_t* node) {
-	if (node->role == R_ROLE_CHECKBOX) return "toggle";
+	if (node->states & RVN_A11Y_CHECKABLE) return "toggle";
 	if (node->role == R_ROLE_TAB || node->role == R_ROLE_LIST_ITEM || node->role == R_ROLE_TREE_ITEM) return "activate";
 	if (node->states & RVN_A11Y_EXPANDABLE && !(node->states & RVN_A11Y_INVOKABLE)) return "expand or contract";
 	return "click";
@@ -601,6 +606,22 @@ static int handle(DBusConnection* connection, DBusMessage* message, void* user) 
 			put_string(&entry, "toolkit");
 			put_string(&entry, "Raven");
 			g_atspi.iter_close_container(&sub, &entry);
+			if (id && node.level > 0) {
+				/* a row of a tree grid: its level and its place among its siblings (as ARIA names them) */
+				const char* keys[3] = { "level", "posinset", "setsize" };
+				int values[3], k;
+				values[0] = node.level;
+				values[1] = node.position;
+				values[2] = node.set_size;
+				for (k = 0; k < 3; k++) {
+					char number[16];
+					snprintf(number, sizeof(number), "%d", values[k]);
+					g_atspi.iter_open_container(&sub, T_DICT_ENTRY, NULL, &entry);
+					put_string(&entry, keys[k]);
+					put_string(&entry, number);
+					g_atspi.iter_close_container(&sub, &entry);
+				}
+			}
 			g_atspi.iter_close_container(&out, &sub);
 			goto send;
 		}
@@ -691,7 +712,7 @@ static int handle(DBusConnection* connection, DBusMessage* message, void* user) 
 		if (strcmp(member, "GetName") == 0 || strcmp(member, "GetLocalizedName") == 0) { put_string(&out, index == 0 ? action_name(&node) : ""); goto send; }
 		if (strcmp(member, "GetDescription") == 0 || strcmp(member, "GetKeyBinding") == 0) { put_string(&out, ""); goto send; }
 		if (strcmp(member, "DoAction") == 0) {
-			rvn_a11y_action_t action = node.role == R_ROLE_CHECKBOX ? RVN_A11Y_TOGGLE :
+			rvn_a11y_action_t action = (node.states & RVN_A11Y_CHECKABLE) ? RVN_A11Y_TOGGLE :
 				((node.states & RVN_A11Y_EXPANDABLE) && !(node.states & RVN_A11Y_INVOKABLE)) ?
 					((node.states & RVN_A11Y_EXPANDED) ? RVN_A11Y_COLLAPSE : RVN_A11Y_EXPAND) : RVN_A11Y_PRESS;
 			put_bool(&out, index == 0 && rvn_a11y_act(id, action));
@@ -984,9 +1005,11 @@ void rvn_atspi_event(rvn_pwindow_t* window, int event, uint64_t id) {
 			signal(id, "Object", "StateChanged", "focused", 1, 0, T_INT32, &zero);
 			signal(id, "Focus", "Focus", "", 0, 0, T_INT32, &zero);
 			break;
+		case RVN_A11Y_EVENT_STATE:
 		case RVN_A11Y_EVENT_VALUE: {
 			rvn_a11y_node_t node;
 			if (!rvn_a11y_describe(id, &node)) break;
+			if (node.role == R_ROLE_TABLE) signal(id, "Object", "SelectionChanged", "", 0, 0, T_INT32, &zero);
 			if (node.states & RVN_A11Y_HAS_RANGE) {
 				signal(id, "Object", "PropertyChange", "accessible-value", 0, 0, T_DOUBLE, &node.number);
 			} else {
@@ -1025,6 +1048,15 @@ void rvn_atspi_settings(RAccessibilitySettings* settings) {
 	const char* scale = getenv("GDK_DPI_SCALE");
 	if (theme && (strstr(theme, "HighContrast") || strstr(theme, "highcontrast"))) settings->high_contrast = R_TRUE;
 	if (scale && atof(scale) >= 0.5 && atof(scale) <= 4.0) settings->text_scale = (float)atof(scale);
+	/* GNOME: animations turned off in the settings (Accessibility, Reduce Animation) */
+	{
+		FILE* pipe = popen("gsettings get org.gnome.desktop.interface enable-animations 2>/dev/null", "r");
+		char line[32];
+		if (pipe) {
+			if (fgets(line, sizeof(line), pipe) && strncmp(line, "false", 5) == 0) settings->reduce_motion = R_TRUE;
+			pclose(pipe);
+		}
+	}
 }
 
 #endif

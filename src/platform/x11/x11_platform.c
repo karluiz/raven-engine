@@ -3,8 +3,11 @@
  * Xlib implementation of the platform interface (Linux, BSD; also works
  * through XWayland). Only libX11 is needed.
  *
- *   - UTF-8 text input through an X input context,
- *   - CLIPBOARD selection (UTF-8),
+ *   - UTF-8 text input through an X input context; the composition of
+ *     the input method drawn in the field (on-the-spot preedit) when it
+ *     can, in its own window otherwise,
+ *   - CLIPBOARD selection (UTF-8), large texts in both directions through
+ *     the incremental protocol (INCR),
  *   - scale factor from the Xft.dpi resource,
  *   - child windows for native viewports,
  *   - windows without decoration that the application moves and resizes
@@ -16,6 +19,9 @@
 
 #include "x11_internal.h"
 #include "../atspi.h"
+#include "../preedit.h"
+#include "../sni.h"
+#include "../../widget/widget.h"
 
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
@@ -28,9 +34,25 @@
 #include <locale.h>
 #include <poll.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #define RVN_X11_CURSOR_COUNT 10
 #define RVN_X11_CLIPBOARD_TIMEOUT_MS 500
+/* INCR: the longest wait for the next piece of a large paste */
+#define RVN_X11_INCR_TIMEOUT_MS 2000
+/* INCR: largest piece sent at once (also capped by the request size of the server) */
+#define RVN_X11_INCR_CHUNK (256 * 1024)
+#define RVN_X11_INCR_MAX_TRANSFERS 8
+
+/* A large text being sent piece by piece to another application (INCR). */
+typedef struct rvn_x11_transfer_t {
+	Window requestor;
+	Atom property;
+	Atom target;
+	char* data;             /* a copy: the clipboard may change during the transfer */
+	size_t size, offset;
+	int finished;           /* the empty piece that ends the transfer was sent */
+} rvn_x11_transfer_t;
 
 struct rvn_pwindow_t {
 	Window handle;
@@ -40,6 +62,9 @@ struct rvn_pwindow_t {
 	int is_child;
 	uint32_t flags;
 	int min_width, min_height;
+	/* mapped once (window_show): before that, a state is set on the window itself, a position given as the user's */
+	int shown_once;
+	int positioned;
 	/* without a window manager, maximizing is done here: what to restore */
 	int maximized;
 	int restore_x, restore_y, restore_width, restore_height;
@@ -47,6 +72,27 @@ struct rvn_pwindow_t {
 	Visual* visual;
 	Colormap colormap;
 	int transparent;
+	/* picture in picture: the proportions it keeps, and what the window had before */
+	int pip;
+	int pip_ratio_width, pip_ratio_height;
+	int pip_x, pip_y, pip_width, pip_height;
+	int pip_was_maximized, pip_was_above;
+	/* asked for attention (XUrgencyHint): cleared when it takes the keyboard */
+	int urgent;
+	/*
+	 * The composition of the input method, on the spot (XIMPreeditCallbacks):
+	 * its callbacks (Xlib keeps pointers to them), its text (UTF-8) with the
+	 * feedback of each character, its caret (characters); whether the core
+	 * shows it (only a focus that takes text does); where its candidates
+	 * were last put (XNSpotLocation, pixels).
+	 */
+	XICCallback preedit_start, preedit_done, preedit_draw, preedit_caret;
+	int preedit_shown;
+	char* preedit;
+	uint32_t* preedit_marks;
+	int preedit_chars;
+	int preedit_caret_index;
+	int spot_set, spot_x, spot_y;
 };
 
 static struct {
@@ -55,6 +101,10 @@ static struct {
 	Window root;
 	XContext context;
 	XIM input_method;
+	/* the input method draws its composition through our callbacks (on the spot) */
+	int on_the_spot;
+	/* the window that has the keyboard */
+	rvn_pwindow_t* focus_window;
 	rvn_pevent_handler_t handler;
 	float scale;
 
@@ -74,6 +124,8 @@ static struct {
 	/* never mapped: owns the clipboard selection and receives pasted data */
 	Window helper;
 	char* clipboard;
+	char* clipboard_html;   /* NULL: the selection is text only */
+	rvn_x11_transfer_t transfers[RVN_X11_INCR_MAX_TRANSFERS];
 	uint8_t keys_down[(R_KEY_COUNT + 7) / 8];
 
 	Atom wm_protocols;
@@ -84,14 +136,11 @@ static struct {
 	Atom net_wm_state_maximized_horz;
 	Atom motif_wm_hints;
 	Atom utf8_string;
+	Atom text_html;
 	Atom clipboard_atom;
 	Atom targets;
 	Atom incr;
 	Atom paste_property;
-	Atom image_png;
-	Atom image_jpeg;
-	Atom image_bmp;
-	Atom image_tga;
 	Atom net_supported;
 	Atom net_supporting_wm_check;
 	Atom net_wm_moveresize;
@@ -109,6 +158,8 @@ static struct {
 	Atom text_plain_utf8;
 	Atom text_plain;
 	Atom dnd_property;
+	/** The window a pen was last seen over (XInput 2), or NULL. */
+	rvn_pwindow_t* pen_window;
 } g_x11;
 
 /* ---------------------------------------------------------------------------
@@ -157,6 +208,14 @@ static void rvn_x11_set_size_hints(rvn_pwindow_t* window, int width, int height)
 		hints->min_width = window->min_width;
 		hints->min_height = window->min_height;
 	}
+	if (window->pip && window->pip_ratio_width > 0 && window->pip_ratio_height > 0) {
+		/* picture in picture: the window manager keeps the proportions while the user resizes */
+		hints->flags |= PAspect;
+		hints->min_aspect.x = hints->max_aspect.x = window->pip_ratio_width;
+		hints->min_aspect.y = hints->max_aspect.y = window->pip_ratio_height;
+	}
+	/* placed by the application before it was mapped (a remembered window): the window manager keeps the place */
+	if (window->positioned) hints->flags |= USPosition | PPosition;
 	XSetWMNormalHints(g_x11.display, window->handle, hints);
 	XFree(hints);
 }
@@ -229,6 +288,7 @@ static int rvn_x11_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regi
 	RVN_UNUSED(regions);
 	memset(&g_x11, 0, sizeof(g_x11));
 	g_x11.handler = handler;
+	rvn_sni_set_handler(handler);
 	g_x11.wake_pipe[0] = g_x11.wake_pipe[1] = -1;
 
 	/* the render thread talks to the X server too (Vulkan presentation) */
@@ -245,6 +305,7 @@ static int rvn_x11_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regi
 	g_x11.screen = DefaultScreen(g_x11.display);
 	g_x11.root = RootWindow(g_x11.display, g_x11.screen);
 	g_x11.context = XUniqueContext();
+	rvn_x11_xi2_init(g_x11.display, g_x11.root);
 	g_x11.scale = rvn_x11_read_scale();
 
 	g_x11.wm_protocols = XInternAtom(g_x11.display, "WM_PROTOCOLS", False);
@@ -256,13 +317,10 @@ static int rvn_x11_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regi
 	g_x11.motif_wm_hints = XInternAtom(g_x11.display, "_MOTIF_WM_HINTS", False);
 	g_x11.utf8_string = XInternAtom(g_x11.display, "UTF8_STRING", False);
 	g_x11.clipboard_atom = XInternAtom(g_x11.display, "CLIPBOARD", False);
+	g_x11.text_html = XInternAtom(g_x11.display, "text/html", False);
 	g_x11.targets = XInternAtom(g_x11.display, "TARGETS", False);
 	g_x11.incr = XInternAtom(g_x11.display, "INCR", False);
 	g_x11.paste_property = XInternAtom(g_x11.display, "RVN_PASTE", False);
-	g_x11.image_png = XInternAtom(g_x11.display, "image/png", False);
-	g_x11.image_jpeg = XInternAtom(g_x11.display, "image/jpeg", False);
-	g_x11.image_bmp = XInternAtom(g_x11.display, "image/bmp", False);
-	g_x11.image_tga = XInternAtom(g_x11.display, "image/tga", False);
 	g_x11.net_supported = XInternAtom(g_x11.display, "_NET_SUPPORTED", False);
 	g_x11.net_supporting_wm_check = XInternAtom(g_x11.display, "_NET_SUPPORTING_WM_CHECK", False);
 	g_x11.net_wm_moveresize = XInternAtom(g_x11.display, "_NET_WM_MOVERESIZE", False);
@@ -288,6 +346,17 @@ static int rvn_x11_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regi
 		XSetLocaleModifiers("");
 		g_x11.input_method = XOpenIM(g_x11.display, NULL, NULL, NULL);
 	}
+	/* the composition drawn in the field when the input method can send it (IBus, Fcitx do) */
+	if (g_x11.input_method) {
+		XIMStyles* styles = NULL;
+		if (!XGetIMValues(g_x11.input_method, XNQueryInputStyle, &styles, NULL) && styles) {
+			unsigned short k;
+			for (k = 0; k < styles->count_styles; k++) {
+				if (styles->supported_styles[k] == (XIMPreeditCallbacks | XIMStatusNothing)) g_x11.on_the_spot = R_TRUE;
+			}
+			XFree(styles);
+		}
+	}
 
 	for (i = 0; i < RVN_X11_CURSOR_COUNT; i++) g_x11.cursors[i] = XCreateFontCursor(g_x11.display, shapes[i]);
 
@@ -311,16 +380,22 @@ static int rvn_x11_init(rvn_pevent_handler_t handler, rvn_pregion_handler_t regi
 static void rvn_x11_shutdown(void) {
 	int i;
 	rvn_atspi_shutdown();
+	rvn_sni_shutdown();
+	rvn_dbus_notify_shutdown();
 	if (!g_x11.display) return;
 	for (i = 0; i < RVN_X11_CURSOR_COUNT; i++) {
 		if (g_x11.cursors[i]) XFreeCursor(g_x11.display, g_x11.cursors[i]);
 	}
 	if (g_x11.helper) XDestroyWindow(g_x11.display, g_x11.helper);
+	for (i = 0; i < RVN_X11_INCR_MAX_TRANSFERS; i++) rvn_free(g_x11.transfers[i].data);
 	if (g_x11.input_method) XCloseIM(g_x11.input_method);
 	XCloseDisplay(g_x11.display);
+	/* (after the display: libXi hooked the closing of the extension) */
+	rvn_x11_xi2_shutdown();
 	if (g_x11.wake_pipe[0] >= 0) close(g_x11.wake_pipe[0]);
 	if (g_x11.wake_pipe[1] >= 0) close(g_x11.wake_pipe[1]);
 	rvn_free(g_x11.clipboard);
+	rvn_free(g_x11.clipboard_html);
 	memset(&g_x11, 0, sizeof(g_x11));
 }
 
@@ -345,6 +420,235 @@ static int rvn_x11_composited(void) {
 	if (forced && forced[0]) return forced[0] != '0';
 	snprintf(name, sizeof(name), "_NET_WM_CM_S%d", g_x11.screen);
 	return XGetSelectionOwner(g_x11.display, XInternAtom(g_x11.display, name, False)) != None;
+}
+
+/* ---------------------------------------------------------------------------
+ *  Input methods (XIM)
+ *
+ * When the input method can (IBus and Fcitx can), it hands us its
+ * composition through callbacks (on the spot): it goes to the core as
+ * RVN_PEVENT_COMPOSITION and is drawn in the field; its candidates are put
+ * at the caret (XNSpotLocation). Otherwise it draws the composition in a
+ * window of its own (XIMPreeditNothing), as before. Either way the keys it
+ * takes are filtered by XFilterEvent and the committed text comes through
+ * Xutf8LookupString.
+ * ------------------------------------------------------------------------- */
+
+static Rid rvn_x11_core(const rvn_pwindow_t* window) {
+	const rvn_window_t* core = window ? (const rvn_window_t*)window->user : NULL;
+	return core ? core->id : R_INVALID_ID;
+}
+
+/* The composition as it is now, to the core: the clause being converted selected, the caret otherwise. */
+static void rvn_x11_preedit_emit(rvn_pwindow_t* window) {
+	rvn_pevent_t event;
+	int start, end;
+	if (!rvn_preedit_marked_run(window->preedit, window->preedit_marks, window->preedit_chars, XIMReverse | XIMHighlight, &start, &end)) {
+		const char* text = window->preedit ? window->preedit : "";
+		start = end = rvn_preedit_char_offset(text, (int)strlen(text), window->preedit_caret_index);
+	}
+	memset(&event, 0, sizeof(event));
+	event.type = RVN_PEVENT_COMPOSITION;
+	event.composition = window->preedit;
+	event.composition_start = start;
+	event.composition_end = end;
+	rvn_x11_emit(window, &event);
+	{
+		Rid core = rvn_x11_core(window);
+		window->preedit_shown = window->preedit && core != R_INVALID_ID && Rwindow_get_text_composition(core, NULL, NULL) != NULL;
+	}
+}
+
+static void rvn_x11_preedit_clear(rvn_pwindow_t* window) {
+	rvn_free(window->preedit);
+	rvn_free(window->preedit_marks);
+	window->preedit = NULL;
+	window->preedit_marks = NULL;
+	window->preedit_chars = 0;
+	window->preedit_caret_index = 0;
+	window->preedit_shown = R_FALSE;
+}
+
+/* XIMText to UTF-8 (wide characters, or the multibyte encoding of the locale), and its number of characters. Free with rvn_free. */
+static char* rvn_x11_xim_text(const XIMText* text, int* characters) {
+	rvn_text_t out;
+	int count = 0;
+	memset(&out, 0, sizeof(out));
+	if (text->encoding_is_wchar) {
+		int i;
+		for (i = 0; i < (int)text->length && text->string.wide_char[i]; i++) {
+			char bytes[4];
+			uint32_t codepoint = (uint32_t)text->string.wide_char[i];
+			if (codepoint > 0x10FFFFu || (codepoint >= 0xD800u && codepoint <= 0xDFFFu)) codepoint = 0xFFFDu;
+			rvn_text_append(&out, bytes, (size_t)rvn_utf8_encode(codepoint, bytes));
+			count++;
+		}
+	} else {
+		const char* cursor = text->string.multi_byte;
+		size_t left = strlen(cursor);
+		mbstate_t state;
+		memset(&state, 0, sizeof(state));
+		while (left > 0 && count < (int)text->length) {
+			wchar_t wide = 0;
+			size_t used = mbrtowc(&wide, cursor, left, &state);
+			char bytes[4];
+			uint32_t codepoint = (uint32_t)wide;
+			if (used == (size_t)-1 || used == (size_t)-2) {
+				/* not of the locale: a byte at a time */
+				memset(&state, 0, sizeof(state));
+				used = 1;
+				codepoint = 0xFFFDu;
+			}
+			if (used == 0) break;
+			if (codepoint > 0x10FFFFu || (codepoint >= 0xD800u && codepoint <= 0xDFFFu)) codepoint = 0xFFFDu;
+			rvn_text_append(&out, bytes, (size_t)rvn_utf8_encode(codepoint, bytes));
+			cursor += used;
+			left -= used;
+			count++;
+		}
+	}
+	*characters = count;
+	return out.data;
+}
+
+static Bool rvn_x11_preedit_start(XIC ic, XPointer client, XPointer call) {
+	rvn_pwindow_t* window = (rvn_pwindow_t*)client;
+	RVN_UNUSED(ic); RVN_UNUSED(call);
+	rvn_x11_preedit_clear(window);
+	/* (no limit to the length of the composition) */
+	return -1;
+}
+
+static Bool rvn_x11_preedit_done(XIC ic, XPointer client, XPointer call) {
+	rvn_pwindow_t* window = (rvn_pwindow_t*)client;
+	RVN_UNUSED(ic); RVN_UNUSED(call);
+	if (!window->preedit) return True;
+	rvn_x11_preedit_clear(window);
+	rvn_x11_preedit_emit(window);
+	return True;
+}
+
+/* Characters chg_first .. chg_first + chg_length of the composition replaced by the text (none: deleted). */
+static Bool rvn_x11_preedit_draw(XIC ic, XPointer client, XPointer call) {
+	rvn_pwindow_t* window = (rvn_pwindow_t*)client;
+	const XIMPreeditDrawCallbackStruct* draw = (const XIMPreeditDrawCallbackStruct*)call;
+	RVN_UNUSED(ic);
+	if (!draw) return True;
+	if (draw->text && (draw->text->encoding_is_wchar ? draw->text->string.wide_char == NULL : draw->text->string.multi_byte == NULL)) {
+		/* only the look of characters changed (their feedback), not the characters */
+		if (draw->text->feedback && draw->chg_first >= 0) {
+			int i;
+			for (i = 0; i < (int)draw->text->length && draw->chg_first + i < window->preedit_chars; i++) {
+				window->preedit_marks[draw->chg_first + i] = (uint32_t)draw->text->feedback[i];
+			}
+		}
+	} else {
+		char* insert = NULL;
+		int count = 0, i;
+		uint32_t* marks = NULL;
+		if (draw->text) insert = rvn_x11_xim_text(draw->text, &count);
+		if (count > 0 && draw->text->feedback) {
+			marks = (uint32_t*)rvn_calloc((size_t)count * sizeof(uint32_t));
+			for (i = 0; i < count && i < (int)draw->text->length; i++) marks[i] = (uint32_t)draw->text->feedback[i];
+		}
+		rvn_preedit_replace_chars(&window->preedit, draw->chg_first, draw->chg_length, insert);
+		rvn_preedit_replace_marks(&window->preedit_marks, &window->preedit_chars, draw->chg_first, draw->chg_length, marks, count);
+		rvn_free(marks);
+		rvn_free(insert);
+		/* (the marks follow the text: one per character) */
+		if (!window->preedit) {
+			rvn_free(window->preedit_marks);
+			window->preedit_marks = NULL;
+			window->preedit_chars = 0;
+		}
+	}
+	window->preedit_caret_index = rvn_maxi(0, rvn_mini(draw->caret, window->preedit_chars));
+	rvn_x11_preedit_emit(window);
+	return True;
+}
+
+/* The input method moves the caret of the composition, and is told where it went. */
+static Bool rvn_x11_preedit_caret(XIC ic, XPointer client, XPointer call) {
+	rvn_pwindow_t* window = (rvn_pwindow_t*)client;
+	XIMPreeditCaretCallbackStruct* caret = (XIMPreeditCaretCallbackStruct*)call;
+	int position = window->preedit_caret_index;
+	RVN_UNUSED(ic);
+	if (!caret) return True;
+	switch (caret->direction) {
+		case XIMForwardChar: position++; break;
+		case XIMBackwardChar: position--; break;
+		case XIMLineStart: position = 0; break;
+		case XIMLineEnd: position = window->preedit_chars; break;
+		case XIMAbsolutePosition: position = caret->position; break;
+		default: break;
+	}
+	position = rvn_maxi(0, rvn_mini(position, window->preedit_chars));
+	caret->position = position;
+	if (position != window->preedit_caret_index) {
+		window->preedit_caret_index = position;
+		if (window->preedit) rvn_x11_preedit_emit(window);
+	}
+	return True;
+}
+
+/* The input context of a window: on the spot when the input method can, in its own window otherwise. */
+static void rvn_x11_create_ic(rvn_pwindow_t* window) {
+	if (g_x11.on_the_spot) {
+		XVaNestedList attributes;
+		window->preedit_start.client_data = (XPointer)window;
+		window->preedit_start.callback = rvn_x11_preedit_start;
+		window->preedit_done.client_data = (XPointer)window;
+		window->preedit_done.callback = rvn_x11_preedit_done;
+		window->preedit_draw.client_data = (XPointer)window;
+		window->preedit_draw.callback = rvn_x11_preedit_draw;
+		window->preedit_caret.client_data = (XPointer)window;
+		window->preedit_caret.callback = rvn_x11_preedit_caret;
+		attributes = XVaCreateNestedList(0, XNPreeditStartCallback, &window->preedit_start, XNPreeditDoneCallback, &window->preedit_done,
+			XNPreeditDrawCallback, &window->preedit_draw, XNPreeditCaretCallback, &window->preedit_caret, NULL);
+		if (attributes) {
+			window->input_context = XCreateIC(g_x11.input_method, XNInputStyle, XIMPreeditCallbacks | XIMStatusNothing,
+				XNClientWindow, window->handle, XNFocusWindow, window->handle, XNPreeditAttributes, attributes, NULL);
+			XFree(attributes);
+		}
+	}
+	if (!window->input_context) {
+		window->input_context = XCreateIC(g_x11.input_method, XNInputStyle, XIMPreeditNothing | XIMStatusNothing,
+			XNClientWindow, window->handle, XNFocusWindow, window->handle, NULL);
+	}
+}
+
+/*
+ * Before each wait, for the window that has the keyboard: a composition the
+ * core showed and ended (the focus moved) is dropped by the input method
+ * too; its candidates go to the caret. (Where the focus takes no text, the
+ * core shows no composition, but what the input method commits is still
+ * sent as text.)
+ */
+static void rvn_x11_ime_update(rvn_pwindow_t* window) {
+	Rid core = rvn_x11_core(window);
+	int x, y, width, height;
+	if (!window->input_context || core == R_INVALID_ID) return;
+	if (window->preedit && window->preedit_shown && !Rwindow_get_text_composition(core, NULL, NULL)) {
+		char* rest = XmbResetIC(window->input_context);
+		if (rest) XFree(rest);
+		rvn_x11_preedit_clear(window);
+	}
+	if (!g_x11.on_the_spot || !Rwindow_get_text_input_rect(core, &x, &y, &width, &height)) return;
+	if (window->spot_set && window->spot_x == x && window->spot_y == y + height) return;
+	{
+		XPoint spot;
+		XVaNestedList attributes;
+		spot.x = (short)rvn_maxi(-32768, rvn_mini(32767, x));
+		spot.y = (short)rvn_maxi(-32768, rvn_mini(32767, y + height));
+		attributes = XVaCreateNestedList(0, XNSpotLocation, &spot, NULL);
+		if (!attributes) return;
+		/* (an input method that does not use it ignores it) */
+		XSetICValues(window->input_context, XNPreeditAttributes, attributes, NULL);
+		XFree(attributes);
+		window->spot_set = R_TRUE;
+		window->spot_x = x;
+		window->spot_y = y + height;
+	}
 }
 
 static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
@@ -388,6 +692,7 @@ static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
 		return NULL;
 	}
 	XSaveContext(g_x11.display, window->handle, g_x11.context, (XPointer)window);
+	rvn_x11_xi2_select(g_x11.display, window->handle);
 
 	protocols[0] = g_x11.wm_delete_window;
 	XSetWMProtocols(g_x11.display, window->handle, protocols, 1);
@@ -414,7 +719,18 @@ static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
 		XChangeProperty(g_x11.display, window->handle, g_x11.motif_wm_hints, g_x11.motif_wm_hints, 32, PropModeReplace,
 			(const unsigned char*)hints, 5);
 	}
-	if (desc->flags & R_WINDOW_MAXIMIZED) {
+	if (desc->flags & R_WINDOW_SPLASH_SCREEN) {
+		/* the window manager centers it, keeps it above, leaves it out of the taskbar and of the pager */
+		Atom type = XInternAtom(g_x11.display, "_NET_WM_WINDOW_TYPE_SPLASH", False);
+		Atom states[3];
+		XChangeProperty(g_x11.display, window->handle, XInternAtom(g_x11.display, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32,
+			PropModeReplace, (const unsigned char*)&type, 1);
+		states[0] = XInternAtom(g_x11.display, "_NET_WM_STATE_ABOVE", False);
+		states[1] = XInternAtom(g_x11.display, "_NET_WM_STATE_SKIP_TASKBAR", False);
+		states[2] = XInternAtom(g_x11.display, "_NET_WM_STATE_SKIP_PAGER", False);
+		XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
+			(const unsigned char*)states, 3);
+	} else if (desc->flags & R_WINDOW_MAXIMIZED) {
 		/* before the window is mapped the state is set directly on the window */
 		Atom states[2];
 		states[0] = g_x11.net_wm_state_maximized_vert;
@@ -422,18 +738,19 @@ static rvn_pwindow_t* rvn_x11_window_create(const rvn_pwindow_desc_t* desc) {
 		XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
 			(const unsigned char*)states, 2);
 	}
-	if (g_x11.input_method) {
-		window->input_context = XCreateIC(g_x11.input_method, XNInputStyle, XIMPreeditNothing | XIMStatusNothing,
-			XNClientWindow, window->handle, XNFocusWindow, window->handle, NULL);
-	}
+	if (g_x11.input_method) rvn_x11_create_ic(window);
 	XFlush(g_x11.display);
 	return window;
 }
 
 static void rvn_x11_window_destroy(rvn_pwindow_t* window) {
 	if (g_x11.drag_window == window) g_x11.drag_window = NULL;
+	if (g_x11.focus_window == window) g_x11.focus_window = NULL;
 	if (window->input_context) XDestroyIC(window->input_context);
+	rvn_free(window->preedit);
+	rvn_free(window->preedit_marks);
 	if (!window->is_child) XDeleteContext(g_x11.display, window->handle, g_x11.context);
+	if (g_x11.pen_window == window) g_x11.pen_window = NULL;
 	XDestroyWindow(g_x11.display, window->handle);
 	if (window->colormap) XFreeColormap(g_x11.display, window->colormap);
 	XFlush(g_x11.display);
@@ -473,6 +790,14 @@ static int rvn_x11_window_set_opacity(rvn_pwindow_t* window, float opacity) {
 	return R_TRUE;
 }
 
+/* An owned window is a transient of its owner: the window manager keeps it above it and out of the task list. */
+static int rvn_x11_window_set_owner(rvn_pwindow_t* window, rvn_pwindow_t* owner) {
+	if (owner) XSetTransientForHint(g_x11.display, window->handle, owner->handle);
+	else XDeleteProperty(g_x11.display, window->handle, XA_WM_TRANSIENT_FOR);
+	XFlush(g_x11.display);
+	return R_TRUE;
+}
+
 static int rvn_x11_window_set_topmost(rvn_pwindow_t* window, int topmost) {
 	XEvent event;
 	memset(&event, 0, sizeof(event));
@@ -486,6 +811,195 @@ static int rvn_x11_window_set_topmost(rvn_pwindow_t* window, int topmost) {
 	XSendEvent(g_x11.display, DefaultRootWindow(g_x11.display), False,
 		SubstructureRedirectMask | SubstructureNotifyMask, &event);
 	XFlush(g_x11.display);
+	return R_TRUE;
+}
+
+/* Adds or removes one or two states of _NET_WM_STATE (the window is mapped: the window manager is asked). */
+static void rvn_x11_send_states(rvn_pwindow_t* window, int add, Atom first, Atom second) {
+	XEvent event;
+	memset(&event, 0, sizeof(event));
+	event.xclient.type = ClientMessage;
+	event.xclient.window = window->handle;
+	event.xclient.message_type = g_x11.net_wm_state;
+	event.xclient.format = 32;
+	event.xclient.data.l[0] = add ? 1 : 0;
+	event.xclient.data.l[1] = (long)first;
+	event.xclient.data.l[2] = (long)second;
+	event.xclient.data.l[3] = 1;
+	XSendEvent(g_x11.display, g_x11.root, False, SubstructureRedirectMask | SubstructureNotifyMask, &event);
+}
+
+static int rvn_x11_has_state(rvn_pwindow_t* window, Atom state) {
+	Atom type;
+	int format, found = R_FALSE;
+	unsigned long count, i;
+	unsigned char* data = rvn_x11_property(window->handle, g_x11.net_wm_state, &type, &format, &count, False);
+	if (data && type == XA_ATOM && format == 32) {
+		for (i = 0; i < count && !found; i++) found = ((const Atom*)data)[i] == state;
+	}
+	if (data) XFree(data);
+	return found;
+}
+
+/* The work area of the current desktop (_NET_WORKAREA), else the screen. */
+static void rvn_x11_work_area(int* x, int* y, int* width, int* height) {
+	Screen* screen = DefaultScreenOfDisplay(g_x11.display);
+	Atom type;
+	int format;
+	unsigned long count, desktop = 0;
+	unsigned char* data = rvn_x11_property(g_x11.root, XInternAtom(g_x11.display, "_NET_CURRENT_DESKTOP", False), &type, &format, &count, False);
+	*x = *y = 0;
+	*width = WidthOfScreen(screen);
+	*height = HeightOfScreen(screen);
+	if (data && format == 32 && count >= 1) desktop = ((const unsigned long*)data)[0];
+	if (data) XFree(data);
+	data = rvn_x11_property(g_x11.root, XInternAtom(g_x11.display, "_NET_WORKAREA", False), &type, &format, &count, False);
+	if (data && format == 32 && count >= 4) {
+		const unsigned long* area = (const unsigned long*)data;
+		if (desktop * 4 + 3 >= count) desktop = 0;
+		*x = (int)area[desktop * 4];
+		*y = (int)area[desktop * 4 + 1];
+		*width = (int)area[desktop * 4 + 2];
+		*height = (int)area[desktop * 4 + 3];
+	}
+	if (data) XFree(data);
+}
+
+/* The title bar and borders of the window manager (Motif hints), as the window was created, or none. */
+static void rvn_x11_set_decorated(rvn_pwindow_t* window, int decorated) {
+	long hints[5] = { 2, 0, 0, 0, 0 };
+	hints[2] = decorated ? 1 : 0;
+	XChangeProperty(g_x11.display, window->handle, g_x11.motif_wm_hints, g_x11.motif_wm_hints, 32, PropModeReplace,
+		(const unsigned char*)hints, 5);
+}
+
+static void rvn_x11_window_get_position(rvn_pwindow_t* window, int* x, int* y);
+static rvn_pwindow_state_t rvn_x11_window_get_state(rvn_pwindow_t* window);
+
+/*
+ * Picture in picture: no decorations, above the others on every desktop
+ * (_NET_WM_STATE_ABOVE, _STICKY), in a corner of the work area, the
+ * proportions kept by the size hints.
+ */
+static int rvn_x11_window_set_picture_in_picture(rvn_pwindow_t* window, int enabled, int width, int height, int corner) {
+	Atom above = XInternAtom(g_x11.display, "_NET_WM_STATE_ABOVE", False);
+	Atom sticky = XInternAtom(g_x11.display, "_NET_WM_STATE_STICKY", False);
+	if (enabled) {
+		int left = corner == (int)R_PIP_BOTTOM_LEFT || corner == (int)R_PIP_TOP_LEFT;
+		int top = corner == (int)R_PIP_TOP_RIGHT || corner == (int)R_PIP_TOP_LEFT;
+		int area_x, area_y, area_width, area_height, margin;
+		if (!window->pip) {
+			Atom type;
+			int format;
+			unsigned long count;
+			/* where the client area is, and where the frame of the window manager starts around it */
+			unsigned char* extents = rvn_x11_property(window->handle, XInternAtom(g_x11.display, "_NET_FRAME_EXTENTS", False),
+				&type, &format, &count, False);
+			rvn_x11_window_get_position(window, &window->pip_x, &window->pip_y);
+			if (extents && format == 32 && count >= 4) {
+				window->pip_x -= (int)((const long*)extents)[0];
+				window->pip_y -= (int)((const long*)extents)[2];
+			}
+			if (extents) XFree(extents);
+			window->pip_width = window->width;
+			window->pip_height = window->height;
+			window->pip_was_maximized = rvn_x11_window_get_state(window) == RVN_PWINDOW_MAXIMIZED;
+			window->pip_was_above = rvn_x11_has_state(window, above);
+			if (window->pip_was_maximized) rvn_x11_send_maximize(window, R_FALSE);
+			if (!(window->flags & (R_WINDOW_BORDERLESS | R_WINDOW_CUSTOM_HEADER))) rvn_x11_set_decorated(window, R_FALSE);
+			rvn_x11_send_states(window, R_TRUE, above, sticky);
+			window->pip = R_TRUE;
+		}
+		window->pip_ratio_width = rvn_maxi(width, 1);
+		window->pip_ratio_height = rvn_maxi(height, 1);
+		rvn_x11_set_size_hints(window, width, height);
+		rvn_x11_work_area(&area_x, &area_y, &area_width, &area_height);
+		margin = (int)(16.0f * g_x11.scale + 0.5f);
+		XMoveResizeWindow(g_x11.display, window->handle,
+			left ? area_x + margin : area_x + area_width - width - margin,
+			top ? area_y + margin : area_y + area_height - height - margin, (unsigned int)width, (unsigned int)height);
+		XFlush(g_x11.display);
+		return R_TRUE;
+	}
+	if (!window->pip) return R_TRUE;
+	window->pip = R_FALSE;
+	rvn_x11_set_size_hints(window, window->pip_width, window->pip_height);
+	if (!(window->flags & (R_WINDOW_BORDERLESS | R_WINDOW_CUSTOM_HEADER))) rvn_x11_set_decorated(window, R_TRUE);
+	rvn_x11_send_states(window, R_FALSE, window->pip_was_above ? None : above, sticky);
+	XMoveResizeWindow(g_x11.display, window->handle, window->pip_x, window->pip_y,
+		(unsigned int)rvn_maxi(window->pip_width, 1), (unsigned int)rvn_maxi(window->pip_height, 1));
+	if (window->pip_was_maximized) rvn_x11_send_maximize(window, R_TRUE);
+	XFlush(g_x11.display);
+	return R_TRUE;
+}
+
+/* The urgency hint of the window manager, and the mark of the launchers. */
+static void rvn_x11_set_urgent(rvn_pwindow_t* window, int urgent) {
+	XWMHints* hints = XGetWMHints(g_x11.display, window->handle);
+	if (!hints) hints = XAllocWMHints();
+	if (!hints) return;
+	if (urgent) hints->flags |= XUrgencyHint;
+	else hints->flags &= ~XUrgencyHint;
+	XSetWMHints(g_x11.display, window->handle, hints);
+	XFree(hints);
+	window->urgent = urgent;
+	rvn_dbus_launcher_urgent(urgent);
+	XFlush(g_x11.display);
+}
+
+static int rvn_x11_window_request_attention(rvn_pwindow_t* window, int critical) {
+	Window focused = None;
+	int revert;
+	RVN_UNUSED(critical);
+	if (window->is_child) return R_FALSE;
+	/* (the window the user is in needs nothing) */
+	XGetInputFocus(g_x11.display, &focused, &revert);
+	if (focused == window->handle) return R_TRUE;
+	rvn_x11_set_urgent(window, R_TRUE);
+	return R_TRUE;
+}
+
+static int rvn_x11_window_set_progress(rvn_pwindow_t* window, int state, float value) {
+	RVN_UNUSED(window);
+	return rvn_dbus_launcher_progress(state, value);
+}
+
+/* One monitor: the whole screen, with the work area of the desktop (Xinerama and RandR outputs are not looked at). */
+static int rvn_x11_monitors(rvn_pmonitor_t* monitors, int max) {
+	Screen* screen = DefaultScreenOfDisplay(g_x11.display);
+	if (max <= 0) return 1;
+	monitors->x = monitors->y = 0;
+	monitors->width = WidthOfScreen(screen);
+	monitors->height = HeightOfScreen(screen);
+	rvn_x11_work_area(&monitors->work_x, &monitors->work_y, &monitors->work_width, &monitors->work_height);
+	monitors->scale = monitors->unit = g_x11.scale > 0.0f ? g_x11.scale : 1.0f;
+	return 1;
+}
+
+/* What the window manager puts around the window (_NET_FRAME_EXTENTS: left, right, top, bottom). */
+static void rvn_x11_window_get_frame(rvn_pwindow_t* window, int frame[4]) {
+	Atom type;
+	int format;
+	unsigned long count;
+	unsigned char* data = rvn_x11_property(window->handle, XInternAtom(g_x11.display, "_NET_FRAME_EXTENTS", False), &type, &format, &count, False);
+	frame[0] = frame[1] = frame[2] = frame[3] = 0;
+	if (data && format == 32 && count >= 4) {
+		const unsigned long* extents = (const unsigned long*)data;
+		frame[3] = (int)extents[0];
+		frame[1] = (int)extents[1];
+		frame[0] = (int)extents[2];
+		frame[2] = (int)extents[3];
+	}
+	if (data) XFree(data);
+}
+
+/* Without a window manager, maximizing is done here, and what it goes back to is known. */
+static int rvn_x11_window_get_normal_rect(rvn_pwindow_t* window, int* x, int* y, int* width, int* height) {
+	if (!window->maximized) return R_FALSE;
+	*x = window->restore_x;
+	*y = window->restore_y;
+	*width = window->restore_width;
+	*height = window->restore_height;
 	return R_TRUE;
 }
 
@@ -517,6 +1031,10 @@ static void rvn_x11_window_set_min_size(rvn_pwindow_t* window, int width, int he
 }
 
 static void rvn_x11_window_set_position(rvn_pwindow_t* window, int x, int y) {
+	if (!window->shown_once && !window->positioned) {
+		window->positioned = R_TRUE;
+		rvn_x11_set_size_hints(window, window->width, window->height);
+	}
 	XMoveWindow(g_x11.display, window->handle, x, y);
 	XFlush(g_x11.display);
 }
@@ -553,10 +1071,32 @@ static void rvn_x11_window_set_icon(rvn_pwindow_t* window, const uint8_t* rgba, 
 	free(icon);
 	XFlush(g_x11.display);
 }
+static void rvn_x11_process(XEvent* xevent);
+static int rvn_x11_wait_event(Window window, int type, XEvent* event, int timeout_ms);
 
 static void rvn_x11_window_show(rvn_pwindow_t* window, int visible) {
-	if (visible) XMapRaised(g_x11.display, window->handle);
-	else XWithdrawWindow(g_x11.display, window->handle, g_x11.screen);
+	if (visible) window->shown_once = R_TRUE;
+	if (visible) {
+		XWindowAttributes attributes;
+		int was_mapped = XGetWindowAttributes(g_x11.display, window->handle, &attributes) && attributes.map_state != IsUnmapped;
+		XMapRaised(g_x11.display, window->handle);
+		XFlush(g_x11.display);
+		/*
+		 * The window manager may place and resize the window before it maps it (XWayland
+		 * with a scaled output does). Wait for it, so that the first frame is drawn at the
+		 * size the window really has and not at the one asked: otherwise that first frame
+		 * shows, then the window jumps to the right size (issue #8). Bounded: a window
+		 * manager that never answers costs a fifth of a second, once.
+		 */
+		if (!was_mapped && rvn_x11_has_window_manager()) {
+			XEvent event;
+			if (rvn_x11_wait_event(window->handle, MapNotify, &event, 200)) {
+				while (XCheckTypedWindowEvent(g_x11.display, window->handle, ConfigureNotify, &event)) rvn_x11_process(&event);
+			}
+		}
+		return;
+	}
+	XWithdrawWindow(g_x11.display, window->handle, g_x11.screen);
 	XFlush(g_x11.display);
 }
 
@@ -588,6 +1128,20 @@ static void rvn_x11_maximize_by_hand(rvn_pwindow_t* window, int maximize) {
 
 static void rvn_x11_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t state) {
 	int managed = rvn_x11_has_window_manager();
+	if (!window->shown_once && state != RVN_PWINDOW_MINIMIZED && managed) {
+		/* not mapped yet: the state is set on the window itself, for the window manager to find when it is mapped */
+		if (state == RVN_PWINDOW_MAXIMIZED) {
+			Atom states[2];
+			states[0] = g_x11.net_wm_state_maximized_vert;
+			states[1] = g_x11.net_wm_state_maximized_horz;
+			XChangeProperty(g_x11.display, window->handle, g_x11.net_wm_state, XA_ATOM, 32, PropModeReplace,
+				(const unsigned char*)states, 2);
+		} else {
+			XDeleteProperty(g_x11.display, window->handle, g_x11.net_wm_state);
+		}
+		XFlush(g_x11.display);
+		return;
+	}
 	switch (state) {
 		case RVN_PWINDOW_MINIMIZED:
 			XIconifyWindow(g_x11.display, window->handle, g_x11.screen);
@@ -602,6 +1156,26 @@ static void rvn_x11_window_set_state(rvn_pwindow_t* window, rvn_pwindow_state_t 
 			if (managed) rvn_x11_send_maximize(window, R_FALSE);
 			else rvn_x11_maximize_by_hand(window, R_FALSE);
 			break;
+	}
+	XFlush(g_x11.display);
+}
+
+/* Rwindow_focus (and a click on a notification): mapped, raised, and asked of the window manager as the
+ * active window, by an application (_NET_ACTIVE_WINDOW, source 1), which also takes it out of the icons.
+ * A window manager that prevents focus stealing may only mark it as asking for attention. */
+static void rvn_x11_window_focus(rvn_pwindow_t* window) {
+	XMapRaised(g_x11.display, window->handle);
+	if (rvn_x11_has_window_manager()) {
+		XEvent event;
+		memset(&event, 0, sizeof(event));
+		event.xclient.type = ClientMessage;
+		event.xclient.window = window->handle;
+		event.xclient.message_type = XInternAtom(g_x11.display, "_NET_ACTIVE_WINDOW", False);
+		event.xclient.format = 32;
+		event.xclient.data.l[0] = 1;
+		event.xclient.data.l[1] = CurrentTime;
+		event.xclient.data.l[2] = 0;
+		XSendEvent(g_x11.display, g_x11.root, False, SubstructureNotifyMask | SubstructureRedirectMask, &event);
 	}
 	XFlush(g_x11.display);
 }
@@ -770,10 +1344,136 @@ static void rvn_x11_child_set_rect(rvn_pwindow_t* child, int x, int y, int width
  *  Clipboard
  * ------------------------------------------------------------------------- */
 
-static void rvn_x11_clipboard_set(const char* text) {
+static void rvn_x11_clipboard_set_html(const char* text, const char* html) {
 	rvn_str_set(&g_x11.clipboard, text);
+	rvn_free(g_x11.clipboard_html);
+	g_x11.clipboard_html = html ? rvn_strdup(html) : NULL;
 	XSetSelectionOwner(g_x11.display, g_x11.clipboard_atom, g_x11.helper, CurrentTime);
 	XFlush(g_x11.display);
+}
+
+static void rvn_x11_clipboard_set(const char* text) {
+	rvn_x11_clipboard_set_html(text, NULL);
+}
+
+/* Largest piece of a property that fits in one request of this server. */
+static size_t rvn_x11_chunk_size(void) {
+	long words = XExtendedMaxRequestSize(g_x11.display);
+	size_t bytes;
+	if (words <= 0) words = XMaxRequestSize(g_x11.display);
+	bytes = (size_t)words * 4u;
+	bytes = bytes > 1024u ? bytes - 1024u : 1024u;      /* (room for the header of the request) */
+	return bytes < RVN_X11_INCR_CHUNK ? bytes : RVN_X11_INCR_CHUNK;
+}
+
+/*
+ * The window of the requestor belongs to another application and may be
+ * destroyed at any time: the requests made on it are trapped so that a
+ * BadWindow does not end the program (the default handler of Xlib exits).
+ */
+static int g_x11_trapped_error;
+static int (*g_x11_previous_handler)(Display*, XErrorEvent*);
+
+static int rvn_x11_trap_handler(Display* display, XErrorEvent* error) {
+	RVN_UNUSED(display);
+	g_x11_trapped_error = error->error_code;
+	return 0;
+}
+
+static void rvn_x11_trap_begin(void) {
+	XSync(g_x11.display, False);
+	g_x11_trapped_error = 0;
+	g_x11_previous_handler = XSetErrorHandler(rvn_x11_trap_handler);
+}
+
+/* R_TRUE when the requests since rvn_x11_trap_begin failed. */
+static int rvn_x11_trap_end(void) {
+	XSync(g_x11.display, False);
+	XSetErrorHandler(g_x11_previous_handler);
+	return g_x11_trapped_error != 0;
+}
+
+static void rvn_x11_transfer_end(rvn_x11_transfer_t* transfer) {
+	if (transfer->requestor != None) {
+		rvn_x11_trap_begin();
+		XSelectInput(g_x11.display, transfer->requestor, NoEventMask);
+		rvn_x11_trap_end();
+	}
+	rvn_free(transfer->data);
+	memset(transfer, 0, sizeof(*transfer));
+}
+
+/*
+ * INCR: the requestor deleted the property, which asks for the next piece.
+ * Returns R_TRUE when the event belonged to a transfer.
+ */
+static int rvn_x11_transfer_continue(const XPropertyEvent* event) {
+	int i;
+	if (event->state != PropertyDelete) return R_FALSE;
+	for (i = 0; i < RVN_X11_INCR_MAX_TRANSFERS; i++) {
+		rvn_x11_transfer_t* transfer = &g_x11.transfers[i];
+		size_t piece;
+		if (!transfer->data || transfer->requestor != event->window || transfer->property != event->atom) continue;
+		if (transfer->finished) {
+			rvn_x11_transfer_end(transfer);
+			return R_TRUE;
+		}
+		piece = transfer->size - transfer->offset;
+		if (piece > rvn_x11_chunk_size()) piece = rvn_x11_chunk_size();
+		/* the last piece is empty: it tells the requestor that the text is complete */
+		rvn_x11_trap_begin();
+		XChangeProperty(g_x11.display, transfer->requestor, transfer->property, transfer->target, 8, PropModeReplace,
+			(const unsigned char*)transfer->data + transfer->offset, (int)piece);
+		if (rvn_x11_trap_end()) {
+			/* the requestor is gone */
+			transfer->requestor = None;
+			rvn_x11_transfer_end(transfer);
+			return R_TRUE;
+		}
+		transfer->offset += piece;
+		if (piece == 0) transfer->finished = R_TRUE;
+		return R_TRUE;
+	}
+	return R_FALSE;
+}
+
+/* INCR: starts sending a text too large for one property. R_FALSE when no transfer can be started. */
+static int rvn_x11_transfer_start(const XSelectionRequestEvent* request, Atom property, const char* text, size_t size) {
+	rvn_x11_transfer_t* transfer = NULL;
+	long announced = (long)size;
+	int i;
+	for (i = 0; i < RVN_X11_INCR_MAX_TRANSFERS && !transfer; i++) {
+		/* a requestor asking again with the same property abandons its previous transfer */
+		if (g_x11.transfers[i].data && g_x11.transfers[i].requestor == request->requestor && g_x11.transfers[i].property == property) {
+			rvn_x11_transfer_end(&g_x11.transfers[i]);
+		}
+		if (!g_x11.transfers[i].data) transfer = &g_x11.transfers[i];
+	}
+	if (!transfer) {
+		/* all taken, most likely by requestors that died: the oldest slot is reused */
+		transfer = &g_x11.transfers[0];
+		rvn_x11_transfer_end(transfer);
+	}
+	transfer->data = (char*)rvn_alloc(size ? size : 1);
+	if (!transfer->data) return R_FALSE;
+	memcpy(transfer->data, text, size);
+	transfer->size = size;
+	transfer->offset = 0;
+	transfer->finished = R_FALSE;
+	transfer->requestor = request->requestor;
+	transfer->property = property;
+	transfer->target = request->target;
+	/* the deletions of the property by the requestor ask for the pieces */
+	rvn_x11_trap_begin();
+	XSelectInput(g_x11.display, request->requestor, PropertyChangeMask);
+	XChangeProperty(g_x11.display, request->requestor, property, g_x11.incr, 32, PropModeReplace,
+		(const unsigned char*)&announced, 1);
+	if (rvn_x11_trap_end()) {
+		transfer->requestor = None;
+		rvn_x11_transfer_end(transfer);
+		return R_FALSE;
+	}
+	return R_TRUE;
 }
 
 /* Another application asks for the text we own. */
@@ -789,16 +1489,27 @@ static void rvn_x11_selection_request(const XSelectionRequestEvent* request) {
 	reply.xselection.time = request->time;
 	reply.xselection.property = request->property != None ? request->property : request->target;
 
+	if (request->target == g_x11.text_html && g_x11.clipboard_html) text = g_x11.clipboard_html;
+
 	if (request->target == g_x11.targets) {
-		Atom targets[3];
-		targets[0] = g_x11.targets;
-		targets[1] = g_x11.utf8_string;
-		targets[2] = XA_STRING;
+		Atom targets[4];
+		int count = 0;
+		targets[count++] = g_x11.targets;
+		if (g_x11.clipboard_html) targets[count++] = g_x11.text_html;
+		targets[count++] = g_x11.utf8_string;
+		targets[count++] = XA_STRING;
 		XChangeProperty(g_x11.display, request->requestor, reply.xselection.property, XA_ATOM, 32, PropModeReplace,
-			(const unsigned char*)targets, 3);
-	} else if (request->target == g_x11.utf8_string || request->target == XA_STRING) {
-		XChangeProperty(g_x11.display, request->requestor, reply.xselection.property, request->target, 8, PropModeReplace,
-			(const unsigned char*)text, (int)strlen(text));
+			(const unsigned char*)targets, count);
+	} else if (request->target == g_x11.utf8_string || request->target == XA_STRING
+		|| (request->target == g_x11.text_html && g_x11.clipboard_html)) {
+		size_t size = strlen(text);
+		if (size > rvn_x11_chunk_size()) {
+			/* too large for one request: sent in pieces (INCR) */
+			if (!rvn_x11_transfer_start(request, reply.xselection.property, text, size)) reply.xselection.property = None;
+		} else {
+			XChangeProperty(g_x11.display, request->requestor, reply.xselection.property, request->target, 8, PropModeReplace,
+				(const unsigned char*)text, (int)size);
+		}
 	} else {
 		reply.xselection.property = None;
 	}
@@ -806,9 +1517,77 @@ static void rvn_x11_selection_request(const XSelectionRequestEvent* request) {
 	XFlush(g_x11.display);
 }
 
+/* Waits for an event of a type on a window, for at most `timeout_ms`. */
+static int rvn_x11_wait_event(Window window, int type, XEvent* event, int timeout_ms) {
+	int waited = 0;
+	while (!XCheckTypedWindowEvent(g_x11.display, window, type, event)) {
+		struct pollfd fd;
+		if (waited >= timeout_ms) return R_FALSE;
+		fd.fd = ConnectionNumber(g_x11.display);
+		fd.events = POLLIN;
+		fd.revents = 0;
+		poll(&fd, 1, 10);
+		waited += 10;
+	}
+	return R_TRUE;
+}
+
+/*
+ * INCR: the owner sends a large text in pieces. Each piece is a new value of
+ * the property, which we delete to ask for the next one; an empty piece ends
+ * the text. Returns the whole text, or NULL if the owner stops answering.
+ */
+static char* rvn_x11_receive_incr(void) {
+	char* text = NULL;
+	size_t size = 0, cap = 0;
+	for (;;) {
+		XEvent event;
+		Atom type = None;
+		int format = 0;
+		unsigned long count = 0, remaining = 0;
+		unsigned char* data = NULL;
+		if (!rvn_x11_wait_event(g_x11.helper, PropertyNotify, &event, RVN_X11_INCR_TIMEOUT_MS)) {
+			rvn_free(text);
+			return NULL;
+		}
+		if (event.xproperty.atom != g_x11.paste_property || event.xproperty.state != PropertyNewValue) continue;
+		if (XGetWindowProperty(g_x11.display, g_x11.helper, g_x11.paste_property, 0, 0x1FFFFFFF, True, AnyPropertyType,
+			&type, &format, &count, &remaining, &data) != Success) {
+			rvn_free(text);
+			return NULL;
+		}
+		/* (a notification queued before the transfer started: the property is not there yet) */
+		if (type == None || type == g_x11.incr) {
+			if (data) XFree(data);
+			continue;
+		}
+		if (format != 8) count = 0;
+		if (count == 0) {
+			if (data) XFree(data);
+			break;
+		}
+		if (size + count + 1 > cap) {
+			size_t new_cap = (size + count + 1) * 2;
+			char* grown = (char*)rvn_realloc(text, new_cap);
+			if (!grown) {
+				XFree(data);
+				rvn_free(text);
+				return NULL;
+			}
+			text = grown;
+			cap = new_cap;
+		}
+		memcpy(text + size, data, count);
+		size += count;
+		XFree(data);
+	}
+	if (!text) return rvn_strdup("");
+	text[size] = 0;
+	return text;
+}
+
 static char* rvn_x11_clipboard_get(void) {
 	XEvent event;
-	int waited = 0;
 
 	if (XGetSelectionOwner(g_x11.display, g_x11.clipboard_atom) == g_x11.helper) {
 		return rvn_strdup(g_x11.clipboard ? g_x11.clipboard : "");
@@ -817,15 +1596,7 @@ static char* rvn_x11_clipboard_get(void) {
 	XFlush(g_x11.display);
 
 	/* the owner answers with a SelectionNotify; give it a moment, not forever */
-	while (!XCheckTypedWindowEvent(g_x11.display, g_x11.helper, SelectionNotify, &event)) {
-		struct pollfd fd;
-		if (waited >= RVN_X11_CLIPBOARD_TIMEOUT_MS) return NULL;
-		fd.fd = ConnectionNumber(g_x11.display);
-		fd.events = POLLIN;
-		fd.revents = 0;
-		poll(&fd, 1, 10);
-		waited += 10;
-	}
+	if (!rvn_x11_wait_event(g_x11.helper, SelectionNotify, &event, RVN_X11_CLIPBOARD_TIMEOUT_MS)) return NULL;
 	if (event.xselection.property == None) return NULL;
 	{
 		Atom type = None;
@@ -835,51 +1606,64 @@ static char* rvn_x11_clipboard_get(void) {
 		char* result = NULL;
 		XGetWindowProperty(g_x11.display, g_x11.helper, g_x11.paste_property, 0, 0x1FFFFFFF, True, AnyPropertyType,
 			&type, &format, &count, &remaining, &data);
-		/* very large texts use the incremental protocol, which is not supported */
-		if (data && type != g_x11.incr && format == 8) result = rvn_strndup((const char*)data, (size_t)count);
+		if (data && type == g_x11.incr) {
+			/* a large text: deleting the property (above) asked for its first piece */
+			XFree(data);
+			return rvn_x11_receive_incr();
+		}
+		if (data && format == 8) result = rvn_strndup((const char*)data, (size_t)count);
 		if (data) XFree(data);
 		return result;
 	}
 }
 
-static uint8_t* rvn_x11_clipboard_get_image(size_t* data_size) {
-	const Atom formats[] = {g_x11.image_png, g_x11.image_jpeg, g_x11.image_bmp, g_x11.image_tga};
-	size_t format_index;
-	if (data_size) *data_size = 0;
-	if (XGetSelectionOwner(g_x11.display, g_x11.clipboard_atom) == g_x11.helper) return NULL;
-
-	for (format_index = 0; format_index < sizeof(formats) / sizeof(formats[0]); format_index++) {
-		XEvent event;
-		Atom type = None;
-		int format = 0, waited = 0;
-		unsigned long count = 0, remaining = 0;
-		unsigned char* data = NULL;
-		uint8_t* result = NULL;
-
-		XConvertSelection(g_x11.display, g_x11.clipboard_atom, formats[format_index], g_x11.paste_property, g_x11.helper, CurrentTime);
-		XFlush(g_x11.display);
-		while (!XCheckTypedWindowEvent(g_x11.display, g_x11.helper, SelectionNotify, &event)) {
-			struct pollfd fd;
-			if (waited >= RVN_X11_CLIPBOARD_TIMEOUT_MS) break;
-			fd.fd = ConnectionNumber(g_x11.display);
-			fd.events = POLLIN;
-			fd.revents = 0;
-			poll(&fd, 1, 10);
-			waited += 10;
+/*
+ * The bytes of one format on the clipboard, named by its MIME type (X11 names
+ * its targets so: "image/png"). Text goes through clipboard_get; another
+ * format is read whole, without the INCR protocol, up to 32 MiB.
+ */
+static char* rvn_x11_clipboard_get_data(const char* mime, size_t* size) {
+	XEvent event;
+	Atom target, type = None;
+	int format = 0;
+	unsigned long count = 0, remaining = 0;
+	unsigned char* data = NULL;
+	char* result = NULL;
+	if (size) *size = 0;
+	if (!mime || !mime[0]) return NULL;
+	if (strcmp(mime, "text/plain") == 0 || strncmp(mime, "text/plain;", 11) == 0) {
+		result = rvn_x11_clipboard_get();
+		if (result && !result[0]) {
+			rvn_free(result);
+			return NULL;
 		}
-		if (waited >= RVN_X11_CLIPBOARD_TIMEOUT_MS || event.xselection.property == None) continue;
-		XGetWindowProperty(g_x11.display, g_x11.helper, g_x11.paste_property, 0, 0x1FFFFFFF, True, AnyPropertyType,
-			&type, &format, &count, &remaining, &data);
-		/* Encoded clipboard images stay bounded; incremental transfers are not supported. */
-		if (data && type != g_x11.incr && format == 8 && count > 0 && count <= 32 * 1024 * 1024) {
-			result = (uint8_t*)rvn_alloc((size_t)count);
-			memcpy(result, data, (size_t)count);
-			if (data_size) *data_size = (size_t)count;
-		}
-		if (data) XFree(data);
-		if (result) return result;
+		if (result && size) *size = strlen(result);
+		return result;
 	}
-	return NULL;
+	/* (what this application put there is text only) */
+	if (XGetSelectionOwner(g_x11.display, g_x11.clipboard_atom) == g_x11.helper) return NULL;
+	target = XInternAtom(g_x11.display, mime, False);
+	XConvertSelection(g_x11.display, g_x11.clipboard_atom, target, g_x11.paste_property, g_x11.helper, CurrentTime);
+	XFlush(g_x11.display);
+	if (!rvn_x11_wait_event(g_x11.helper, SelectionNotify, &event, RVN_X11_CLIPBOARD_TIMEOUT_MS)) return NULL;
+	if (event.xselection.property == None) return NULL;
+	XGetWindowProperty(g_x11.display, g_x11.helper, g_x11.paste_property, 0, 0x1FFFFFFF, True, AnyPropertyType,
+		&type, &format, &count, &remaining, &data);
+	if (data && type != g_x11.incr && format == 8 && count > 0 && count <= 32 * 1024 * 1024) {
+		result = (char*)rvn_alloc((size_t)count + 1);
+		memcpy(result, data, (size_t)count);
+		result[count] = '\0';
+		if (size) *size = (size_t)count;
+	}
+	if (data) XFree(data);
+	return result;
+}
+
+static int rvn_x11_clipboard_has_data(const char* mime) {
+	size_t size = 0;
+	char* data = rvn_x11_clipboard_get_data(mime, &size);
+	rvn_free(data);
+	return data != NULL;
 }
 
 /* ---------------------------------------------------------------------------
@@ -948,6 +1732,12 @@ static void rvn_x11_key_press(rvn_pwindow_t* window, XKeyEvent* key_event, int f
 			event.codepoint = codepoint;
 			rvn_x11_emit(window, &event);
 		}
+		/*
+		 * The text ended the composition in the core; what the input method
+		 * still composes (it committed a part) is shown again. Its callbacks
+		 * then remove what it committed, if they have not yet.
+		 */
+		if (window->preedit) rvn_x11_preedit_emit(window);
 	}
 }
 
@@ -1177,6 +1967,46 @@ static void rvn_x11_dnd_drop(rvn_pwindow_t* window, const XClientMessageEvent* m
 	}
 }
 
+/*
+ * A core pointer event of a pen (XInput 2 gave its pressure at the same
+ * moment): the platform already moved the mouse; the core is told about the
+ * pen too, for the pressure and the palm. `pressed`: the tip touches;
+ * `edge`: it just touched or just left.
+ */
+static void rvn_x11_pen_event(rvn_pwindow_t* window, Time time, int x, int y, int pressed, int edge, uint32_t modifiers) {
+	rvn_x11_pen_t pen;
+	rvn_pevent_t event;
+	if (!rvn_x11_xi2_pen(time, &pen)) {
+		/* a mouse moves: the pen went away */
+		if (g_x11.pen_window == window && !edge) {
+			memset(&event, 0, sizeof(event));
+			event.type = RVN_PEVENT_PEN;
+			event.phase = R_PEN_LEAVE;
+			event.pen_native_mouse = R_TRUE;
+			event.fx = (float)x;
+			event.fy = (float)y;
+			g_x11.pen_window = NULL;
+			rvn_x11_emit(window, &event);
+		}
+		return;
+	}
+	memset(&event, 0, sizeof(event));
+	event.type = RVN_PEVENT_PEN;
+	event.phase = edge ? (pressed ? R_PEN_DOWN : R_PEN_UP) : (pressed ? R_PEN_MOVE : R_PEN_HOVER);
+	event.pen_native_mouse = R_TRUE;
+	event.fx = (float)x;
+	event.fy = (float)y;
+	event.pressure = pressed ? (pen.pressure > 0.0f ? pen.pressure : 1.0f) : 0.0f;
+	event.tilt_x = pen.tilt_x;
+	event.tilt_y = pen.tilt_y;
+	event.rotation = pen.rotation;
+	event.eraser = pen.eraser;
+	event.pen_buttons = pen.buttons;
+	event.modifiers = modifiers;
+	g_x11.pen_window = window;
+	rvn_x11_emit(window, &event);
+}
+
 static void rvn_x11_process(XEvent* xevent) {
 	rvn_pwindow_t* window;
 	rvn_pevent_t event;
@@ -1189,8 +2019,39 @@ static void rvn_x11_process(XEvent* xevent) {
 		rvn_x11_selection_request(&xevent->xselectionrequest);
 		return;
 	}
+	/* (on the window of another application: a large text we are sending) */
+	if (xevent->type == PropertyNotify && rvn_x11_transfer_continue(&xevent->xproperty)) return;
 	if (xevent->type == MappingNotify) {
 		XRefreshKeyboardMapping(&xevent->xmapping);
+		return;
+	}
+
+	/* fingers, the gestures of trackpads, and the pressure of pens (x11_xi2.c) */
+	if (xevent->type == GenericEvent) {
+		rvn_x11_touch_t touch;
+		int kind = rvn_x11_xi2_event(g_x11.display, xevent, &touch);
+		if (kind >= 2 && (window = rvn_x11_find(touch.window)) != NULL) {
+			memset(&event, 0, sizeof(event));
+			event.phase = touch.phase;
+			event.fx = touch.x;
+			event.fy = touch.y;
+			event.modifiers = touch.modifiers;
+			if (kind == 2) {
+				event.type = RVN_PEVENT_TOUCH;
+				event.touch_id = touch.id;
+				event.pressure = 1.0f;
+			} else {
+				event.type = RVN_PEVENT_GESTURE;
+				event.gesture_kind = touch.gesture_kind;
+				event.gesture_scale = touch.scale;
+				event.rotation = touch.rotation;
+				event.wheel_x = touch.dx;
+				event.wheel_y = touch.dy;
+				event.gesture_fingers = touch.fingers;
+				event.gesture_cancelled = touch.cancelled;
+			}
+			rvn_x11_emit(window, &event);
+		}
 		return;
 	}
 
@@ -1248,6 +2109,8 @@ static void rvn_x11_process(XEvent* xevent) {
 			event.y = xevent->xmotion.y;
 			event.modifiers = rvn_x11_translate_modifiers(xevent->xmotion.state);
 			rvn_x11_emit(window, &event);
+			rvn_x11_pen_event(window, xevent->xmotion.time, xevent->xmotion.x, xevent->xmotion.y,
+				(xevent->xmotion.state & Button1Mask) != 0, R_FALSE, event.modifiers);
 			break;
 		case EnterNotify:
 			event.type = RVN_PEVENT_MOUSE_MOVE;
@@ -1259,11 +2122,26 @@ static void rvn_x11_process(XEvent* xevent) {
 		case LeaveNotify:
 			/* a pointer grab (button held, menu of the window manager) is not a real exit */
 			if (xevent->xcrossing.mode != NotifyNormal) break;
+			if (g_x11.pen_window == window) {
+				rvn_pevent_t leave;
+				memset(&leave, 0, sizeof(leave));
+				leave.type = RVN_PEVENT_PEN;
+				leave.phase = R_PEN_LEAVE;
+				leave.pen_native_mouse = R_TRUE;
+				leave.fx = (float)xevent->xcrossing.x;
+				leave.fy = (float)xevent->xcrossing.y;
+				g_x11.pen_window = NULL;
+				rvn_x11_emit(window, &leave);
+			}
 			event.type = RVN_PEVENT_MOUSE_LEAVE;
 			rvn_x11_emit(window, &event);
 			break;
 		case ButtonPress:
 			rvn_x11_button(window, &xevent->xbutton, R_TRUE);
+			if (xevent->xbutton.button == Button1) {
+				rvn_x11_pen_event(window, xevent->xbutton.time, xevent->xbutton.x, xevent->xbutton.y, R_TRUE, R_TRUE,
+					rvn_x11_translate_modifiers(xevent->xbutton.state));
+			}
 			break;
 		case ButtonRelease:
 			if (g_x11.drag_window == window && xevent->xbutton.button == Button1) {
@@ -1272,6 +2150,10 @@ static void rvn_x11_process(XEvent* xevent) {
 				break;
 			}
 			rvn_x11_button(window, &xevent->xbutton, R_FALSE);
+			if (xevent->xbutton.button == Button1) {
+				rvn_x11_pen_event(window, xevent->xbutton.time, xevent->xbutton.x, xevent->xbutton.y, R_FALSE, R_TRUE,
+					rvn_x11_translate_modifiers(xevent->xbutton.state));
+			}
 			break;
 		case KeyPress:
 			rvn_x11_key_press(window, &xevent->xkey, filtered);
@@ -1286,12 +2168,16 @@ static void rvn_x11_process(XEvent* xevent) {
 			break;
 		case FocusIn:
 			if (window->input_context) XSetICFocus(window->input_context);
+			g_x11.focus_window = window;
+			window->spot_set = R_FALSE;
+			if (window->urgent) rvn_x11_set_urgent(window, R_FALSE);
 			event.type = RVN_PEVENT_FOCUS;
 			event.focused = R_TRUE;
 			rvn_x11_emit(window, &event);
 			break;
 		case FocusOut:
 			if (window->input_context) XUnsetICFocus(window->input_context);
+			if (g_x11.focus_window == window) g_x11.focus_window = NULL;
 			/* key releases will go to another window */
 			memset(g_x11.keys_down, 0, sizeof(g_x11.keys_down));
 			event.type = RVN_PEVENT_FOCUS;
@@ -1304,12 +2190,14 @@ static void rvn_x11_process(XEvent* xevent) {
 }
 
 static void rvn_x11_pump(double timeout_seconds) {
+	/* the input method follows the caret of the last frame */
+	if (g_x11.focus_window) rvn_x11_ime_update(g_x11.focus_window);
 	XFlush(g_x11.display);
 
 	if (!XPending(g_x11.display) && timeout_seconds != 0.0) {
-		struct pollfd fds[3];
+		struct pollfd fds[5];
 		int timeout_ms = timeout_seconds < 0.0 ? -1 : (int)(timeout_seconds * 1000.0 + 0.999);
-		int count, a11y = rvn_atspi_fd();
+		int count, a11y = rvn_atspi_fd(), tray = rvn_sni_fd(), notifications = rvn_dbus_notify_fd();
 		fds[0].fd = ConnectionNumber(g_x11.display);
 		fds[0].events = POLLIN;
 		fds[0].revents = 0;
@@ -1324,9 +2212,25 @@ static void rvn_x11_pump(double timeout_seconds) {
 			fds[count].revents = 0;
 			count++;
 		}
+		/* and the panel that shows the tray icons, on the session bus */
+		if (tray >= 0) {
+			fds[count].fd = tray;
+			fds[count].events = POLLIN;
+			fds[count].revents = 0;
+			count++;
+		}
+		/* and the notification server: a click on a notification or on one of its buttons */
+		if (notifications >= 0) {
+			fds[count].fd = notifications;
+			fds[count].events = POLLIN;
+			fds[count].revents = 0;
+			count++;
+		}
 		while (poll(fds, (nfds_t)count, timeout_ms) < 0 && errno == EINTR) {}
 	}
 	rvn_atspi_dispatch();
+	rvn_sni_dispatch();
+	rvn_dbus_notify_dispatch();
 	/* empty the wake-up pipe, whether we slept or not */
 	if (g_x11.wake_pipe[0] >= 0) {
 		char buffer[64];
@@ -1375,6 +2279,7 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_get_position = rvn_x11_window_get_position,
 		.window_get_scale = rvn_x11_window_get_scale,
 		.window_show = rvn_x11_window_show,
+		.window_focus = rvn_x11_window_focus,
 		.window_set_state = rvn_x11_window_set_state,
 		.window_get_state = rvn_x11_window_get_state,
 		.window_begin_move = rvn_x11_window_begin_move,
@@ -1382,7 +2287,12 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_set_backdrop = rvn_x11_window_set_backdrop,
 		.window_set_opacity = rvn_x11_window_set_opacity,
 		.window_set_topmost = rvn_x11_window_set_topmost,
+		.window_set_owner = rvn_x11_window_set_owner,
+		.window_set_picture_in_picture = rvn_x11_window_set_picture_in_picture,
 		.window_center = rvn_x11_window_center,
+		.monitors = rvn_x11_monitors,
+		.window_get_frame = rvn_x11_window_get_frame,
+		.window_get_normal_rect = rvn_x11_window_get_normal_rect,
 		.window_set_cursor = rvn_x11_window_set_cursor,
 		.window_get_native = rvn_x11_window_get_native,
 		.child_create = rvn_x11_child_create,
@@ -1390,12 +2300,26 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.pump = rvn_x11_pump,
 		.wake = rvn_x11_wake,
 		.clipboard_set = rvn_x11_clipboard_set,
+		.clipboard_set_html = rvn_x11_clipboard_set_html,
 		.clipboard_get = rvn_x11_clipboard_get,
-		.clipboard_get_image = rvn_x11_clipboard_get_image,
+		.clipboard_has_data = rvn_x11_clipboard_has_data,
+		.clipboard_get_data = rvn_x11_clipboard_get_data,
 		.a11y_event = rvn_atspi_event,
 		.a11y_announce = rvn_atspi_announce,
 		.a11y_active = rvn_atspi_active,
-		.a11y_settings = rvn_atspi_settings
+		.a11y_settings = rvn_atspi_settings,
+		.notify = rvn_dbus_notify,
+		.notify_close = rvn_dbus_notify_close,
+		.notify_features = rvn_dbus_notify_features,
+		.window_set_progress = rvn_x11_window_set_progress,
+		.window_request_attention = rvn_x11_window_request_attention,
+		.app_set_badge = rvn_dbus_launcher_badge,
+		.tray_supported = rvn_sni_supported,
+		.tray_create = rvn_sni_create,
+		.tray_destroy = rvn_sni_destroy,
+		.tray_set_icon = rvn_sni_set_icon,
+		.tray_set_tooltip = rvn_sni_set_tooltip,
+		.tray_set_menu = rvn_sni_set_menu
 	};
 	return &platform;
 }

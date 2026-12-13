@@ -50,6 +50,8 @@ def rust_type(api, ctype):
         return "*const u8"
     if kind == "out":
         return "*mut %s" % (SCALAR[detail[1]] if detail[0] == "scalar" else detail[1])
+    if kind == "carray":
+        return "*const %s" % SCALAR[detail]
     if kind == "struct":
         return detail
     if kind == "struct_ptr":
@@ -80,7 +82,7 @@ LIB_RS = '''//! Raven for Rust.
 //!
 //! ```no_run
 //! use raven::*;
-//! unsafe { Rinit(R_BACKEND_VULKAN) };
+//! unsafe { Rinit(R_BACKEND_DEFAULT) };
 //! let _window = window_from_xml(r#"<Window Title="Hi"><Button Text="Quit" OnClicked="quit"/></Window>"#);
 //! action_bind("quit", |_, _| unsafe { Rquit(0) });
 //! while unsafe { Rwait_frame(-1.0) } != 0 {}
@@ -155,6 +157,7 @@ BUILD_RS = '''// Tells cargo where the Raven library is.
 //   RAVEN_STATIC    set to 1 to link the static library (and what it needs)
 
 use std::env;
+use std::path::Path;
 
 fn main() {
     println!("cargo:rerun-if-env-changed=RAVEN_LIB_DIR");
@@ -165,14 +168,27 @@ fn main() {
     let is_static = env::var("RAVEN_STATIC").map(|value| value == "1").unwrap_or(false);
     println!("cargo:rustc-link-lib={}=raven", if is_static { "static" } else { "dylib" });
     if is_static {
+        // the library is copied into the rlib of this crate: cargo must see when it changes
+        if let Ok(dir) = env::var("RAVEN_LIB_DIR") {
+            for name in &["libraven.a", "raven.lib"] {
+                let path = Path::new(&dir).join(name);
+                if path.exists() {
+                    println!("cargo:rerun-if-changed={}", path.display());
+                }
+            }
+        }
         let target = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-        let libs: &[&str] = match target.as_str() {
-            "windows" => &["user32", "gdi32", "shell32", "comdlg32", "ole32"],
-            "linux" => &["X11", "dl", "pthread", "m"],
-            _ => &[],
+        let (libs, frameworks): (&[&str], &[&str]) = match target.as_str() {
+            "windows" => (&["user32", "gdi32", "shell32", "comdlg32", "ole32"], &[]),
+            "linux" => (&["X11", "dl", "pthread", "m"], &[]),
+            "macos" => (&["objc"], &["AppKit", "QuartzCore", "Metal", "UserNotifications", "Foundation", "CoreFoundation"]),
+            _ => (&[], &[]),
         };
         for lib in libs {
             println!("cargo:rustc-link-lib={}", lib);
+        }
+        for framework in frameworks {
+            println!("cargo:rustc-link-lib=framework={}", framework);
         }
     }
 }
@@ -228,7 +244,7 @@ fn main() {
     let test = std::env::args().any(|argument| argument == "--test");
     unsafe {
         let mut desc: RInitDesc = std::mem::zeroed();
-        desc.backend = if test { R_BACKEND_NULL } else { R_BACKEND_VULKAN };
+        desc.backend = if test { R_BACKEND_NULL } else { R_BACKEND_DEFAULT };
         desc.headless = test as i32;
         if Rinit_ex(&desc) == 0 {
             eprintln!("cannot start Raven");

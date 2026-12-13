@@ -66,6 +66,8 @@ typedef struct rvn_vk_texture_t {
 	VkDeviceSize allocation_size;
 	/** R_FALSE until the first pixels are written: the image has no layout yet. */
 	int initialized;
+	/** Mip levels of the image: 1, or a full chain down to 1 x 1 (R_FILTER_MIPMAP). */
+	uint32_t levels;
 } rvn_vk_texture_t;
 
 /**
@@ -135,6 +137,14 @@ typedef struct rvn_vk_surface_t {
 	uint32_t frame_cursor;
 	/** The swapchain no longer matches the window. */
 	int out_of_date;
+	/**
+	 * The swapchain was made again because the driver said VK_SUBOPTIMAL_KHR,
+	 * and no frame was presented without it since. Some drivers (Intel on
+	 * Windows, with some monitors) say it at every frame for a swapchain that
+	 * still fits the window: it is then kept until the window changes size,
+	 * instead of being made again at each frame, which flickers.
+	 */
+	int suboptimal_recreated;
 	int present_vsync;   /* vsync of the present mode of the swapchain */
 	/** The swapchain images can be read back (Rwindow_capture). */
 	int can_capture;
@@ -173,6 +183,11 @@ typedef struct rvn_vk_shader_t {
 typedef struct rvn_vk_state_t {
 	int initialized;
 	RBackendInitInfo info;
+	/**
+	 * A call answered VK_ERROR_DEVICE_LOST: nothing is sent to the GPU any
+	 * more until Raven starts the backend again (render/device.c).
+	 */
+	int device_lost;
 
 	VkInstance instance;
 	VkPhysicalDevice physical_device;
@@ -186,6 +201,8 @@ typedef struct rvn_vk_state_t {
 	uint32_t api_version;
 	/** Memory of textures can be exported (external memory fd / win32). */
 	int can_share;
+	/** RGBA8 images can be blitted with linear filtering: mipmaps are made on the GPU. */
+	int can_mipmap;
 
 	/* vk_pipeline.c */
 	VkShaderModule vertex_shader;
@@ -194,6 +211,8 @@ typedef struct rvn_vk_state_t {
 	VkPipelineLayout pipeline_layout;
 	VkSampler sampler_linear;
 	VkSampler sampler_nearest;
+	/** Trilinear: for the textures that have mipmaps. */
+	VkSampler sampler_mipmap;
 	rvn_vk_pass_t passes[RVN_VK_MAX_PASSES];
 	uint32_t pass_count;
 	VkDescriptorPool* pools;
@@ -224,17 +243,25 @@ typedef struct rvn_vk_state_t {
 	VkDeviceSize staging_used;
 	/** R_TRUE while upload commands are recorded and not yet submitted. */
 	int upload_open;
+	/** R_TRUE from the submission of the uploads until upload_fence was waited for. */
+	int upload_submitted;
 
 	/* vk_surface.c */
 	rvn_vk_surface_t* surfaces;
 	uint32_t surface_cap;
 	void* xcb_library;
+	/** A swapchain was kept despite VK_SUBOPTIMAL_KHR (vk_frame.c): said once. */
+	int suboptimal_reported;
 } rvn_vk_state_t;
 
 extern rvn_vk_state_t g_vk;
 
 /** Reports a failed Vulkan call and evaluates to R_TRUE when `result` is an error. */
 int rvn_vk_failed(VkResult result, const char* what);
+/** The device is lost (a call answered VK_ERROR_DEVICE_LOST, or Rvulkan_simulate_device_lost). */
+void rvn_vk_device_lost(void);
+/** R_FALSE while nothing may be sent to the GPU: not started, or the device is lost. */
+int rvn_vk_usable(void);
 
 /* ---------------------------------------------------------------------------
  *  vk_device.c
@@ -333,8 +360,13 @@ int  rvn_vk_texture_create_shared(Rid texture, uint32_t width, uint32_t height);
 /** Exports the memory of a shared texture as a new fd / HANDLE. */
 int  rvn_vk_texture_export(Rid texture, intptr_t* handle, uint64_t* allocation_size);
 
-/** Submits the pending texture uploads and waits for them. */
+/**
+ * Submits the pending texture uploads and returns at once: what is submitted
+ * to the queue after them (a frame) finds the textures complete.
+ */
 void rvn_vk_uploads_flush(void);
+/** Submits the pending texture uploads and waits until the GPU has run them. */
+void rvn_vk_uploads_finish(void);
 
 /* ---------------------------------------------------------------------------
  *  vk_surface.c

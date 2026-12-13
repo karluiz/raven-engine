@@ -7,8 +7,11 @@
  *   blocks   paragraphs, # titles (1 to 6), lists (-, *, +, 1.) and lists in
  *            lists, task lists (- [ ] and - [x]), > quotes, ``` code ``` with
  *            the colors of its language, --- rules, | tables | with the
- *            alignment of their columns, images alone on their line
+ *            alignment of their columns, images alone on their line, and
+ *            ```mermaid blocks drawn as diagrams (core/mermaid.c; turned off
+ *            with Rlabel_set_mermaid, they are code again)
  *   inline   **strong**, *emphasis*, ***both***, `code`, ~~struck~~,
+ *            <u>underlined</u>,
  *            [links](url), <url>, bare http(s) addresses, \escapes, two
  *            spaces or a backslash at the end of a line for a line break,
  *            the usual &entities;
@@ -19,13 +22,10 @@
  */
 
 #include "common.h"
+#include "../render/renderer.h"
+#include "../core/mermaid.h"
 
-#define RVN_MD_BOLD   (1u << 0)
-#define RVN_MD_ITALIC (1u << 1)
-#define RVN_MD_CODE   (1u << 2)
-#define RVN_MD_STRIKE (1u << 3)
-/** The line ends after this span. */
-#define RVN_MD_BREAK  (1u << 4)
+/* (the flags of the spans, RVN_MD_BOLD..., are in common.h: the rich text editor reads them too) */
 
 typedef enum rvn_md_block_type_t {
 	RVN_MD_PARAGRAPH,
@@ -66,10 +66,21 @@ typedef struct rvn_md_block_t {
 	uint32_t language_start, language_length;
 	/** Table: its cells, row after row, in rvn_md_t::cells; the first row is the header. */
 	uint32_t first_cell;
-	uint16_t columns, rows;
+	uint16_t columns;
+	uint32_t rows;
 	/** Image: its address, in rvn_md_t::links. */
 	int16_t link;
+	/** Code in Mermaid: its diagram in rvn_md_t::diagrams, or -1. */
+	int diagram;
 } rvn_md_block_t;
+
+/** A diagram of a ```mermaid block, read once, laid out again when the font changes. */
+typedef struct rvn_md_diagram_t {
+	rvn_mm_t* mm;
+	Rid font, bold;
+	float size;
+	uint32_t generation;
+} rvn_md_diagram_t;
 
 typedef struct rvn_md_cell_t {
 	uint32_t first_span;
@@ -111,7 +122,9 @@ enum {
 	RVN_MD_BOX_TASK_DONE,
 	RVN_MD_BOX_TABLE_HEADER,
 	RVN_MD_BOX_TABLE_LINE,
-	RVN_MD_BOX_IMAGE
+	RVN_MD_BOX_IMAGE,
+	/** A diagram: its index in rvn_md_t::diagrams in `texture`, drawn at the scale of the box. */
+	RVN_MD_BOX_DIAGRAM
 };
 
 typedef struct rvn_md_box_t {
@@ -133,6 +146,10 @@ struct rvn_md_t {
 	uint32_t cell_count, cell_cap;
 	char** links;
 	uint32_t link_count, link_cap;
+	rvn_md_diagram_t* diagrams;
+	uint32_t diagram_count, diagram_cap;
+	/** The ```mermaid blocks are drawn as diagrams (Rlabel_set_mermaid). */
+	int mermaid;
 
 	/* layout */
 	rvn_md_run_t* runs;
@@ -201,37 +218,68 @@ static int rvn_md_is_word(char c) {
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || ((unsigned char)c & 0x80u);
 }
 
-/* Is there, after `from`, the same run of `count` marks that could close what one opens here? */
-static int rvn_md_has_closer(const char* from, const char* end, char mark, int count) {
-	const char* p = from;
-	while (p < end) {
-		if (*p == '\\' && p + 1 < end) {
-			p += 2;
-			continue;
+/*
+ * The places, in the text of one rvn_md_inline, from where the search for a
+ * closer is known to find none: one bit per byte for each kind of mark (*, **,
+ * _, __, ~~). Without them, marks that close nothing ("*a *a *a ...") would
+ * each search to the end of the text.
+ */
+typedef struct rvn_md_closers_t {
+	const char* start;
+	size_t length;
+	uint8_t* none[5];
+} rvn_md_closers_t;
+
+/* One step of the search for a closer: where it goes on from `p`. */
+static const char* rvn_md_closer_step(const char* p, const char* end, char mark) {
+	if (*p == '\\' && p + 1 < end) return p + 2;
+	if (*p == '`') {
+		/* marks inside code do not count */
+		const char* close;
+		int ticks = 0;
+		while (p + ticks < end && p[ticks] == '`') ticks++;
+		close = p + ticks;
+		while (close < end) {
+			int run = 0;
+			while (close + run < end && close[run] == '`') run++;
+			if (run == ticks) break;
+			close += run ? run : 1;
 		}
-		if (*p == '`') {
-			/* marks inside code do not count */
-			const char* close;
-			int ticks = 0;
-			while (p + ticks < end && p[ticks] == '`') ticks++;
-			close = p + ticks;
-			while (close < end) {
-				int run = 0;
-				while (close + run < end && close[run] == '`') run++;
-				if (run == ticks) break;
-				close += run ? run : 1;
-			}
-			p = close < end ? close + ticks : p + ticks;
-			continue;
-		}
-		if (*p == mark) {
+		return close < end ? close + ticks : p + ticks;
+	}
+	if (*p == mark) {
+		while (p < end && *p == mark) p++;
+		return p;
+	}
+	return p + 1;
+}
+
+/*
+ * Is there, after `from`, the same run of `count` marks that could close what one opens here?
+ * The search only depends on where it is: once it reaches a place from where an
+ * earlier one found nothing, it finds nothing either.
+ */
+static int rvn_md_has_closer(rvn_md_closers_t* closers, const char* from, const char* end, char mark, int count) {
+	int kind = (mark == '*' ? 0 : mark == '_' ? 2 : 4) + (count >= 2 && mark != '~' ? 1 : 0);
+	uint8_t* none = closers->none[kind];
+	const char* p;
+	for (p = from; p < end; p = rvn_md_closer_step(p, end, mark)) {
+		size_t at = (size_t)(p - closers->start);
+		if (p > from && none && (none[at >> 3] & (1u << (at & 7u)))) break;
+		if (*p == mark && p > from && !rvn_md_is_space(p[-1])) {
 			int run = 0;
 			while (p + run < end && p[run] == mark) run++;
-			if (run >= count && p > from && !rvn_md_is_space(p[-1])) return R_TRUE;
-			p += run;
-			continue;
+			if (run >= count) return R_TRUE;
 		}
-		p++;
+	}
+	/* none: the places this search went through are remembered */
+	if (!none) none = closers->none[kind] = (uint8_t*)rvn_calloc(closers->length / 8 + 1);
+	for (p = from; p < end; p = rvn_md_closer_step(p, end, mark)) {
+		size_t at = (size_t)(p - closers->start);
+		if (p > from) {
+			if (none[at >> 3] & (1u << (at & 7u))) break;
+			none[at >> 3] |= (uint8_t)(1u << (at & 7u));
+		}
 	}
 	return R_FALSE;
 }
@@ -341,6 +389,12 @@ static const char* rvn_md_link_parts(const char* p, const char* end, const char*
 static void rvn_md_inline(rvn_md_inline_t* in, const char* p, const char* end, int depth) {
 	const char* start = p;
 	int space_pending = R_FALSE;
+	rvn_md_closers_t closers;
+	size_t k;
+
+	memset(&closers, 0, sizeof(closers));
+	closers.start = p;
+	closers.length = (size_t)(end - p);
 
 	while (p < end) {
 		char c = *p;
@@ -433,7 +487,7 @@ static void rvn_md_inline(rvn_md_inline_t* in, const char* p, const char* end, i
 					rvn_md_flush(in, 0);
 					in->flags &= ~flag;
 				} else {
-					if (rvn_md_is_space(next) || inside_word || !rvn_md_has_closer(p + run, end, c, count)) break;
+					if (rvn_md_is_space(next) || inside_word || !rvn_md_has_closer(&closers, p + run, end, c, count)) break;
 					rvn_md_flush(in, 0);
 					in->flags |= flag;
 				}
@@ -466,6 +520,19 @@ static void rvn_md_inline(rvn_md_inline_t* in, const char* p, const char* end, i
 
 		if (c == '<') {
 			const char* close = p + 1;
+			/* <u>underlined</u>: the one tag of HTML read in a line (Markdown has no underline) */
+			if (end - p >= 3 && (p[1] == 'u' || p[1] == 'U') && p[2] == '>') {
+				rvn_md_flush(in, 0);
+				in->flags |= RVN_MD_UNDERLINE;
+				p += 3;
+				continue;
+			}
+			if (end - p >= 4 && p[1] == '/' && (p[2] == 'u' || p[2] == 'U') && p[3] == '>') {
+				rvn_md_flush(in, 0);
+				in->flags &= ~RVN_MD_UNDERLINE;
+				p += 4;
+				continue;
+			}
 			while (close < end && *close != '>' && !rvn_md_is_space(*close)) close++;
 			if (close < end && *close == '>' && close - p > 4 && (memchr(p + 1, ':', (size_t)(close - p - 1)) || memchr(p + 1, '@', (size_t)(close - p - 1)))) {
 				int outer = in->link;
@@ -504,6 +571,7 @@ static void rvn_md_inline(rvn_md_inline_t* in, const char* p, const char* end, i
 		rvn_md_put(in, p, 1);
 		p++;
 	}
+	for (k = 0; k < RVN_COUNT_OF(closers.none); k++) rvn_free(closers.none[k]);
 }
 
 /* Reads the inline text of a block; returns its first span and their number. */
@@ -546,6 +614,7 @@ static rvn_md_block_t* rvn_md_add_block(rvn_md_t* md, int type) {
 	memset(block, 0, sizeof(*block));
 	block->type = (uint8_t)type;
 	block->link = -1;
+	block->diagram = -1;
 	return block;
 }
 
@@ -966,7 +1035,7 @@ rvn_md_t* rvn_md_parse(const char* source) {
 						p = row_end < end ? row_end + 1 : end;
 					}
 				}
-				md->blocks[table_index].rows = (uint16_t)rows;
+				md->blocks[table_index].rows = (uint32_t)rows;
 				blank_before = R_FALSE;
 				continue;
 			}
@@ -1031,7 +1100,38 @@ rvn_md_t* rvn_md_parse(const char* source) {
 	rvn_free(parser.paragraph.data);
 	rvn_free(dedented);
 	md->parsed_length = md->text.length;
+	md->mermaid = R_TRUE;
+	/* the blocks of Mermaid are read now (that is quick): the summary of each is known before it is drawn */
+	{
+		uint32_t b;
+		for (b = 0; b < md->block_count; b++) {
+			rvn_md_block_t* block = &md->blocks[b];
+			rvn_md_diagram_t* diagram;
+			if (block->type != RVN_MD_CODE_BLOCK || block->language_length != 7 ||
+				rvn_strnicmp(md->text.data + block->language_start, "mermaid", 7) != 0) continue;
+			RVN_ARRAY_RESERVE(md->diagrams, md->diagram_cap, md->diagram_count + 1);
+			diagram = &md->diagrams[md->diagram_count];
+			memset(diagram, 0, sizeof(*diagram));
+			diagram->mm = rvn_mm_parse(md->text.data + block->code_start, (int)block->code_length);
+			if (!diagram->mm) continue;
+			block->diagram = (int)md->diagram_count++;
+		}
+	}
 	return md;
+}
+
+void rvn_md_set_mermaid(rvn_md_t* md, int enabled) {
+	if (!md || md->mermaid == !!enabled) return;
+	md->mermaid = !!enabled;
+	md->laid = R_FALSE;
+}
+
+int rvn_md_diagram_count(const rvn_md_t* md) {
+	uint32_t i;
+	int count = 0;
+	if (!md || !md->mermaid) return 0;
+	for (i = 0; i < md->box_count; i++) count += md->boxes[i].kind == RVN_MD_BOX_DIAGRAM;
+	return count;
 }
 
 void rvn_md_free(rvn_md_t* md) {
@@ -1039,6 +1139,8 @@ void rvn_md_free(rvn_md_t* md) {
 	if (!md) return;
 	for (i = 0; i < md->link_count; i++) rvn_free(md->links[i]);
 	rvn_free(md->links);
+	for (i = 0; i < md->diagram_count; i++) rvn_mm_free(md->diagrams[i].mm);
+	rvn_free(md->diagrams);
 	rvn_free(md->text.data);
 	rvn_free(md->spans);
 	rvn_free(md->blocks);
@@ -1202,7 +1304,7 @@ static float rvn_md_flow(rvn_md_layout_t* layout, uint32_t first_span, uint32_t 
 				run->start = at;
 				run->font = font->id;
 				run->size = font->size;
-				run->flags = (uint8_t)(span->flags & (RVN_MD_CODE | RVN_MD_STRIKE));
+				run->flags = (uint8_t)(span->flags & (RVN_MD_CODE | RVN_MD_STRIKE | RVN_MD_UNDERLINE));
 				run->link = span->link;
 				run->color = (uint8_t)(span->link >= 0 ? RVN_MD_COLOR_LINK : color);
 				bases[md->run_count - 1 - line_first] = font->base;
@@ -1314,12 +1416,36 @@ static float rvn_md_code_block(rvn_md_layout_t* layout, const rvn_md_block_t* bl
 	return y - top;
 }
 
+/*
+ * A ```mermaid block: its diagram, laid out at the size of the text and
+ * scaled down to the width (never up). A text that is not a diagram is
+ * drawn as the box that tells its error.
+ */
+static float rvn_md_diagram(rvn_md_layout_t* layout, const rvn_md_block_t* block, float x0, float y, float width) {
+	rvn_md_t* md = layout->md;
+	rvn_md_diagram_t* diagram = &md->diagrams[block->diagram];
+	rvn_md_box_t* box;
+	float scale = 1.0f;
+	if (!diagram->mm->laid || diagram->font != layout->font || diagram->size != layout->size || diagram->generation != g_rvn.style_generation) {
+		rvn_mermaid_layout(diagram->mm, layout->font, layout->size, &diagram->bold);
+		diagram->font = layout->font;
+		diagram->size = layout->size;
+		diagram->generation = g_rvn.style_generation;
+	}
+	if (diagram->mm->width <= 0.0f || diagram->mm->height <= 0.0f) return 0.0f;
+	if (width > 0.0f && diagram->mm->width > width) scale = width / diagram->mm->width;
+	box = rvn_md_add_box(md, RVN_MD_BOX_DIAGRAM, x0, y, diagram->mm->width * scale, diagram->mm->height * scale);
+	box->texture = (Rid)block->diagram;
+	layout->widest = rvn_maxf(layout->widest, x0 + box->w);
+	return box->h;
+}
+
 static float rvn_md_table(rvn_md_layout_t* layout, const rvn_md_block_t* block, float x0, float y, float width) {
 	rvn_md_t* md = layout->md;
 	float widths[RVN_MD_MAX_COLUMNS];
 	float pad_x = floorf(layout->size * 0.75f), pad_y = floorf(layout->size * 0.36f);
 	float total = 0.0f, top = y, x;
-	int columns = block->columns, rows = block->rows, r, c;
+	int columns = block->columns, rows = (int)block->rows, r, c;
 
 	if (columns <= 0 || rows <= 0) return 0.0f;
 	for (c = 0; c < columns; c++) {
@@ -1435,7 +1561,8 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
 				break;
 			}
 			case RVN_MD_CODE_BLOCK:
-				height = rvn_md_code_block(&layout, block, x0, y, room);
+				if (md->mermaid && block->diagram >= 0) height = rvn_md_diagram(&layout, block, x0, y, room);
+				else height = rvn_md_code_block(&layout, block, x0, y, room);
 				break;
 			case RVN_MD_RULE:
 				rvn_md_add_box(md, RVN_MD_BOX_RULE, x0, y + floorf(size * 0.3f), room > 0.0f ? room : -1.0f, 1.0f);
@@ -1449,7 +1576,8 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
 				int image_width = 0, image_height = 0;
 				if (texture != R_INVALID_ID) Rtexture_get_size(texture, &image_width, &image_height);
 				if (image_width > 0 && image_height > 0) {
-					float w = (float)image_width, h = (float)image_height;
+					float density = Rtexture_get_density(texture);
+					float w = floorf((float)image_width / density), h = floorf((float)image_height / density);
 					rvn_md_box_t* box;
 					if (room > 0.0f && w > room) {
 						h = floorf(h * room / w);
@@ -1535,6 +1663,7 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 	rvn_color_t line = rvn_widget_color(widget, R_COLOR_SEPARATOR);
 	rvn_color_t code = rvn_widget_color(widget, R_COLOR_CODE);
 	rvn_color_t accent = rvn_widget_color(widget, R_COLOR_ACCENT);
+	rvn_color_t diagram_colors[RVN_MM_C_COUNT_];
 	uint32_t i;
 
 	for (i = 0; i < md->box_count; i++) {
@@ -1571,8 +1700,16 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 					rvn_widget_color(widget, R_COLOR_ACCENT_TEXT));
 				break;
 			case RVN_MD_BOX_IMAGE:
-				rvn_paint_image(painter, rect, box->texture, NULL, rvn_hex(0xFFFFFF, 255), 6.0f);
+				/* (an icon in currentColor takes the color of the text) */
+				rvn_paint_image(painter, rect, box->texture, NULL, rvn_icon_tint(box->texture, R_FALSE, color, rvn_hex(0xFFFFFF, 255)), 6.0f);
 				break;
+			case RVN_MD_BOX_DIAGRAM: {
+				const rvn_md_diagram_t* diagram = &md->diagrams[(uint32_t)box->texture];
+				if (diagram->mm->width <= 0.0f) break;
+				rvn_mermaid_colors(widget, diagram->mm, diagram_colors);
+				rvn_mermaid_paint(diagram->mm, painter, rect.x, rect.y, rect.w / diagram->mm->width, diagram_colors, diagram->font, diagram->bold);
+				break;
+			}
 			default:
 				break;
 		}
@@ -1594,8 +1731,8 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 		if (run->flags & RVN_MD_STRIKE) {
 			rvn_paint_rect(painter, rvn_rect(ox + run->x, oy + run->line_y + floorf(run->line_h * 0.54f), run->w, 1.0f), run_color);
 		}
-		/* the link under the pointer is underlined */
-		if (run->link >= 0 && run->link == hot_link) {
+		/* the link under the pointer is underlined, and what was written <u>so</u> */
+		if ((run->link >= 0 && run->link == hot_link) || (run->flags & RVN_MD_UNDERLINE)) {
 			rvn_paint_rect(painter, rvn_rect(ox + run->x, oy + run->line_y + run->line_h - floorf(run->line_h * 0.2f), run->w, 1.0f), run_color);
 		}
 	}
@@ -1660,12 +1797,158 @@ void rvn_md_paint_inline(const rvn_widget_t* widget, RPainter* painter, Rid font
 	rvn_md_free(md);
 }
 
+/* ---------------------------------------------------------------------------
+ *  Selection (selectable labels): offsets into the text shown
+ * ------------------------------------------------------------------------- */
+
+/* (the numbers of the lists are added after the text by the layout: they are not selected) */
+static int rvn_md_selectable(const rvn_md_t* md, const rvn_md_run_t* run) {
+	return run->length > 0 && run->start < md->parsed_length;
+}
+
+int rvn_md_text_length(const rvn_md_t* md) {
+	return (int)md->parsed_length;
+}
+
+const char* rvn_md_text(const rvn_md_t* md) {
+	return md->text.data ? md->text.data : "";
+}
+
+/* Where an offset of a run is across. */
+static float rvn_md_run_x(const rvn_md_t* md, const rvn_md_run_t* run, uint32_t offset) {
+	rvn_font_t* font;
+	if (offset <= run->start) return run->x;
+	if (offset >= run->start + run->length) return run->x + run->w;
+	font = rvn_font_resolve(run->font);
+	if (!font) return run->x;
+	return run->x + rvn_text_width(font, run->size, md->text.data + run->start, (int)(offset - run->start));
+}
+
+int rvn_md_offset_at(const rvn_md_t* md, float x, float y) {
+	const rvn_md_run_t* line = NULL;
+	const rvn_md_run_t* pick = NULL;
+	float best = 1e30f;
+	rvn_font_t* font;
+	uint32_t i;
+	/* the line under the point, else the nearest one */
+	for (i = 0; i < md->run_count; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		float distance;
+		if (!rvn_md_selectable(md, run)) continue;
+		distance = y < run->line_y ? run->line_y - y : (y >= run->line_y + run->line_h ? y - run->line_y - run->line_h + 0.001f : 0.0f);
+		if (distance < best) {
+			best = distance;
+			line = run;
+		}
+	}
+	if (!line) return 0;
+	/* on it, the run under the point, else the nearest one */
+	best = 1e30f;
+	for (i = 0; i < md->run_count; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		float distance;
+		if (!rvn_md_selectable(md, run) || fabsf(run->line_y - line->line_y) > 0.01f) continue;
+		distance = x < run->x ? run->x - x : (x >= run->x + run->w ? x - run->x - run->w + 0.001f : 0.0f);
+		if (distance < best) {
+			best = distance;
+			pick = run;
+		}
+	}
+	/* (an x that is not a number is near nothing: the line itself) */
+	if (!pick) pick = line;
+	if (x <= pick->x) return (int)pick->start;
+	if (x >= pick->x + pick->w) return (int)(pick->start + pick->length);
+	font = rvn_font_resolve(pick->font);
+	if (!font) return (int)pick->start;
+	return (int)pick->start + rvn_text_offset_at(font, pick->size, md->text.data + pick->start, (int)pick->length, x - pick->x);
+}
+
+/*
+ * What separates two runs that follow each other, in a copy: nothing in a
+ * line, a tab between the cells of a table, nothing where a line was wrapped
+ * (the space it was cut on ends the first run), a line break otherwise.
+ */
+static const char* rvn_md_between(const rvn_md_t* md, const rvn_md_run_t* a, const rvn_md_run_t* b) {
+	uint32_t end = a->start + a->length, i;
+	if (b->start > end) {
+		for (i = end; i < b->start; i++) if (md->text.data[i] == '\n') return "\n";
+	}
+	if (fabsf(a->line_y - b->line_y) <= 0.01f) return b->x > a->x + a->w + 4.0f ? "\t" : "";
+	if (end > a->start && md->text.data[end - 1] == ' ') return "";
+	return "\n";
+}
+
+void rvn_md_paint_selection(const rvn_md_t* md, RPainter* painter, float ox, float oy, int from, int to, rvn_color_t color) {
+	uint32_t i;
+	if (from >= to) return;
+	for (i = 0; i < md->run_count; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		uint32_t start, end;
+		float x0, x1;
+		if (!rvn_md_selectable(md, run)) continue;
+		start = rvn_maxi(from, (int)run->start);
+		end = rvn_mini(to, (int)(run->start + run->length));
+		if (start >= end) continue;
+		x0 = rvn_md_run_x(md, run, start);
+		x1 = rvn_md_run_x(md, run, end);
+		rvn_paint_rect(painter, rvn_rect(ox + x0, oy + run->line_y, x1 - x0, run->line_h), color);
+	}
+}
+
+void rvn_md_selected_text(const rvn_md_t* md, int from, int to, rvn_text_t* out) {
+	const rvn_md_run_t* previous = NULL;
+	uint32_t i;
+	for (i = 0; i < md->run_count; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		int start, end;
+		if (!rvn_md_selectable(md, run)) continue;
+		start = rvn_maxi(from, (int)run->start);
+		end = rvn_mini(to, (int)(run->start + run->length));
+		if (start >= end) continue;
+		if (previous) rvn_text_add(out, rvn_md_between(md, previous, run));
+		rvn_text_append(out, md->text.data + start, (size_t)(end - start));
+		previous = run;
+	}
+	if (!out->data) rvn_text_append(out, "", 0);
+}
+
+void rvn_md_paragraph_at(const rvn_md_t* md, int offset, int* from, int* to) {
+	int at = -1, first, last, i;
+	for (i = 0; i < (int)md->run_count && at < 0; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		if (rvn_md_selectable(md, run) && offset >= (int)run->start && offset <= (int)(run->start + run->length)) at = i;
+	}
+	if (at < 0) {
+		*from = *to = offset;
+		return;
+	}
+	/* the runs on both sides, until a line break */
+	first = last = at;
+	for (i = at - 1; i >= 0; i--) {
+		if (!rvn_md_selectable(md, &md->runs[i])) continue;
+		if (rvn_md_between(md, &md->runs[i], &md->runs[first])[0] == '\n') break;
+		first = i;
+	}
+	for (i = at + 1; i < (int)md->run_count; i++) {
+		if (!rvn_md_selectable(md, &md->runs[i])) continue;
+		if (rvn_md_between(md, &md->runs[last], &md->runs[i])[0] == '\n') break;
+		last = i;
+	}
+	*from = (int)md->runs[first].start;
+	*to = (int)(md->runs[last].start + md->runs[last].length);
+}
+
 void rvn_md_plain_text(const rvn_md_t* md, rvn_text_t* out) {
 	uint32_t b, s;
 	for (b = 0; b < md->block_count; b++) {
 		const rvn_md_block_t* block = &md->blocks[b];
 		if (b > 0) rvn_text_append(out, "\n", 1);
-		if (block->type == RVN_MD_CODE_BLOCK) {
+		if (block->type == RVN_MD_CODE_BLOCK && md->mermaid && block->diagram >= 0) {
+			/* a diagram: what it is, then its text */
+			rvn_mm_summary(md->diagrams[block->diagram].mm, out);
+			rvn_text_append(out, "\n", 1);
+			rvn_text_append(out, md->text.data + block->code_start, block->code_length);
+		} else if (block->type == RVN_MD_CODE_BLOCK) {
 			rvn_text_append(out, md->text.data + block->code_start, block->code_length);
 		} else if (block->type == RVN_MD_TABLE) {
 			uint32_t c, cells = (uint32_t)block->columns * block->rows;
@@ -1686,4 +1969,68 @@ void rvn_md_plain_text(const rvn_md_t* md, rvn_text_t* out) {
 		}
 	}
 	if (!out->data) rvn_text_append(out, "", 0);
+}
+
+/* ---------------------------------------------------------------------------
+ *  The parsed blocks, read by the rich text editor (widgets/rich_text_doc.c)
+ * ------------------------------------------------------------------------- */
+
+int rvn_md_block_count(const rvn_md_t* md) {
+	return md ? (int)md->block_count : 0;
+}
+
+int rvn_md_block_info(const rvn_md_t* md, int index, rvn_md_block_info_t* info) {
+	const rvn_md_block_t* block;
+	memset(info, 0, sizeof(*info));
+	if (!md || index < 0 || (uint32_t)index >= md->block_count) return R_FALSE;
+	block = &md->blocks[index];
+	switch (block->type) {
+		case RVN_MD_HEADING: info->type = RVN_MD_INFO_HEADING; break;
+		case RVN_MD_CODE_BLOCK: info->type = RVN_MD_INFO_CODE; break;
+		case RVN_MD_RULE: info->type = RVN_MD_INFO_RULE; break;
+		case RVN_MD_TABLE: info->type = RVN_MD_INFO_TABLE; break;
+		case RVN_MD_IMAGE: info->type = RVN_MD_INFO_IMAGE; break;
+		default: info->type = RVN_MD_INFO_PARAGRAPH; break;
+	}
+	info->level = block->level;
+	info->quote = block->quote;
+	info->list = block->list;
+	info->marker = block->marker == RVN_MD_BULLET || block->marker == RVN_MD_TASK || block->marker == RVN_MD_TASK_DONE ? 1
+		: (block->marker == RVN_MD_NUMBER ? 2 : 0);
+	info->number = block->number;
+	if (block->type == RVN_MD_CODE_BLOCK) {
+		info->code = md->text.data + block->code_start;
+		info->code_length = (int)block->code_length;
+	}
+	if (block->type == RVN_MD_TABLE) {
+		info->columns = block->columns;
+		info->rows = (int)block->rows;
+	} else {
+		info->span_count = (int)block->span_count;
+	}
+	return R_TRUE;
+}
+
+int rvn_md_block_span(const rvn_md_t* md, int index, int cell, int span, const char** text, int* length, uint32_t* flags, const char** link) {
+	const rvn_md_block_t* block;
+	const rvn_md_span_t* s;
+	uint32_t first, count;
+	if (!md || index < 0 || (uint32_t)index >= md->block_count) return -1;
+	block = &md->blocks[index];
+	if (block->type == RVN_MD_TABLE) {
+		if (cell < 0 || (uint32_t)cell >= (uint32_t)block->columns * block->rows) return -1;
+		first = md->cells[block->first_cell + (uint32_t)cell].first_span;
+		count = md->cells[block->first_cell + (uint32_t)cell].span_count;
+	} else {
+		first = block->first_span;
+		count = block->span_count;
+	}
+	if (span < 0) return (int)count;
+	if ((uint32_t)span >= count) return -1;
+	s = &md->spans[first + (uint32_t)span];
+	if (text) *text = md->text.data + s->start;
+	if (length) *length = (int)s->length;
+	if (flags) *flags = s->flags;
+	if (link) *link = s->link >= 0 ? md->links[s->link] : NULL;
+	return (int)count;
 }

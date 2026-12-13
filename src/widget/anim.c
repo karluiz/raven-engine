@@ -54,6 +54,15 @@ void rvn_paint_keep_animating(RPainter* painter) {
 	if (painter->window) rvn_atomic_store(&painter->window->animating, 1);
 }
 
+void rvn_paint_wake_after(RPainter* painter, double seconds) {
+	double ms = ceil(seconds * 1000.0);
+	if (!painter->window) return;
+	if (!(ms >= 0.0)) ms = 0.0;
+	if (ms > 1e9) ms = 1e9;
+	/* (the soonest is the largest value: 0 means none) */
+	rvn_atomic_max(&painter->window->wake_request, 0x7FFFFFFF - (int)ms);
+}
+
 /** Advances the spring by `dt` seconds. */
 static void rvn_spring_step(RSpring* spring, float target, RMotion motion, float dt) {
 	rvn_motion_params_t params = rvn_motion_params(motion);
@@ -79,6 +88,8 @@ static void rvn_spring_step(RSpring* spring, float target, RMotion motion, float
 
 float rvn_paint_spring_from(RPainter* painter, RSpring* spring, float target, RMotion motion) {
 	spring->started = R_TRUE;
+	/* the looks of the platforms do not bounce */
+	if (painter->calm && (motion == R_MOTION_BOUNCY || motion == R_MOTION_WOBBLY)) motion = R_MOTION_SNAPPY;
 	if (!g_rvn.animations_disabled && rvn_spring_moving(spring, target)) {
 		rvn_spring_step(spring, target, motion, painter->dt);
 		if (rvn_spring_moving(spring, target)) {
@@ -94,6 +105,15 @@ float rvn_paint_spring_from(RPainter* painter, RSpring* spring, float target, RM
 float rvn_paint_spring(RPainter* painter, RSpring* spring, float target, RMotion motion) {
 	if (!spring->started) rvn_spring_set(spring, target);
 	return rvn_paint_spring_from(painter, spring, target, motion);
+}
+
+float rvn_paint_track(RPainter* painter, RSpring* spring, float target, RMotion motion, int by_pointer) {
+	if (by_pointer) {
+		/* snap to the pointer; stay in sync so a later keyboard move glides from here */
+		rvn_spring_set(spring, target);
+		return target;
+	}
+	return rvn_paint_spring(painter, spring, target, motion);
 }
 
 float Rdraw_spring(RPainter* painter, RSpring* spring, float target, RMotion motion) {

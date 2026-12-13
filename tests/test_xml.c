@@ -5,6 +5,16 @@
 #include "test.h"
 
 #include <stdlib.h>
+#include <sys/stat.h>
+#if defined(_WIN32)
+#include <direct.h>
+#define test_mkdir(path) _mkdir(path)
+#define test_rmdir(path) _rmdir(path)
+#else
+#include <unistd.h>
+#define test_mkdir(path) mkdir(path, 0755)
+#define test_rmdir(path) rmdir(path)
+#endif
 
 static int g_actions;
 static Rid g_sender;
@@ -585,6 +595,9 @@ static void test_documents(void) {
 	CHECK(error.line == 2 && error.column > 1 && strstr(error.message, "does not match") != NULL);
 	CHECK(Rxml_document_parse("<A/>", 4, &error) != R_INVALID_ID);
 	CHECK(error.line == 0 && error.message[0] == '\0');
+	/* a 0 byte: a mistake where it is (XML has no character 0; read on, it cut the text it was in) */
+	CHECK(Rxml_document_parse("<A>x\0y</A>", 10, &error) == R_INVALID_ID);
+	CHECK(error.line == 1 && error.column == 5 && strstr(error.message, "0 byte") != NULL);
 
 	/* building: the widgets and the nodes know each other */
 	{
@@ -707,7 +720,7 @@ static const char* schema_sample(const RXmlAttributeInfo* info, char* buffer, si
 		case R_XML_COLOR: return "#336699";
 		case R_XML_ACTION: return "test.action";
 		case R_XML_NUMBERS: return "1";
-		case R_XML_LIST: return "a|b";
+		case R_XML_LIST: return strcmp(info->name, "Presets") == 0 ? "Today|ThisMonth" : "a|b";
 		case R_XML_CHOICE: {
 			size_t length = strcspn(info->choices, "|");
 			if (length >= size) length = size - 1;
@@ -715,7 +728,13 @@ static const char* schema_sample(const RXmlAttributeInfo* info, char* buffer, si
 			buffer[length] = '\0';
 			return buffer;
 		}
-		default: return "x";
+		default:
+			/* texts with a form of their own */
+			if (strcmp(info->name, "Date") == 0 || strcmp(info->name, "Min") == 0 || strcmp(info->name, "Max") == 0) return "2026-11-03";
+			if (strcmp(info->name, "Time") == 0) return "09:30";
+			if (strcmp(info->name, "TimeZone") == 0) return "UTC";
+			if (strcmp(info->name, "Selection") == 0) return "2026-11-03/2026-11-10";
+			return "x";
 	}
 }
 
@@ -771,6 +790,8 @@ static void test_schema(void) {
 				continue;
 			}
 			value = schema_sample(&info, buffer, sizeof(buffer));
+			/* (the formats of the labels of a Plot and of the values of a Chart are printf formats of one number) */
+			if (strlen(info.name) >= 6 && strcmp(info.name + strlen(info.name) - 6, "Format") == 0 && (strcmp(name, "Plot") == 0 || strcmp(name, "Chart") == 0)) value = "%g";
 			/* (some take a share below 1, some two numbers, some four) */
 			if (!Rwidget_set_attribute(widget, info.name, value) &&
 				!(info.type == R_XML_NUMBER && Rwidget_set_attribute(widget, info.name, "0.5")) &&
@@ -800,17 +821,21 @@ static void test_schema(void) {
 
 	/* the window: its own attributes only, each accepted */
 	{
-		char xml[1024];
+		char xml[2048];
 		int length = snprintf(xml, sizeof(xml), "<Window");
 		Rid window;
 		int count = Rxml_get_attribute_count("Window");
-		CHECK(count >= 10 && count < 20);
+		CHECK(count >= 20 && count < 32);
 		for (index = 0; index < count; index++) {
+			int touch;
 			CHECK(Rxml_get_attribute_info("window", index, &info));
-			CHECK_STR(info.group, "Window");
+			/* its own attributes, then those of fingers, pens and trackpads */
+			touch = strcmp(info.group, "Touch") == 0;
+			CHECK(touch || strcmp(info.group, "Window") == 0);
+			CHECK(!touch || strncmp(info.name, "Touch.", 6) == 0 || strncmp(info.name, "Pen.", 4) == 0 || strncmp(info.name, "Trackpad.", 9) == 0);
 			if (info.type == R_XML_FILE) continue;
 			length += snprintf(xml + length, sizeof(xml) - (size_t)length, " %s=\"%s\"", info.name,
-				info.type == R_XML_NUMBER ? "300" : schema_sample(&info, buffer, sizeof(buffer)));
+				info.type == R_XML_NUMBER ? (touch ? "0.5" : "300") : schema_sample(&info, buffer, sizeof(buffer)));
 		}
 		snprintf(xml + length, sizeof(xml) - (size_t)length, "/>");
 		/* (an attribute it does not know would be reported, and fail the test) */
@@ -851,17 +876,445 @@ static void test_schema(void) {
 	Rxml_unregister_widget("SchemaCard");
 }
 
+/*
+ * A <Widget> declared again while it is being used: inside its own body, or
+ * declarations made inside a use (the list of declarations grows while it is
+ * read). What is being expanded stays alive until the expansion is over.
+ */
+static void test_declared_again_inside(void) {
+	const char* again =
+		"<VBox>"
+		"<Widget Name=\"Card\"><Border><VBox><Widget Name=\"Card\"><Label Text=\"again\"/></Widget><Label Name=\"inside\" Text=\"first\"/></VBox></Border></Widget>"
+		"<Card/><Card/><Card/>"
+		"</VBox>";
+	char grows[4096];
+	int length = 0, i;
+	Rid widget;
+	widget = Rwidget_create_from_xml(again, strlen(again));
+	CHECK(widget != R_INVALID_ID);
+	if (widget != R_INVALID_ID) {
+		CHECK(Rwidget_get_child_count(widget) == 3);
+		Rwidget_destroy(widget);
+	}
+	/* a body that declares twenty more: the array of declarations is reallocated during the use */
+	length += snprintf(grows + length, sizeof(grows) - (size_t)length, "<VBox><Widget Name=\"Grower\"><VBox>");
+	for (i = 0; i < 20; i++) length += snprintf(grows + length, sizeof(grows) - (size_t)length, "<Widget Name=\"Made%d\"><Label/></Widget>", i);
+	length += snprintf(grows + length, sizeof(grows) - (size_t)length, "<Label Text=\"grown\"/></VBox></Widget><Grower/><Grower/><Made3/></VBox>");
+	widget = Rwidget_create_from_xml(grows, (size_t)length);
+	CHECK(widget != R_INVALID_ID);
+	if (widget != R_INVALID_ID) Rwidget_destroy(widget);
+	for (i = 0; i < 20; i++) {
+		char name[32];
+		snprintf(name, sizeof(name), "Made%d", i);
+		Rxml_unregister_widget(name);
+	}
+	Rxml_unregister_widget("Grower");
+	Rxml_unregister_widget("Card");
+}
+
+/* The actions Raven knows by itself: an interface that works with no C. */
+static int g_unbound_count;
+static void on_unbound(Rid sender, const char* action, void* user_data) {
+	(void)sender;
+	(void)action;
+	(void)user_data;
+	g_unbound_count++;
+}
+static void on_bound_hide(Rid sender, const char* action, void* user_data) {
+	(void)sender;
+	(void)action;
+	(*(int*)user_data)++;
+}
+
+static void test_builtin_actions(void) {
+	static const char xml[] =
+		"<Window Width=\"300\" Height=\"200\">"
+		"  <VBox>"
+		"    <Button Name=\"go\" Text=\"Go\" OnClicked=\"page:pages=+1\"/>"
+		"    <Label Name=\"details\" Text=\"Details\"/>"
+		"    <TextInput Name=\"field\"/>"
+		"    <Switcher Name=\"pages\"><Label Text=\"One\"/><Label Text=\"Two\"/><Label Text=\"Three\"/></Switcher>"
+		"    <ComboBox Name=\"choice\" Items=\"a|b|c\" Selected=\"0\"/>"
+		"  </VBox>"
+		"</Window>";
+	Rid window = Rwindow_create_from_xml(xml, sizeof(xml) - 1);
+	Rid go, details, pages, choice, field;
+	int bound = 0;
+	CHECK(Rwindow_is_valid(window));
+	if (!Rwindow_is_valid(window)) return;
+	go = Rwidget_find(window, "go");
+	details = Rwidget_find(window, "details");
+	pages = Rwidget_find(window, "pages");
+	choice = Rwidget_find(window, "choice");
+	field = Rwidget_find(window, "field");
+	g_unbound_count = 0;
+	Raction_set_default_handler(on_unbound, NULL);
+
+	/* the names */
+	CHECK(Raction_is_builtin("app.quit"));
+	CHECK(Raction_is_builtin("show:details"));
+	CHECK(Raction_is_builtin("page:pages=2"));
+	CHECK(!Raction_is_builtin("show:"));
+	CHECK(!Raction_is_builtin("file.save"));
+
+	/* widgets of the window of the sender, by their names */
+	Raction_fire("hide:details", go);
+	CHECK(Rwidget_get_visibility(details) == R_COLLAPSED);
+	Raction_fire("toggle:details", go);
+	CHECK(Rwidget_get_visibility(details) == R_VISIBLE);
+	Raction_fire("disable:field", go);
+	CHECK(!Rwidget_is_enabled(field));
+	Raction_fire("enable:field", go);
+	CHECK(Rwidget_is_enabled(field));
+	Raction_fire("page:pages=2", go);
+	CHECK(Rswitcher_get_index(pages) == 2);
+	Raction_fire("page:pages=+1", go);
+	CHECK(Rswitcher_get_index(pages) == 0);
+	Raction_fire("page:pages=-1", go);
+	CHECK(Rswitcher_get_index(pages) == 2);
+	Raction_fire("page:choice=1", window);
+	CHECK(Rcombo_box_get_selected(choice) == 1);
+	/* a name that is no widget does nothing, and is not passed on */
+	Raction_fire("show:nothing", go);
+	CHECK(g_unbound_count == 0);
+	/* the look */
+	Raction_fire("theme.light", go);
+	CHECK(Rlook_get() == R_LOOK_RAVEN_LIGHT);
+	Raction_fire("theme.toggle", go);
+	CHECK(Rlook_get() == R_LOOK_RAVEN_DARK);
+	/* the clipboard */
+	Raction_fire("copy:Hello", go);
+	CHECK_STR(Rclipboard_get_text(), "Hello");
+
+	/* a function bound to the name wins */
+	Raction_bind("hide:details", on_bound_hide, &bound);
+	Raction_fire("hide:details", go);
+	CHECK(bound == 1 && Rwidget_get_visibility(details) == R_VISIBLE);
+	Raction_unbind("hide:details");
+	/* other names go to the default handler */
+	Raction_fire("test.not_bound", go);
+	CHECK(g_unbound_count == 1);
+	/* turned off: they all go to the default handler */
+	Raction_set_builtins(R_FALSE);
+	Raction_fire("hide:details", go);
+	CHECK(Rwidget_get_visibility(details) == R_VISIBLE && g_unbound_count == 2);
+	Raction_set_builtins(R_TRUE);
+	/* window.close closes the window of the widget */
+	Raction_fire("window.close", go);
+	Rdraw_frame();
+	CHECK(!Rwindow_is_valid(window));
+	Raction_set_default_handler(NULL, NULL);
+}
+
+/* <Window Theme> and Rwindow_set_theme: the theme of that window only, never the one of the application. */
+static void test_window_theme(void) {
+	static const char xml[] =
+		"<Window Title=\"Dark one\" Width=\"300\" Height=\"200\" Theme=\"RavenDark\">\n"
+		"  <VBox><Label Name=\"label\" Text=\"a\"/><Button Name=\"own\" Text=\"b\" Theme=\"WindowsLight\"/></VBox>\n"
+		"</Window>\n";
+	static const char plain[] = "<Window Title=\"Plain\" Width=\"300\" Height=\"200\"><Label Name=\"label\" Text=\"c\"/></Window>";
+	char app[64], initial[64];
+	Rid dark, other, label, own, other_label, moved;
+	float r1, g1, b1, a1, r2, g2, b2, a2;
+	snprintf(initial, sizeof(initial), "%s", Rtheme_get_name());
+	CHECK(Rtheme_use("RavenLight"));
+	snprintf(app, sizeof(app), "%s", Rtheme_get_name());
+	dark = Rwindow_create_from_xml(xml, strlen(xml));
+	other = Rwindow_create_from_xml(plain, strlen(plain));
+	CHECK(dark != R_INVALID_ID && other != R_INVALID_ID);
+	label = Rwidget_find(dark, "label");
+	own = Rwidget_find(dark, "own");
+	other_label = Rwidget_find(other, "label");
+	Rdraw_frame();
+	/* the application keeps its theme */
+	CHECK_STR(Rtheme_get_name(), app);
+	CHECK(Rwindow_has_own_theme(dark));
+	CHECK(!Rwindow_has_own_theme(other));
+	CHECK_STR(Rwindow_get_theme(dark), "RavenDark");
+	CHECK_STR(Rwindow_get_theme(other), app);
+	CHECK_STR(Rwidget_get_theme(label), "RavenDark");
+	CHECK_STR(Rwidget_get_theme(own), "WindowsLight");
+	CHECK_STR(Rwidget_get_theme(other_label), app);
+	/* drawn with it: the text of the dark window is light, the one of the other dark */
+	Rwidget_get_color(label, R_COLOR_TEXT, &r1, &g1, &b1, &a1);
+	Rwidget_get_color(other_label, R_COLOR_TEXT, &r2, &g2, &b2, &a2);
+	CHECK(r1 + g1 + b1 > r2 + g2 + b2 + 0.5f);
+	/* a widget put in the window wears its theme, and the one of the next window when it moves */
+	moved = Rwidget_create(R_WIDGET_LABEL);
+	Rwindow_set_content(dark, moved);
+	CHECK_STR(Rwidget_get_theme(moved), "RavenDark");
+	/* the application changes its theme: the window keeps its own */
+	CHECK(Rtheme_use("WindowsLight"));
+	CHECK_STR(Rwindow_get_theme(dark), "RavenDark");
+	CHECK_STR(Rwidget_get_theme(moved), "RavenDark");
+	/* NULL: the theme of the application again */
+	CHECK(Rwindow_set_theme(dark, NULL));
+	CHECK(!Rwindow_has_own_theme(dark));
+	CHECK_STR(Rwidget_get_theme(moved), Rtheme_get_name());
+	CHECK(Rwindow_set_theme(dark, "GnomeDark"));
+	CHECK_STR(Rwidget_get_theme(moved), "GnomeDark");
+	EXPECT_ERRORS_BEGIN();
+	CHECK(!Rwindow_set_theme(dark, "NoSuchTheme"));
+	EXPECT_ERRORS_END(1);
+	CHECK_STR(Rwindow_get_theme(dark), "GnomeDark");
+	Rdraw_frame();
+	Rwindow_destroy(dark);
+	Rwindow_destroy(other);
+	if (initial[0]) Rtheme_use(initial);
+}
+
+/* ---------------------------------------------------------------------------
+ *  Where files are looked for, and what is loaded without being registered
+ * ------------------------------------------------------------------------- */
+
+static const char* test_temp_folder(void) {
+	const char* temp = getenv("TMPDIR") ? getenv("TMPDIR") : (getenv("TEMP") ? getenv("TEMP") : "/tmp");
+	return temp;
+}
+
+/* Writes `text` into `root`/`name` (the folders of `name` are made). */
+static void put_file(const char* root, const char* name, const char* text) {
+	char path[600];
+	size_t i;
+	snprintf(path, sizeof(path), "%s/%s", root, name);
+	for (i = strlen(root) + 1; path[i]; i++) {
+		if (path[i] != '/') continue;
+		path[i] = 0;
+		test_mkdir(path);
+		path[i] = '/';
+	}
+	CHECK(Rfile_write(path, text, strlen(text)));
+}
+
+static void drop_file(const char* root, const char* name) {
+	char path[600];
+	snprintf(path, sizeof(path), "%s/%s", root, name);
+	remove(path);
+}
+
+static void drop_folder(const char* root, const char* name) {
+	char path[600];
+	if (name) snprintf(path, sizeof(path), "%s/%s", root, name);
+	else snprintf(path, sizeof(path), "%s", root);
+	test_rmdir(path);
+}
+
+static void set_path_variable(const char* value) {
+#if defined(_WIN32)
+	_putenv_s("PATH", value ? value : "");
+#else
+	if (value) setenv("PATH", value, 1);
+	else unsetenv("PATH");
+#endif
+}
+
+static void test_search_paths(void) {
+	char root[512], app[600], other[600], main_path[700], quiet_path[700];
+	Rid widget;
+
+	snprintf(root, sizeof(root), "%s/raven_test_search", test_temp_folder());
+	test_mkdir(root);
+	snprintf(app, sizeof(app), "%s/app", root);
+	snprintf(other, sizeof(other), "%s/other", root);
+	snprintf(main_path, sizeof(main_path), "%s/main.xml", app);
+	snprintf(quiet_path, sizeof(quiet_path), "%s/quiet.xml", other);
+
+	/* a document, what it includes deep below it, and tables and declarations it never names */
+	put_file(root, "app/main.xml",
+		"<VBox>"
+		"  <Include Source=\"part.xml\"/>"
+		"  <Include Source=\"twice.xml\"/>"
+		"  <SearchCard Name=\"card\" Title=\"hi\"/>"
+		"  <Label Name=\"hello\" Text=\"@search.hello\"/>"
+		"</VBox>");
+	put_file(root, "app/parts/deep/part.xml", "<Label Name=\"part\">from a subfolder</Label>");
+	put_file(root, "app/twice.xml", "<Label Name=\"twice\">next to the document</Label>");
+	put_file(root, "app/parts/twice.xml", "<Label Name=\"twice\">in a subfolder</Label>");
+	put_file(root, "app/ui/library.xml",
+		"<?xml version=\"1.0\"?>\n<!-- found, not named -->\n"
+		"<Widgets><Widget Name=\"SearchCard\" Title=\"\"><Label Text=\"card {Title}\"/></Widget></Widgets>");
+	/* the same key twice: the table closest to the document wins */
+	put_file(root, "app/lang/strings.csv", "key,en,fr\nsearch.hello,Hello (subfolder),Bonjour\nsearch.only,Only here,Seulement\n");
+	put_file(root, "app/strings.csv", "# comment\nkey,en,fr\nsearch.hello,Hello,Bonjour\n");
+	/* not a table, not declarations: left alone */
+	put_file(root, "app/data.csv", "name,value\nsearch.data,1\n");
+	put_file(root, "app/window.xml", "<Window Title=\"not a library\"><SearchNever/></Window>");
+	/* hidden folders are not looked into */
+	put_file(root, "app/.hidden/secret.csv", "key,en\nsearch.secret,secret\n");
+
+	widget = Rwidget_create_from_xml_file(main_path);
+	CHECK(widget != R_INVALID_ID);
+	if (widget != R_INVALID_ID) {
+		CHECK_STR(label_of(widget, "part"), "from a subfolder");
+		CHECK_STR(label_of(widget, "twice"), "next to the document");
+		CHECK_STR(label_of(widget, "hello"), "Hello");
+		CHECK(Rwidget_get_child_count(widget) == 4);
+		Rwidget_destroy(widget);
+	}
+	CHECK(Rxml_is_widget_registered("SearchCard"));
+	CHECK_STR(Rtr("search.only"), "Only here");
+	CHECK_STR(Rtr("search.data"), "search.data");
+	CHECK_STR(Rtr("search.secret"), "search.secret");
+	CHECK(!Rxml_is_widget_registered("SearchNever"));
+
+	/* while the document loads, Rxml_resolve_path looks the same way; outside, the base path */
+	CHECK(strstr(Rxml_resolve_path("part.xml"), "part.xml") != NULL);
+
+	/* a table added beside the file is taken the next time the file is loaded */
+	put_file(root, "app/more/added.csv", "key,en\nsearch.added,Added\n");
+	CHECK_STR(Rtr("search.added"), "search.added");
+	widget = Rwidget_create_from_xml_file(main_path);
+	CHECK(widget != R_INVALID_ID);
+	Rwidget_destroy(widget);
+	CHECK_STR(Rtr("search.added"), "Added");
+
+	/* the base path is looked into after the folder of the document */
+	put_file(root, "other/quiet.xml", "<VBox><Include Source=\"based.xml\"/></VBox>");
+	put_file(root, "base/based.xml", "<Label Name=\"based\">from the base path</Label>");
+	{
+		char base[600];
+		snprintf(base, sizeof(base), "%s/base", root);
+		Rxml_set_base_path(base);
+		widget = Rwidget_create_from_xml_file(quiet_path);
+		CHECK_STR(label_of(widget, "based"), "from the base path");
+		Rwidget_destroy(widget);
+		/* and first for a document given from memory */
+		widget = widget_from("<VBox><Include Source=\"based.xml\"/></VBox>");
+		CHECK_STR(label_of(widget, "based"), "from the base path");
+		Rwidget_destroy(widget);
+		Rxml_set_base_path(NULL);
+		put_file(root, "other/quiet.xml", "<Label>quiet</Label>");
+	}
+
+	/* the folders of PATH come last */
+	{
+		char* saved = getenv("PATH") ? strdup(getenv("PATH")) : NULL;
+		char path_value[1400];
+		put_file(root, "bin/from_path.xml", "<Label Name=\"path\">from PATH</Label>");
+#if defined(_WIN32)
+		snprintf(path_value, sizeof(path_value), "%s\\nowhere;%s\\bin;%s", root, root, saved ? saved : "");
+#else
+		snprintf(path_value, sizeof(path_value), "%s/nowhere:%s/bin:%s", root, root, saved ? saved : "");
+#endif
+		set_path_variable(path_value);
+		widget = widget_from("<VBox><Include Source=\"from_path.xml\"/></VBox>");
+		CHECK_STR(label_of(widget, "path"), "from PATH");
+		Rwidget_destroy(widget);
+		set_path_variable(saved);
+		free(saved);
+		EXPECT_ERRORS_BEGIN();
+		widget = widget_from("<VBox><Include Source=\"from_path.xml\"/></VBox>");
+		EXPECT_ERRORS_END(1);
+		Rwidget_destroy(widget);
+		drop_file(root, "bin/from_path.xml");
+		drop_folder(root, "bin");
+	}
+
+	/* a tag that names nothing is looked for as <Tag>.xml (here a file held in memory) */
+	{
+		static const char badge[] = "<Widget Name=\"SearchBadge\" Text=\"?\"><Label Text=\"badge {Text}\"/></Widget>";
+		CHECK(Rfile_register_memory("SearchBadge.xml", badge, strlen(badge), R_FALSE));
+		widget = widget_from("<SearchBadge Name=\"b\" Text=\"7\"/>");
+		CHECK(widget != R_INVALID_ID);
+		if (widget != R_INVALID_ID) CHECK_STR(Rlabel_get_text(widget), "badge 7");
+		Rwidget_destroy(widget);
+		CHECK(Rxml_is_widget_registered("SearchBadge"));
+		Rfile_unregister_memory("SearchBadge.xml");
+		Rxml_unregister_widget("SearchBadge");
+		/* still an error when no file has that name */
+		EXPECT_ERRORS_BEGIN();
+		CHECK(widget_from("<SearchNowhere/>") == R_INVALID_ID);
+		EXPECT_ERRORS_END(1);
+	}
+
+	/* turned off: only what is registered */
+	CHECK(Rxml_get_auto_load());
+	Rxml_set_auto_load(R_FALSE);
+	CHECK(!Rxml_get_auto_load());
+	put_file(root, "other/off.csv", "key,en\nsearch.off,Off\n");
+	widget = Rwidget_create_from_xml_file(quiet_path);
+	Rwidget_destroy(widget);
+	CHECK_STR(Rtr("search.off"), "search.off");
+	Rxml_set_auto_load(R_TRUE);
+	widget = Rwidget_create_from_xml_file(quiet_path);
+	Rwidget_destroy(widget);
+	CHECK_STR(Rtr("search.off"), "Off");
+
+	Rxml_unregister_widget("SearchCard");
+	drop_file(root, "app/main.xml");
+	drop_file(root, "app/parts/deep/part.xml");
+	drop_file(root, "app/twice.xml");
+	drop_file(root, "app/parts/twice.xml");
+	drop_file(root, "app/ui/library.xml");
+	drop_file(root, "app/lang/strings.csv");
+	drop_file(root, "app/strings.csv");
+	drop_file(root, "app/data.csv");
+	drop_file(root, "app/window.xml");
+	drop_file(root, "app/.hidden/secret.csv");
+	drop_file(root, "app/more/added.csv");
+	drop_file(root, "other/quiet.xml");
+	drop_file(root, "other/off.csv");
+	drop_file(root, "base/based.xml");
+	drop_folder(root, "app/parts/deep");
+	drop_folder(root, "app/parts");
+	drop_folder(root, "app/ui");
+	drop_folder(root, "app/lang");
+	drop_folder(root, "app/.hidden");
+	drop_folder(root, "app/more");
+	drop_folder(root, "app");
+	drop_folder(root, "other");
+	drop_folder(root, "base");
+	drop_folder(root, NULL);
+}
+
+/* A second session whose PATH holds a table and declarations: they are there before the first document. */
+static void test_auto_load_from_path(void) {
+	char root[512], path_value[1400];
+	char* saved = getenv("PATH") ? strdup(getenv("PATH")) : NULL;
+	Rid widget;
+	snprintf(root, sizeof(root), "%s/raven_test_search_path", test_temp_folder());
+	test_mkdir(root);
+	put_file(root, "tables.csv", "key,en\nsearch.path,From PATH\n");
+	put_file(root, "PathLibrary.xml", "<Widgets><Widget Name=\"SearchPathCard\"><Label Text=\"path card\"/></Widget></Widgets>");
+#if defined(_WIN32)
+	snprintf(path_value, sizeof(path_value), "%s;%s", root, saved ? saved : "");
+#else
+	snprintf(path_value, sizeof(path_value), "%s:%s", root, saved ? saved : "");
+#endif
+	set_path_variable(path_value);
+	if (!test_init(0)) {
+		CHECK(!"cannot initialize Raven again");
+	} else {
+		widget = widget_from("<SearchPathCard/>");
+		CHECK(widget != R_INVALID_ID);
+		if (widget != R_INVALID_ID) CHECK_STR(Rlabel_get_text(widget), "path card");
+		Rwidget_destroy(widget);
+		CHECK_STR(Rtr("search.path"), "From PATH");
+		Rshutdown();
+	}
+	set_path_variable(saved);
+	free(saved);
+	drop_file(root, "tables.csv");
+	drop_file(root, "PathLibrary.xml");
+	drop_folder(root, NULL);
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("cannot initialize Raven\n");
 		return 1;
 	}
 	RUN(test_window);
+	RUN(test_window_theme);
 	RUN(test_widget_fragment);
 	RUN(test_errors);
 	RUN(test_components);
+	RUN(test_declared_again_inside);
 	RUN(test_documents);
 	RUN(test_schema);
+	RUN(test_builtin_actions);
+	RUN(test_search_paths);
 	Rshutdown();
+	RUN(test_auto_load_from_path);
 	return test_report("test_xml");
 }

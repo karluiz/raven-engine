@@ -9,6 +9,11 @@
  *                     (Rlanguage_for_file), plus one declared here (INI)
  *   completion        a callback adds its own proposals to those of the editor
  *   markers           the lines that say TODO or FIXME are underlined
+ *   find and replace  the find bar of the editor (Ctrl+F, Ctrl+H), also in the
+ *                     Edit menu
+ *   several cursors   Alt+click, Ctrl+D, Ctrl+Shift+L (also in the Edit menu)
+ *   folding           markers beside the line numbers, Ctrl+Shift+[ and ],
+ *                     fold all / unfold all in the View menu
  *   file dialogs      the ones of the system (Rfile_dialog_open / save)
  *   message box       "discard the changes?" before losing them
  *   drag and drop     a file dropped on the window is opened
@@ -190,16 +195,22 @@ static void on_changed(Rid editor, void* user_data) {
  *  Files
  * ------------------------------------------------------------------------- */
 
+#ifndef __EMSCRIPTEN__
 static const RFileFilter g_filters[] = {
 	{ "Text and code", "*.txt;*.md;*.c;*.h;*.cpp;*.hpp;*.cs;*.java;*.js;*.ts;*.py;*.rs;*.html;*.css;*.xml;*.json;*.ini" },
 	{ "All files", "*" }
 };
+#endif
 
 /* R_TRUE when the text can be replaced: nothing to lose, or the user agreed to lose it. */
 static int can_discard(void) {
 	if (!app.modified) return R_TRUE;
+#ifdef __EMSCRIPTEN__
+	return EM_ASM_INT({ return window.confirm("The text has changes that were not saved. Discard them?"); });
+#else
 	return Rmessage_box(app.window, "Unsaved changes", "The text has changes that were not saved. Discard them?", R_MESSAGE_OK_CANCEL)
 		== R_MESSAGE_RESULT_OK;
+#endif
 }
 
 static void open_path(const char* path) {
@@ -221,9 +232,27 @@ static void open_path(const char* path) {
 	Rwidget_focus(app.editor);
 }
 
+#ifdef __EMSCRIPTEN__
+static void imported(int success, const char* path, void* user) {
+	(void)user;
+	if (success && can_discard()) open_path(path);
+}
+#endif
+
 static int save(int ask) {
 	const char* text;
-	if (ask || !app.path[0]) {
+	char target[sizeof(app.path)];
+	snprintf(target, sizeof(target), "%s", app.path);
+	if (ask || !target[0]) {
+#ifdef __EMSCRIPTEN__
+		char* chosen = (char*)EM_ASM_PTR({
+			const name = window.prompt('Save the text as', UTF8ToString($0));
+			return name ? stringToNewUTF8(name) : 0;
+		}, app.path[0] ? file_name(app.path) : "untitled.txt");
+		if (!chosen) return R_FALSE;
+		snprintf(target, sizeof(target), "/%s", file_name(chosen));
+		free(chosen);
+#else
 		RFileDialogDesc desc;
 		const char* chosen;
 		memset(&desc, 0, sizeof(desc));
@@ -235,13 +264,24 @@ static int save(int ask) {
 		desc.default_extension = "txt";
 		chosen = Rfile_dialog_save(&desc);
 		if (!chosen) return R_FALSE;
-		snprintf(app.path, sizeof(app.path), "%s", chosen);
-		set_language(Rlanguage_for_file(app.path));
+		snprintf(target, sizeof(target), "%s", chosen);
+#endif
 	}
 	text = Rtext_editor_get_text(app.editor);
-	if (!Rfile_write(app.path, text, (size_t)Rtext_editor_get_length(app.editor))) {
-		set_status("Cannot write %s", app.path);
+	if (!Rfile_write(target, text, (size_t)Rtext_editor_get_length(app.editor))) {
+		set_status("Cannot write %s", target);
 		return R_FALSE;
+	}
+#ifdef __EMSCRIPTEN__
+	if (!Rweb_download_file(target, file_name(target))) {
+		set_status("Cannot download %s", target);
+		return R_FALSE;
+	}
+#endif
+	/* only once it is written: a failed Save As leaves the text with the file it had */
+	if (strcmp(target, app.path) != 0) {
+		memcpy(app.path, target, sizeof(app.path));
+		set_language(Rlanguage_for_file(app.path));
 	}
 	app.modified = R_FALSE;
 	update_title();
@@ -262,6 +302,9 @@ static void action_file(Rid sender, const char* action, void* user_data) {
 		scan_notes(R_INVALID_ID, NULL);
 		set_status("%s", "New text.");
 	} else if (strcmp(action, "file.open") == 0) {
+#ifdef __EMSCRIPTEN__
+		Rweb_import_file("", imported, NULL);
+#else
 		RFileDialogDesc desc;
 		const char* chosen;
 		if (!can_discard()) return;
@@ -272,6 +315,7 @@ static void action_file(Rid sender, const char* action, void* user_data) {
 		desc.filter_count = 2;
 		chosen = Rfile_dialog_open(&desc);
 		if (chosen) open_path(chosen);
+#endif
 	} else if (strcmp(action, "file.save") == 0) {
 		save(R_FALSE);
 	} else if (strcmp(action, "file.save_as") == 0) {
@@ -319,12 +363,18 @@ static void action_edit(Rid sender, const char* action, void* user_data) {
 	else if (strcmp(action, "edit.redo") == 0) Rtext_editor_redo(app.editor);
 	else if (strcmp(action, "edit.select_all") == 0) Rtext_editor_select_all(app.editor);
 	else if (strcmp(action, "edit.complete") == 0) Rtext_editor_show_completions(app.editor);
+	else if (strcmp(action, "edit.find") == 0) Rtext_editor_show_find(app.editor, R_FALSE);
+	else if (strcmp(action, "edit.replace") == 0) Rtext_editor_show_find(app.editor, R_TRUE);
+	else if (strcmp(action, "edit.next_occurrence") == 0) Rtext_editor_add_next_occurrence(app.editor);
+	else if (strcmp(action, "edit.all_occurrences") == 0) Rtext_editor_select_all_occurrences(app.editor);
 }
 
 static void action_view(Rid sender, const char* action, void* user_data) {
 	(void)user_data;
 	if (strcmp(action, "view.numbers") == 0) Rtext_editor_set_line_numbers(app.editor, Rmenu_item_is_checked(sender));
 	else if (strcmp(action, "view.wrap") == 0) Rtext_editor_set_word_wrap(app.editor, Rmenu_item_is_checked(sender));
+	else if (strcmp(action, "view.fold_all") == 0) Rtext_editor_fold_all(app.editor);
+	else if (strcmp(action, "view.unfold_all") == 0) Rtext_editor_unfold_all(app.editor);
 	else if (strcmp(action, "view.dark") == 0) Rtheme_apply(R_THEME_DARK);
 	else if (strcmp(action, "view.light") == 0) Rtheme_apply(R_THEME_LIGHT);
 	else if (strcmp(action, "view.glass_dark") == 0) Rtheme_apply(R_THEME_GLASS_DARK);
@@ -353,8 +403,10 @@ static const char WELCOME[] =
 
 int main(int argc, char** argv) {
 	static const char* const file_actions[] = { "file.new", "file.open", "file.save", "file.save_as", "file.quit" };
-	static const char* const edit_actions[] = { "edit.undo", "edit.redo", "edit.select_all", "edit.complete" };
-	static const char* const view_actions[] = { "view.numbers", "view.wrap", "view.dark", "view.light", "view.glass_dark", "view.glass_light" };
+	static const char* const edit_actions[] = { "edit.undo", "edit.redo", "edit.select_all", "edit.complete", "edit.find", "edit.replace",
+		"edit.next_occurrence", "edit.all_occurrences" };
+	static const char* const view_actions[] = { "view.numbers", "view.wrap", "view.dark", "view.light", "view.glass_dark", "view.glass_light",
+		"view.fold_all", "view.unfold_all" };
 	size_t i;
 
 	if (!example_init("notepad")) return 1;
@@ -397,10 +449,6 @@ int main(int argc, char** argv) {
 	update_title();
 	Rwidget_focus(app.editor);
 
-	if (!example_automated(app.window)) {
-		while (Rwait_frame(-1.0)) {
-		}
-	}
-	Rshutdown();
+	example_run(app.window, NULL, NULL);
 	return 0;
 }

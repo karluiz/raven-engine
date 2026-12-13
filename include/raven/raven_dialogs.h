@@ -15,7 +15,9 @@
  * return when it is chosen. They show the dialog of the operating system
  * (Windows: the Explorer dialog; Linux: the one of the desktop, through
  * zenity or kdialog) and, where there is none, the file browser of Raven in a
- * dialog. R_FILE_DIALOG_RAVEN always uses the latter.
+ * dialog. R_FILE_DIALOG_RAVEN always uses the latter. They do not exist on
+ * iOS and Android (they return NULL): Rfile_open_async and the other
+ * asynchronous forms of raven_device.h work everywhere.
  *
  * The file browser is also a widget, R_WIDGET_FILE_BROWSER, to put in any
  * layout: a side panel showing a project folder, a custom "open" page...
@@ -31,6 +33,78 @@
 #define RAVEN_DIALOGS_H
 
 #include "raven_widget.h"
+
+/** How much a notification of the system asks for attention (Rnotification_show). */
+typedef enum RNotificationUrgency{
+	/** No sound; may only go to the list of notifications. */
+	R_NOTIFICATION_LOW = 0x04F0,
+	R_NOTIFICATION_NORMAL,
+	/** Stays until the user dismisses it, where the system allows it. */
+	R_NOTIFICATION_CRITICAL
+}RNotificationUrgency;
+
+/** What happened to a notification (Rnotification_set_callback). */
+typedef enum RNotificationEvent{
+	/** The user clicked the notification itself (not one of its buttons). */
+	R_NOTIFICATION_ACTIVATED = 0x0C20,
+	/** The user clicked one of its buttons: `action` is the id of that button. */
+	R_NOTIFICATION_ACTION_INVOKED,
+	/** It went away without being clicked: closed by the user, or its time ran out (where the system tells). */
+	R_NOTIFICATION_DISMISSED
+}RNotificationEvent;
+
+/** What the notifications of the system can do here (Rnotification_supports). */
+typedef enum RNotificationFeature{
+	/** Buttons (RNotificationDesc::actions). */
+	R_NOTIFICATION_FEATURE_ACTIONS   = (1 << 0),
+	/** A notification shown again with the same tag replaces the first one. */
+	R_NOTIFICATION_FEATURE_REPLACE   = (1 << 1),
+	/** Rnotification_close takes a notification away. */
+	R_NOTIFICATION_FEATURE_CLOSE     = (1 << 2),
+	/** An image beside the text (RNotificationDesc::icon). */
+	R_NOTIFICATION_FEATURE_ICON      = (1 << 3),
+	/** A click on the notification is reported (R_NOTIFICATION_ACTIVATED). */
+	R_NOTIFICATION_FEATURE_ACTIVATED = (1 << 4),
+	/** Its dismissal is reported (R_NOTIFICATION_DISMISSED). */
+	R_NOTIFICATION_FEATURE_DISMISSED = (1 << 5)
+}RNotificationFeature;
+
+/** A button of a notification. */
+typedef struct RNotificationAction {
+	/** Given back to the callback ("reply", "snooze"); not empty, and not "default". */
+	const char* id;
+	/** Shown to the user ("Reply"). */
+	const char* label;
+} RNotificationAction;
+
+/**
+ * A notification for Rnotification_show_desc. `size` must be
+ * sizeof(RNotificationDesc): the fields that later versions of Raven add
+ * come after the others, and a smaller size tells Raven they were not
+ * given. The other fields may be left to zero.
+ */
+typedef struct RNotificationDesc {
+	/** sizeof(RNotificationDesc). */
+	Ruint size;
+	/**
+	 * Names the notification: shown again with the same tag, it replaces the
+	 * one still shown instead of adding another; Rnotification_close takes it
+	 * away; the callback is given it. NULL or "": a tag of its own
+	 * ("raven.1", "raven.2"...).
+	 */
+	const char* tag;
+	const char* title;
+	const char* body;
+	/** 0: R_NOTIFICATION_NORMAL. */
+	RNotificationUrgency urgency;
+	/** An image file shown beside the text (PNG, JPEG, SVG...: what Raven reads), or NULL. */
+	const char* icon;
+	/** Up to 3 buttons, or NULL. */
+	const RNotificationAction* actions;
+	int action_count;
+	/** The window brought back when the notification is clicked. R_INVALID_ID: the main window (the first one opened). */
+	Rid window;
+} RNotificationDesc;
 
 /** A kind of file in a file dialog. */
 typedef struct RFileFilter {
@@ -120,6 +194,21 @@ extern "C" {
 	/** @brief Shows a dialog and waits until it closes. Returns its result. */
 	RAVEN_API int Rdialog_run(Rid window, Rid content);
 
+	/**
+	 * @brief Shows a widget as a popup over the window, its top-left corner at
+	 * x, y (window coordinates; moved to stay inside the window): a search box,
+	 * a palette, a picker. Unlike a dialog it does not block the window: a click
+	 * outside it, or Escape, closes it. The application keeps the content (it is
+	 * not deleted on close) and can open it again. `closed` (may be NULL) is
+	 * called when it closes, with the result given to Rpopup_close (0 when dismissed).
+	 * The content draws its own background (a Border with a Background...).
+	 */
+	RAVEN_API void Rpopup_open(Rid window, Rid content, float x, float y, RDialogClosedCallback closed, void* user_data);
+	/** @brief Closes the popup that contains a widget (the content or anything inside it). */
+	RAVEN_API void Rpopup_close(Rid widget, int result);
+	/** @return R_TRUE while the widget is shown as a popup. */
+	RAVEN_API int Rpopup_is_open(Rid content);
+
 	/** @return R_TRUE while a dialog is shown in the window. */
 	RAVEN_API int Rwindow_has_dialog(Rid window);
 
@@ -169,6 +258,9 @@ extern "C" {
 
 	/**
 	 * Whole files, with UTF-8 paths on every platform.
+	 * On Android and iOS, a relative path that names no file held in memory
+	 * and no file on disk is read from the app's package (the APK's assets/,
+	 * the bundle's resources), and so is every file Raven reads by its path.
 	 * @return Rfile_read: the content followed by a '\0', to release with
 	 * Rmemory_free; NULL when the file cannot be read. `size` may be NULL.
 	 */
@@ -225,6 +317,101 @@ extern "C" {
 	RAVEN_API void Rfile_browser_set_cancelled_callback(Rid browser, RFileBrowserCallback callback, void* user_data);
 	/** @brief Called when the selection changes; `path` is the entry under the cursor, or NULL. */
 	RAVEN_API void Rfile_browser_set_selection_changed_callback(Rid browser, RFileBrowserCallback callback, void* user_data);
+
+
+	/* ============================================================================
+	 *  NOTIFICATIONS OF THE SYSTEM
+	 *
+	 * Rnotification_show asks the system to show a notification outside of the
+	 * windows: Windows (a toast of the notification area), macOS (the
+	 * Notification Center, for an application in a bundle), Linux and the
+	 * BSDs (org.freedesktop.Notifications: GNOME, KDE, mako, dunst...). It is
+	 * named after the application (RInitDesc::app_name).
+	 *
+	 * Where the system shows nothing (no notification server, the null
+	 * platform, an executable outside of a bundle on macOS, notifications
+	 * the user turned off), the fallback given to Rnotification_set_fallback
+	 * is called instead, for instance to show the message in a Toast of the
+	 * main window. On macOS the first notification asks the user for the
+	 * permission: if the answer is no, that notification goes to the fallback
+	 * once the answer is given, after Rnotification_show returned R_TRUE.
+	 * ============================================================================ */
+
+	/** @return R_TRUE when the system took the notification. */
+	RAVEN_API int Rnotification_show(const char* title, const char* body, RNotificationUrgency urgency);
+	/**
+	 * @brief R_FALSE when the system shows no notifications here (Rnotification_show then always uses
+	 * the fallback): the null platform, no notification server on Linux, an executable outside of a
+	 * bundle on macOS.
+	 */
+	RAVEN_API int Rnotification_is_supported(void);
+	typedef void (*RNotificationFallback)(const char* title, const char* body, RNotificationUrgency urgency, void* user_data);
+	/** @brief Called with the notifications the system could not show; NULL: none. */
+	RAVEN_API void Rnotification_set_fallback(RNotificationFallback callback, void* user_data);
+	typedef void (*RNotificationClickedCallback)(void* user_data);
+	/**
+	 * @brief Called when the user clicks a notification of Rnotification_show
+	 * (on the UI thread), as R_NOTIFICATION_ACTIVATED of
+	 * Rnotification_set_callback, which also tells which one. NULL: none.
+	 */
+	RAVEN_API void Rnotification_set_clicked_callback(RNotificationClickedCallback callback, void* user_data);
+
+	/*
+	 * Tags, buttons, an icon, and what the user did with the notification.
+	 * The fallback toast (Rnotification_set_fallback_toast) shows the same
+	 * notification in a Toast of the application, with its buttons, when the
+	 * system shows none, and reports to the same callback: an application
+	 * behaves the same wherever its notifications are shown.
+	 *
+	 *     static const RNotificationAction actions[] = { { "reply", "Reply" }, { "later", "Later" } };
+	 *     RNotificationDesc desc = { sizeof(RNotificationDesc) };
+	 *     desc.tag = "chat-42";
+	 *     desc.title = "Ada";
+	 *     desc.body = "Are we still on for tonight?";
+	 *     desc.actions = actions;
+	 *     desc.action_count = 2;
+	 *     Rnotification_show_desc(&desc);
+	 *
+	 * What the systems do: macOS (inside a bundle) shows the buttons, the
+	 * icon (PNG, JPEG, GIF, HEIC) and reports every event. Linux and the BSDs
+	 * show the buttons where the notification server has them (GNOME, KDE,
+	 * dunst, mako...), the icon, and report every event. Windows shows a
+	 * balloon of the notification area: one at a time, no buttons, no icon
+	 * of its own; a click is reported. Rnotification_supports tells.
+	 */
+
+	/**
+	 * @brief Shows a notification described by `desc` (see RNotificationDesc).
+	 * @return R_TRUE when the system took it; R_FALSE when it went to the fallback (or nowhere).
+	 */
+	RAVEN_API int Rnotification_show_desc(const RNotificationDesc* desc);
+	/** @brief Takes away the notification of that tag, shown by the system or by the fallback toast. The callback is not called. */
+	RAVEN_API void Rnotification_close(const char* tag);
+	/**
+	 * @brief Called on the UI thread when the user clicks a notification or
+	 * one of its buttons, or dismisses it. `tag` names the notification,
+	 * `action` is the id of the button for R_NOTIFICATION_ACTION_INVOKED, else NULL.
+	 * NULL: none.
+	 */
+	typedef void (*RNotificationCallback)(const char* tag, RNotificationEvent event, const char* action, void* user_data);
+	RAVEN_API void Rnotification_set_callback(RNotificationCallback callback, void* user_data);
+	/**
+	 * @brief R_TRUE (the default): a click on a notification (not on one of
+	 * its buttons) brings its window back before the callback is called:
+	 * shown again if it was hidden or minimized, in front, with the keyboard.
+	 * R_FALSE: the application does what it wants in the callback.
+	 */
+	RAVEN_API void Rnotification_set_bring_to_front(int enabled);
+	/**
+	 * @brief A Toast that shows the notifications the system could not show,
+	 * with their title, icon and buttons; a click on one, or on a button, is
+	 * reported to Rnotification_set_callback as for the system's. Put it in
+	 * an Overlay (Queue="Stack" shows several at once). It takes the place
+	 * of the fallback callback (Rnotification_set_fallback). R_INVALID_ID: none.
+	 */
+	RAVEN_API void Rnotification_set_fallback_toast(Rid toast);
+	/** @brief Whether the notifications of the system have that feature here (R_FALSE where there are none). */
+	RAVEN_API int Rnotification_supports(RNotificationFeature feature);
 
 #ifdef __cplusplus
 } /* extern "C" */

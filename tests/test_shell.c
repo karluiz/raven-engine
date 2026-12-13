@@ -38,10 +38,11 @@ static void double_click_at(Rid window, float x, float y) {
 }
 
 static void test_header_bar(void) {
+	/* (the buttons on the right, as on Windows and Linux: the default side is that of the system, tested below) */
 	Rid window = window_from(
 		"<Window Title=\"Header\" Width=\"600\" Height=\"300\" CustomHeader=\"true\">"
 		"<VBox>"
-		"<HeaderBar Name=\"bar\">"
+		"<HeaderBar Name=\"bar\" ButtonSide=\"Right\">"
 		"<Button Name=\"open\" Text=\"Open\"/>"
 		"<Button Name=\"share\" Text=\"Share\" Slot.HAlign=\"Right\"/>"
 		"</HeaderBar>"
@@ -179,6 +180,28 @@ static void test_header_bar(void) {
 	test_click_at(window, 600.0f - 23.0f, h * 0.5f);
 	CHECK(g_close_asked == 2);
 	CHECK(!Rwindow_is_valid(window));
+}
+
+/* Without ButtonSide, the buttons are where the system has them: on the left on macOS, on the right elsewhere. */
+static void test_header_default_side(void) {
+	Rid window = window_from(
+		"<Window Title=\"Side\" Width=\"600\" Height=\"300\" CustomHeader=\"true\">"
+		"<VBox><HeaderBar Name=\"bar\"><Button Name=\"a\" Text=\"A\"/><Button Name=\"z\" Text=\"Z\" Slot.HAlign=\"Right\"/></HeaderBar>"
+		"<Label Slot.Fill=\"1\">Body</Label></VBox></Window>");
+	float x, y, w, h;
+
+	Rwidget_get_rect(Rwidget_find(window, "a"), &x, &y, &w, &h);
+#if defined(__APPLE__)
+	/* the lights (3 x 13, 8 apart, 14 from the edge) come first */
+	CHECK(x > 14.0f + 3 * 13.0f + 2 * 8.0f);
+	Rwidget_get_rect(Rwidget_find(window, "z"), &x, &y, &w, &h);
+	CHECK_NEAR(x + w, 600 - 8);
+#else
+	CHECK_NEAR(x, 8);
+	Rwidget_get_rect(Rwidget_find(window, "z"), &x, &y, &w, &h);
+	CHECK(x + w < 600 - 8 - 3 * 24.0f);
+#endif
+	Rwindow_destroy(window);
 }
 
 static void test_header_variants(void) {
@@ -840,19 +863,439 @@ static void test_island(void) {
 	Rwindow_destroy(window);
 }
 
+/* Picture in picture: the null platform has a work area of 1920 x 1080 pixels. */
+static void test_inspector(void) {
+	static const char xml[] =
+		"<Window Title=\"Editor\" Width=\"500\" Height=\"300\">"
+		"  <VBox Name=\"root\">"
+		"    <Label Text=\"Hello\"/>"
+		"    <Button Name=\"save\" Class=\"primary big\" Text=\"Save\"/>"
+		"  </VBox>"
+		"</Window>";
+	Rid window = Rwindow_create_from_xml(xml, strlen(xml));
+	Rid save = Rwidget_find(window, "save"), inspector, tree, props, pick, item;
+	int i;
+	Rbutton_set_clicked_callback(save, on_clicked, NULL);
+	Rdraw_frame();
+	CHECK(!Rwindow_is_inspector_shown(window));
+	CHECK(Rwindow_get_inspector(window) == R_INVALID_ID);
+
+	/* shown: a window of its own, with the tree of the widgets */
+	Rwindow_set_inspector(window, R_TRUE);
+	CHECK(Rwindow_is_inspector_shown(window));
+	inspector = Rwindow_get_inspector(window);
+	CHECK(Rwindow_is_valid(inspector));
+	/* (asking again changes nothing) */
+	Rwindow_set_inspector(window, R_TRUE);
+	CHECK(Rwindow_get_inspector(window) == inspector);
+	tree = Rwidget_find(Rwindow_get_content(inspector), "tree");
+	props = Rwidget_find(Rwindow_get_content(inspector), "props");
+	pick = Rwidget_find(Rwindow_get_content(inspector), "pick");
+	CHECK(Rtree_view_get_item_count(tree) == 1);
+	item = Rtree_view_get_item(tree, 0);
+	CHECK_STR(Rtree_item_get_text(item), "VBox  \"root\"");
+	CHECK(Rtree_item_get_child_count(item) == 2);
+	CHECK_STR(Rtree_item_get_text(Rtree_item_get_child(item, 1)), "Button  \"save\"  .primary  .big");
+
+	/* selecting the button in the tree tells what it is */
+	Rtree_view_set_selected_item(tree, Rtree_item_get_child(item, 1));
+	Rdraw_frame();
+	CHECK(strstr(Rlabel_get_text(props), "Type        Button") != NULL);
+	CHECK(strstr(Rlabel_get_text(props), "Classes     primary big") != NULL);
+	Rdraw_frame();
+
+	/* the tree follows the window */
+	Rwidget_add_child(Rwidget_find(window, "root"), Rwidget_create(R_WIDGET_SLIDER));
+	for (i = 0; i < 100 && Rtree_item_get_child_count(Rtree_view_get_item(tree, 0)) != 3; i++) {
+		Rdraw_frame();
+		Rwait_events(0.01);
+	}
+	CHECK(Rtree_item_get_child_count(Rtree_view_get_item(tree, 0)) == 3);
+	/* (the selection stays) */
+	CHECK(strstr(Rlabel_get_text(props), "Type        Button") != NULL);
+
+	/* Pick: the next click in the window selects, and does not reach the widget */
+	Rtree_view_set_selected_item(tree, R_INVALID_ID);
+	Rcheckbox_set_checked(pick, R_TRUE);
+	Rdraw_frame();
+	g_clicked = 0;
+	test_click(window, save);
+	CHECK(g_clicked == 0);
+	CHECK(!Rcheckbox_is_checked(pick));
+	CHECK(strstr(Rlabel_get_text(props), "Type        Button") != NULL);
+	CHECK_STR(Rtree_item_get_text(Rtree_view_get_selected_item(tree)), "Button  \"save\"  .primary  .big");
+	/* then the clicks go to the window again */
+	test_click(window, save);
+	CHECK(g_clicked == 1);
+
+	/* an inspector has no inspector */
+	EXPECT_ERRORS_BEGIN();
+	Rwindow_set_inspector(inspector, R_TRUE);
+	EXPECT_ERRORS_END(1);
+
+	/* hidden by the same function; then shown again, it goes with its window */
+	Rwindow_set_inspector(window, R_FALSE);
+	Rdraw_frame();
+	CHECK(!Rwindow_is_inspector_shown(window));
+	CHECK(!Rwindow_is_valid(inspector));
+	Rwindow_set_inspector(window, R_TRUE);
+	inspector = Rwindow_get_inspector(window);
+	Rdraw_frame();
+	Rwindow_destroy(window);
+	Rdraw_frame();
+	CHECK(!Rwindow_is_valid(inspector));
+	CHECK(!Rwindow_is_inspector_shown(window));
+}
+
+static void test_splash_screen(void) {
+	static const char xml[] =
+		"<Window Title=\"Loading\" Width=\"400\" Height=\"240\" IsSplashScreen=\"true\" Maximized=\"true\">"
+		"  <Label Text=\"Starting...\"/>"
+		"</Window>";
+	Rid splash = Rwindow_create_from_xml(xml, strlen(xml));
+	Rid plain = Rwindow_create("main", 640, 360, R_WINDOW_HIDDEN);
+	int x = 0, y = 0, width = 0, height = 0;
+	CHECK(splash != R_INVALID_ID);
+	CHECK(Rwindow_is_splash_screen(splash));
+	CHECK(!Rwindow_is_splash_screen(plain));
+	CHECK(!Rwindow_is_splash_screen(R_INVALID_ID));
+	/* centered before it shows, at its size (Maximized is cancelled) */
+	Rdraw_frame();
+	Rwindow_get_size(splash, &width, &height);
+	CHECK(width == 400 && height == 240);
+	Rwindow_get_position(splash, &x, &y);
+	CHECK(x == (1920 - 400) / 2 && y == (1080 - 240) / 2);
+	/* and again when its size changes */
+	Rwindow_set_size(splash, 600, 300);
+	Rwindow_get_position(splash, &x, &y);
+	CHECK(x == (1920 - 600) / 2 && y == (1080 - 300) / 2);
+	/* the usual swap: the main window first, then the splash goes */
+	Rwindow_show(plain);
+	Rwindow_destroy(splash);
+	Rdraw_frame();
+	CHECK(Ris_running());
+	Rwindow_destroy(plain);
+}
+
+/* Rwindow_focus: shows a window and gives it the keyboard where the system has such a request. */
+static void test_window_focus(void) {
+	Rid window = Rwindow_create("focus", 320, 200, R_WINDOW_HIDDEN);
+	CHECK(Rwindow_is_valid(window));
+	Rwindow_focus(window);
+	Rdraw_frame();
+	CHECK(Rwindow_is_valid(window) && Ris_running());
+	/* already shown: shown again in front, nothing else */
+	Rwindow_focus(window);
+	Rdraw_frame();
+	CHECK(Rwindow_is_valid(window));
+	EXPECT_ERRORS_BEGIN();
+	Rwindow_focus(R_INVALID_ID);
+	EXPECT_ERRORS_END(1);
+	Rwindow_destroy(window);
+	CHECK(!Rwindow_is_valid(window));
+}
+
+/* Rwindow_get_count / Rwindow_get_at: the windows of the application, in the order they were created. */
+static int g_list_count_in_click = -1;
+
+static void on_destroy_own_window(Rid button, void* user_data) {
+	Rid window = (Rid)(uintptr_t)user_data;
+	(void)button;
+	Rwindow_destroy(window);
+	/* destroyed while the click is dispatched: freed later, no longer listed now */
+	g_list_count_in_click = Rwindow_get_count();
+}
+
+static void test_window_list(void) {
+	static const char xml[] = "<Window Title=\"from xml\" Width=\"300\" Height=\"200\"><Label Text=\"Hi\"/></Window>";
+	Rid a, b, c, d, owned, nested, button, inspector;
+	/* none */
+	CHECK(Rwindow_get_count() == 0);
+	CHECK(Rwindow_get_at(0) == R_INVALID_ID);
+	CHECK(Rwindow_get_at(-1) == R_INVALID_ID);
+
+	/* several, hidden ones and the ones from XML included */
+	a = Rwindow_create("a", 320, 200, R_WINDOW_DEFAULT);
+	b = Rwindow_create("b", 320, 200, R_WINDOW_HIDDEN);
+	c = Rwindow_create_from_xml(xml, strlen(xml));
+	CHECK(Rwindow_get_count() == 3);
+	CHECK(Rwindow_get_at(0) == a);
+	CHECK(Rwindow_get_at(1) == b);
+	CHECK(Rwindow_get_at(2) == c);
+	/* out of range on both sides */
+	CHECK(Rwindow_get_at(3) == R_INVALID_ID);
+	CHECK(Rwindow_get_at(-1) == R_INVALID_ID);
+
+	/* one destroyed: the ones after it move down */
+	Rwindow_destroy(b);
+	CHECK(Rwindow_get_count() == 2);
+	CHECK(Rwindow_get_at(0) == a);
+	CHECK(Rwindow_get_at(1) == c);
+	CHECK(Rwindow_get_at(2) == R_INVALID_ID);
+	/* a new one comes last, even in the slot of the one destroyed */
+	d = Rwindow_create("d", 320, 200, R_WINDOW_HIDDEN);
+	CHECK(Rwindow_get_count() == 3);
+	CHECK(Rwindow_get_at(2) == d);
+	Rdraw_frame();
+
+	/* owned windows are listed, and go with their owner */
+	owned = Rwindow_create("owned", 200, 120, R_WINDOW_HIDDEN);
+	nested = Rwindow_create("nested", 200, 120, R_WINDOW_HIDDEN);
+	Rwindow_set_owner(owned, a);
+	Rwindow_set_owner(nested, owned);
+	CHECK(Rwindow_get_count() == 5);
+	CHECK(Rwindow_get_at(3) == owned && Rwindow_get_at(4) == nested);
+	Rwindow_destroy(a);
+	CHECK(Rwindow_get_count() == 2);
+	CHECK(Rwindow_get_at(0) == c);
+	CHECK(Rwindow_get_at(1) == d);
+
+	/* the window of an inspector belongs to its window: not listed */
+	Rwindow_set_inspector(c, R_TRUE);
+	inspector = Rwindow_get_inspector(c);
+	CHECK(Rwindow_is_valid(inspector));
+	CHECK(Rwindow_get_count() == 2);
+	CHECK(Rwindow_get_at(0) == c && Rwindow_get_at(1) == d);
+	Rwindow_set_inspector(c, R_FALSE);
+	Rdraw_frame();
+
+	/* a window destroyed from one of its callbacks is gone from the list at once */
+	button = Rbutton_create("Close");
+	Rbutton_set_clicked_callback(button, on_destroy_own_window, (void*)(uintptr_t)d);
+	Rwindow_set_content(d, button);
+	Rwindow_show(d);
+	Rdraw_frame();
+	test_click(d, button);
+	CHECK(g_list_count_in_click == 1);
+	CHECK(!Rwindow_is_valid(d));
+	CHECK(Rwindow_get_count() == 1);
+	CHECK(Rwindow_get_at(0) == c);
+	Rdraw_frame();
+
+	Rwindow_destroy(c);
+	CHECK(Rwindow_get_count() == 0);
+	CHECK(Rwindow_get_at(0) == R_INVALID_ID);
+	Rdraw_frame();
+}
+
+/* Owned windows: kept with their owner, destroyed with it (before it), no cycles. */
+static void test_window_owner(void) {
+	Rid main_window = Rwindow_create("main", 640, 360, R_WINDOW_DEFAULT);
+	Rid tool = Rwindow_create("tool", 320, 240, R_WINDOW_HIDDEN);
+	Rid nested = Rwindow_create("nested", 200, 120, R_WINDOW_HIDDEN);
+	Rid other = Rwindow_create("other", 200, 120, R_WINDOW_DEFAULT);
+	Rid content = Rwidget_create(R_WIDGET_LABEL);
+	CHECK(Rwindow_get_owner(tool) == R_INVALID_ID);
+	/* (the null window system keeps no owner: R_FALSE, but the owner is kept by Raven) */
+	Rwindow_set_owner(tool, main_window);
+	CHECK(Rwindow_get_owner(tool) == main_window);
+	Rwindow_set_owner(nested, tool);
+	CHECK(Rwindow_get_owner(nested) == tool);
+	Rwindow_set_content(tool, content);
+	/* no window owns itself, directly or not; nothing changes then */
+	EXPECT_ERRORS_BEGIN();
+	CHECK(!Rwindow_set_owner(main_window, nested));
+	CHECK(!Rwindow_set_owner(tool, tool));
+	CHECK(!Rwindow_set_owner(tool, R_INVALID_ID + 12345));
+	EXPECT_ERRORS_END(3);
+	CHECK(Rwindow_get_owner(main_window) == R_INVALID_ID);
+	CHECK(Rwindow_get_owner(tool) == main_window);
+	/* shown and hidden on its own */
+	Rwindow_show(tool);
+	Rdraw_frame();
+	Rwindow_hide(tool);
+	Rdraw_frame();
+	CHECK(Rwindow_is_valid(tool));
+	/* given back its independence, then owned again */
+	Rwindow_set_owner(other, main_window);
+	Rwindow_set_owner(other, R_INVALID_ID);
+	CHECK(Rwindow_get_owner(other) == R_INVALID_ID);
+	/* the owner goes: the windows it owns (and theirs) go first, with their content */
+	Rwindow_destroy(main_window);
+	CHECK(!Rwindow_is_valid(main_window));
+	CHECK(!Rwindow_is_valid(tool));
+	CHECK(!Rwindow_is_valid(nested));
+	CHECK(!Rwidget_is_valid(content));
+	CHECK(Rwindow_is_valid(other));
+	Rdraw_frame();
+	CHECK(Ris_running());
+	Rwindow_destroy(other);
+}
+
+static void test_picture_in_picture(void) {
+	static const char xml[] =
+		"<VBox Name=\"root\">"
+		"  <Label Name=\"video\" Text=\"a video\" Slot.Fill=\"1\"/>"
+		"  <Button Name=\"back\" Text=\"Back\" OnClicked=\"window.picture_in_picture\"/>"
+		"</VBox>";
+	Rid window = Rwindow_create("player", 640, 360, R_WINDOW_DEFAULT);
+	Rid root = Rwidget_create_from_xml(xml, strlen(xml));
+	int width = 0, height = 0, x = 0, y = 0;
+	Rwindow_set_content(window, root);
+	Rwindow_set_position(window, 100, 120);
+	Rdraw_frame();
+	CHECK(!Rwindow_is_picture_in_picture(window));
+
+	/* in: 320 wide with the proportions of the content, in the bottom right corner */
+	CHECK(Rwindow_set_picture_in_picture(window, R_TRUE));
+	Rdraw_frame();
+	CHECK(Rwindow_is_picture_in_picture(window));
+	Rwindow_get_size(window, &width, &height);
+	CHECK(width == 320 && height == 180);
+	Rwindow_get_position(window, &x, &y);
+	CHECK(x == 1920 - 320 - 16 && y == 1080 - 180 - 16);
+	/* asking again changes nothing */
+	CHECK(Rwindow_set_picture_in_picture(window, R_TRUE));
+
+	/* another size and corner, at once while in */
+	Rwindow_set_picture_in_picture_layout(window, 400, 0, R_PIP_TOP_LEFT);
+	Rdraw_frame();
+	Rwindow_get_size(window, &width, &height);
+	CHECK(width == 400 && height == 225);
+	Rwindow_get_position(window, &x, &y);
+	CHECK(x == 16 && y == 16);
+
+	/* the button of the content takes it out (built-in action): size and place come back */
+	test_click(window, Rwidget_find(root, "back"));
+	Rdraw_frame();
+	CHECK(!Rwindow_is_picture_in_picture(window));
+	Rwindow_get_size(window, &width, &height);
+	CHECK(width == 640 && height == 360);
+	Rwindow_get_position(window, &x, &y);
+	CHECK(x == 100 && y == 120);
+	CHECK(Rwindow_set_picture_in_picture(window, R_FALSE));
+
+	/* the layout is kept for the next time; an invalid corner is refused */
+	CHECK(Rwindow_set_picture_in_picture(window, R_TRUE));
+	Rdraw_frame();
+	Rwindow_get_size(window, &width, &height);
+	CHECK(width == 400 && height == 225);
+	EXPECT_ERRORS_BEGIN();
+	Rwindow_set_picture_in_picture_layout(window, 0, 0, (RPictureInPictureCorner)0);
+	EXPECT_ERRORS_END(1);
+	CHECK(Raction_is_builtin("window.picture_in_picture"));
+	Rwindow_destroy(window);
+}
+
+/* The taskbar and the Dock: the null platform takes everything, as a system that shows it all. */
+static void test_taskbar(void) {
+	static const RJumpTask tasks[2] = { { "New window", "--new-window", "Opens another window" }, { "Settings", "--settings", NULL } };
+	static const RJumpTask untitled[1] = { { "", "--x", NULL } };
+	Rid window = Rwindow_create("taskbar", 300, 200, R_WINDOW_DEFAULT);
+	Rid menu = Rwidget_create(R_WIDGET_MENU);
+	Rid bar = Rwidget_create(R_WIDGET_MENU_BAR);
+	Rid inside = Rmenu_add_menu(bar, "File");
+	Rmenu_add_item(menu, "New window");
+
+	CHECK(Rwindow_set_taskbar_progress(window, R_TASKBAR_PROGRESS_NORMAL, 0.4f));
+	CHECK(Rwindow_set_taskbar_progress(window, R_TASKBAR_PROGRESS_INDETERMINATE, 0.0f));
+	CHECK(Rwindow_set_taskbar_progress(window, R_TASKBAR_PROGRESS_NONE, 0.0f));
+	CHECK(Rwindow_request_attention(window, R_TRUE));
+	CHECK(Rtaskbar_set_badge("3"));
+	CHECK(Rtaskbar_set_badge(NULL));
+	CHECK(Rtaskbar_set_jump_list(tasks, 2));
+	CHECK(Rtaskbar_set_jump_list(NULL, 0));
+
+	/* the menu of the icon follows its Menu, and is forgotten with it */
+	CHECK(Rtaskbar_set_menu(menu));
+	Rmenu_add_item(menu, "Settings");
+	Rdraw_frame();
+	Rwidget_destroy(menu);
+	Rdraw_frame();
+	CHECK(Rtaskbar_set_menu(R_INVALID_ID));
+
+	EXPECT_ERRORS_BEGIN();
+	CHECK(!Rwindow_set_taskbar_progress(window, (RTaskbarProgress)0, 0.5f));
+	CHECK(!Rtaskbar_set_jump_list(untitled, 1));
+	CHECK(!Rtaskbar_set_jump_list(NULL, 2));
+	/* a menu of a bar is not the menu of the icon */
+	CHECK(!Rtaskbar_set_menu(inside));
+	CHECK(!Rtaskbar_set_menu(window));
+	EXPECT_ERRORS_END(5);
+	Rwidget_destroy(bar);
+	Rwindow_destroy(window);
+}
+
+/* Tray icons: handles, checks, a title beside the icon, where it is, and their menu that follows its Menu. */
+static void test_tray(void) {
+	static uint8_t pixels[16 * 16 * 4];
+	Rid tray, menu, bar, inside;
+	CHECK(Rtray_is_supported());
+	tray = Rtray_create();
+	CHECK(tray != R_INVALID_ID && Rtray_is_valid(tray));
+	Rtray_set_icon(tray, pixels, 16, 16);
+	Rtray_set_tooltip(tray, "Raven");
+	/* a text beside the icon, then the icon alone again */
+	Rtray_set_title(tray, "1:05");
+	Rdraw_frame();
+	Rtray_set_title(tray, NULL);
+	Rtray_set_title(tray, "");
+	/* where it is: a real rectangle, or R_FALSE and zeros where the system does not tell */
+	{
+		int x = -1, y = -1, width = -1, height = -1;
+		int known = Rtray_get_rect(tray, &x, &y, &width, &height);
+		if (known) CHECK(width > 0 && height > 0);
+		else CHECK(x == 0 && y == 0 && width == 0 && height == 0);
+		CHECK(Rtray_get_rect(tray, NULL, NULL, NULL, NULL) == known);
+	}
+	menu = Rwidget_create(R_WIDGET_MENU);
+	Rmenu_add_item(menu, "Show");
+	Rtray_set_menu(tray, menu);
+	Rmenu_add_item(menu, "Quit");
+	Rdraw_frame();
+	/* the menu deleted by the application: the icon has none any more */
+	Rwidget_destroy(menu);
+	Rdraw_frame();
+	Rtray_set_menu(tray, R_INVALID_ID);
+
+	bar = Rwidget_create(R_WIDGET_MENU_BAR);
+	inside = Rmenu_add_menu(bar, "File");
+	EXPECT_ERRORS_BEGIN();
+	Rtray_set_icon(tray, NULL, 16, 16);
+	Rtray_set_icon(tray, pixels, 0, 16);
+	Rtray_set_menu(tray, inside);
+	EXPECT_ERRORS_END(3);
+	Rwidget_destroy(bar);
+
+	Rtray_destroy(tray);
+	CHECK(!Rtray_is_valid(tray));
+	EXPECT_ERRORS_BEGIN();
+	Rtray_set_tooltip(tray, "gone");
+	Rtray_set_title(tray, "gone");
+	{
+		int x = -1, y = -1, width = -1, height = -1;
+		CHECK(!Rtray_get_rect(tray, &x, &y, &width, &height));
+		CHECK(x == 0 && y == 0 && width == 0 && height == 0);
+	}
+	EXPECT_ERRORS_END(3);
+	/* left at the end: Rshutdown takes it away */
+	tray = Rtray_create();
+	CHECK(Rtray_is_valid(tray));
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("test_shell: cannot initialize Raven\n");
 		return 1;
 	}
+	/* (first: it starts with no window) */
+	RUN(test_window_list);
 	RUN(test_header_bar);
 	RUN(test_header_tooltips);
+	RUN(test_header_default_side);
 	RUN(test_header_variants);
 	RUN(test_drop);
 	RUN(test_hit_test);
 	RUN(test_dock);
 	RUN(test_dock_animated);
 	RUN(test_island);
+	RUN(test_picture_in_picture);
+	RUN(test_splash_screen);
+	RUN(test_window_focus);
+	RUN(test_window_owner);
+	RUN(test_inspector);
+	RUN(test_taskbar);
+	RUN(test_tray);
 	Rshutdown();
 	return test_report("test_shell");
 }

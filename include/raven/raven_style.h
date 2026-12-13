@@ -1,23 +1,34 @@
 /**
  * Raven
- * raven_style.h : themes (colors, metrics, materials, styles, theme files).
+ * raven_style.h : looks and themes (colors, metrics, materials, styles,
+ * theme files).
  *
- * Every widget reads its colors and sizes from a theme. A value is looked for
- * in this order:
+ * A look is how every widget is drawn: the shapes of the controls, how they
+ * show their states, how they move, and the colors, sizes and font that go
+ * with them. Raven has its own looks (flat, glass, high contrast) and looks
+ * that imitate the platforms (Windows 11, macOS, GNOME); Rlook_set picks the
+ * one of the application.
+ *
+ * A theme is laid over the look: a file that changes colors, sizes and the
+ * styles of some widgets (see docs/THEMES.md). A theme file that names no
+ * look follows the look in use.
+ *
+ * Every widget reads its colors and sizes from its theme. A value is looked
+ * for in this order:
  *
  *   1. the widget itself   Rwidget_set_color, Rwidget_set_metric, Color.Accent="#f00"
  *   2. the styles          rules of the theme for a type of widget ("Button"),
- *                          for a class (Class="danger"), or for both
+ *                          for a class (Class="danger"), or for both; for a
+ *                          part of a widget ("Thumb") and its states ("Hovered")
  *   3. the theme           the theme of the application, or the one given to
  *                          an ancestor of the widget (Rwidget_set_theme,
  *                          Theme="Night"): a part of a window can have its own
  *
- * A theme is one of the four built-in ones, or a file (see docs/THEMES.md):
- *
- *   <Theme Name="Night" Base="GlassDark" Accent="#FF9F0A">
- *       <Colors Panel="#101018B0" Text="#FFF4E0"/>
- *       <Metrics CornerRadius="14" ControlHeight="34"/>
+ *   <Theme Name="Night" Accent="#FF9F0A">
+ *       <Colors Panel="#101018" Text="#FFF4E0"/>
+ *       <Metrics CornerRadius="6" ControlHeight="34"/>
  *       <Style Widget="Button" Class="danger" Accent="#FF453A"/>
+ *       <Style Widget="Slider" Part="Thumb" State="Hovered" Background="#FFB340"/>
  *   </Theme>
  */
 
@@ -27,6 +38,80 @@
 #include "raven_core.h"
 
 
+/**
+ * The looks. Each one comes dark and light.
+ *
+ * Raven's looks are the default; the ones of the platforms imitate them
+ * closely (their shapes, colors, sizes, states and motion), without using
+ * their widgets. The looks of the platforms are opaque, except macOS Glass
+ * (macOS 26), whose bars, menus and floating surfaces are glass as on the
+ * system; the glass materials themselves (Rtheme_set_material) belong to
+ * the glass looks of Raven.
+ */
+typedef enum RLook{
+	/** Raven, flat and dense, for tools. The look at start. */
+	R_LOOK_RAVEN_DARK = 0x00E0,
+	R_LOOK_RAVEN_LIGHT,
+	/**
+	 * Raven in glass: controls are capsules of translucent glass that refract
+	 * and blur what is behind them, catch the light on their rim and react
+	 * to the pointer with short animations. Windows get a soft colored
+	 * background unless they have their own (Rwindow_set_background,
+	 * Rwindow_set_clear_color).
+	 */
+	R_LOOK_RAVEN_GLASS_DARK,
+	R_LOOK_RAVEN_GLASS_LIGHT,
+	/**
+	 * High contrast, for low vision: pure black and white, yellow (or blue)
+	 * focus and selection, thick borders, larger text (raven_accessibility.h,
+	 * Raccessibility_set_high_contrast).
+	 */
+	R_LOOK_RAVEN_HIGH_CONTRAST_DARK,
+	R_LOOK_RAVEN_HIGH_CONTRAST_LIGHT,
+	/**
+	 * Windows 11 (Fluent): its controls, its colors, the accent color the
+	 * user chose (on Windows), the Segoe UI font when the system has it, and
+	 * motion without bounce.
+	 */
+	R_LOOK_WINDOWS_DARK,
+	R_LOOK_WINDOWS_LIGHT,
+	/**
+	 * macOS (Sequoia, Aqua): its controls, its colors, the accent color the
+	 * user chose (on macOS), the San Francisco font when the system has it,
+	 * no change under the pointer, and selections in the accent color.
+	 */
+	R_LOOK_MACOS_DARK,
+	R_LOOK_MACOS_LIGHT,
+	/**
+	 * GNOME (libadwaita), the desktop of most Linux distributions: flat
+	 * rounded controls, the accent and the font of the desktop (on Linux).
+	 */
+	R_LOOK_GNOME_DARK,
+	R_LOOK_GNOME_LIGHT,
+	/**
+	 * The look of the platform the application runs on: Windows on Windows,
+	 * macOS on macOS (macOS Glass from macOS 26 on), GNOME on Linux and the
+	 * other systems.
+	 */
+	R_LOOK_NATIVE_DARK,
+	R_LOOK_NATIVE_LIGHT,
+	/**
+	 * macOS 26 (Tahoe, Liquid Glass): the controls of macOS, larger and
+	 * rounder, and glass where the system puts it, on what floats above the
+	 * content: header bars and their buttons, menus, drop-down lists,
+	 * tooltips, sheets; the knobs of sliders and switches turn into a lens
+	 * of clear glass while they are held. The content itself (fields, lists,
+	 * text) stays opaque. The accent color and the font of the system, on
+	 * macOS.
+	 */
+	R_LOOK_MACOS_GLASS_DARK,
+	R_LOOK_MACOS_GLASS_LIGHT
+}RLook;
+
+/**
+ * @deprecated The built-in themes of Raven 0.2, now looks: R_THEME_DARK is
+ * R_LOOK_RAVEN_DARK and so on, and Rtheme_apply is Rlook_set.
+ */
 typedef enum RTheme{
 	/** Flat, dense themes for tools. */
 	R_THEME_DARK = 0x00E0,
@@ -131,6 +216,18 @@ typedef enum RColorRole{
 	R_COLOR_LINK,
 	/** Background of code in formatted text. */
 	R_COLOR_CODE,
+	/** The matches of a search in a text editor (usually see-through). */
+	R_COLOR_SEARCH_MATCH,
+	/** The selected match of a search in a text editor. */
+	R_COLOR_SEARCH_CURRENT,
+	/** Wavy underline of the misspelled words of a TextInput or a TextEditor (spell checking). */
+	R_COLOR_SPELLING,
+	/** Diff view: the background of an added line and of a removed line (see-through: the background shows). */
+	R_COLOR_DIFF_ADDED,
+	R_COLOR_DIFF_REMOVED,
+	/** Diff view: the words that changed inside an added line and inside a removed line, over the color of the line. */
+	R_COLOR_DIFF_ADDED_WORD,
+	R_COLOR_DIFF_REMOVED_WORD,
 	R_COLOR_LAST_
 }RColorRole;
 
@@ -181,16 +278,36 @@ typedef enum RMetric{
 extern "C" {
 #endif
 
+	/* -----------------------------------------------------------------------
+	 *  Looks
+	 * --------------------------------------------------------------------- */
+
 	/**
-	 * @brief Switches to a built-in theme: replaces every theme color and
-	 * metric. Colors and metrics changed with Rtheme_set_color and
-	 * Rtheme_set_metric are lost; per-widget overrides are kept.
+	 * @brief Changes the look of the application. The theme file in use, if
+	 * it names no look of its own, is laid again over the new one; colors
+	 * and metrics changed with Rtheme_set_... are lost; what was given to
+	 * widgets (Rwidget_set_color...) is kept.
+	 *
+	 *   Rlook_set(R_LOOK_NATIVE_LIGHT);   the look of the platform, light
+	 *
+	 * Theme files that name no look (no Look attribute) follow it too, so a
+	 * part of a window given one (Theme="paper.xml") changes with it.
 	 */
+	RAVEN_API void Rlook_set(RLook look);
+	/** @brief The look given to Rlook_set (R_LOOK_RAVEN_DARK at start). */
+	RAVEN_API RLook Rlook_get(void);
+
+	/** @deprecated Rlook_set: a built-in theme is a look of Raven. */
 	RAVEN_API void Rtheme_apply(RTheme theme);
 
 	RAVEN_API void Rtheme_set_color(RColorRole role, float r, float g, float b, float a);
 	RAVEN_API void Rtheme_get_color(RColorRole role, float* r, float* g, float* b, float* a);
 
+	/**
+	 * @brief Changes a size of the theme in use. It lasts until the look or
+	 * the theme is chosen again (Rlook_set, Rtheme_use), but not through a
+	 * switch between light and dark made by Rtheme_follow_system.
+	 */
 	RAVEN_API void Rtheme_set_metric(RMetric metric, float value);
 	RAVEN_API float Rtheme_get_metric(RMetric metric);
 
@@ -218,6 +335,21 @@ extern "C" {
 	 * use. Rtheme_apply and the theme files set it.
 	 */
 	RAVEN_API void Rtheme_set_dark(int dark);
+	/** @brief R_TRUE when the system is in dark mode, R_FALSE in light mode, -1 when the platform does not tell (desktop today). */
+	RAVEN_API int Rtheme_get_system_dark(void);
+	/**
+	 * @brief Follows the dark or light mode of the system with the Raven look
+	 * (R_LOOK_RAVEN_DARK / R_LOOK_RAVEN_LIGHT), now and when it changes.
+	 * Off by default. Does nothing where the platform does not tell (desktop today).
+	 *
+	 * A switch is Rlook_set, except that the sizes given with
+	 * Rtheme_set_metric stay. Colors and styles set with Rtheme_set_... are
+	 * those of one mode and are lost; to keep colors, sizes and styles of
+	 * the application through the switch, put them in a theme that names no
+	 * look (Rtheme_load_from_memory, then Rtheme_use): it is laid over the
+	 * new look.
+	 */
+	RAVEN_API void Rtheme_follow_system(int enabled);
 	RAVEN_API int Rtheme_is_dark(void);
 
 	/**
@@ -268,8 +400,10 @@ extern "C" {
 	RAVEN_API const char* Rtheme_load_from_memory(const char* xml, size_t size);
 
 	/**
-	 * @brief Makes a named theme the theme of the application: "Dark",
-	 * "Light", "GlassDark", "GlassLight", or a theme given by Rtheme_load.
+	 * @brief Makes a named theme the theme of the application: a theme
+	 * given by Rtheme_load (laid over the look in use when it names no
+	 * look), or the name of a look ("WindowsLight", "RavenDark"; the old
+	 * "Dark", "Light", "GlassDark"... too), which is then Rlook_set.
 	 * Values changed with Rtheme_set_... are lost.
 	 * @return R_FALSE, after reporting an error, when no theme has that name.
 	 */

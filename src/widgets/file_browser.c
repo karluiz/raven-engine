@@ -957,6 +957,13 @@ static int rvn_file_browser_event(rvn_widget_t* widget, const REvent* event) {
 			return R_FALSE;
 		case R_EVENT_MOUSE_DOWN: {
 			int nav, column;
+			/* the side buttons of a mouse (and a swipe of three fingers on a trackpad) go back and forward */
+			if (event->button == R_MOUSE_X1 || event->button == R_MOUSE_X2) {
+				int which = event->button == R_MOUSE_X1 ? RVN_FB_BACK : RVN_FB_FORWARD;
+				if (!rvn_fb_nav_enabled(browser, which)) return R_FALSE;
+				rvn_fb_nav(widget, which);
+				return R_TRUE;
+			}
 			if (!own || event->button != R_MOUSE_LEFT) return R_FALSE;
 			nav = rvn_fb_nav_at(widget, event->local_x, event->local_y);
 			if (nav >= 0) {
@@ -1148,6 +1155,11 @@ static int rvn_file_browser_set_attribute(rvn_widget_t* widget, const char* name
 	return R_TRUE;
 }
 
+static int rvn_touch_file_browser_pan(rvn_widget_t* widget, float dx, float dy, int coasting) {
+	RVN_UNUSED(dx);
+	return rvn_scrollbar_pan(&((rvn_file_browser_t*)widget)->bar, -dy, coasting);
+}
+
 const rvn_widget_class_t rvn_class_file_browser = {
 	.type = R_WIDGET_FILE_BROWSER,
 	.name = "FileBrowser",
@@ -1159,6 +1171,7 @@ const rvn_widget_class_t rvn_class_file_browser = {
 	.arrange = rvn_file_browser_arrange,
 	.paint = rvn_file_browser_paint,
 	.event = rvn_file_browser_event,
+	.pan = rvn_touch_file_browser_pan,
 	.set_attribute = rvn_file_browser_set_attribute,
 	.child_active = rvn_file_browser_child_active
 };

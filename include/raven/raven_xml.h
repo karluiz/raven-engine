@@ -19,7 +19,9 @@
  *   - Tags and attribute names are not case sensitive.
  *   - Name="..." gives the widget a name for Rwidget_find.
  *   - OnClicked / OnChanged / OnCommitted / OnActivated="name" set the action
- *     of the widget (Raction_bind).
+ *     of the widget (Raction_bind). Some work with no C at all: "app.quit",
+ *     "window.close", "show:panel", "toggle:panel", "page:pages=+1",
+ *     "theme.toggle", "open:https://..." (Raction_set_builtins lists them).
  *
  *
  * NEW TAGS
@@ -142,38 +144,54 @@ extern "C" {
 	RAVEN_API Rid Rwidget_create_from_xml_file(const char* path);
 
 	/* -----------------------------------------------------------------------
-	 *  Compiled interfaces (ravenc)
+	 *  Where files are looked for
 	 *
-	 *  ravenc turns an .xmlc file into C: the elements become a table of
-	 *  RXmlCompiledNode, built by the functions below without reading any
-	 *  XML at run time. They give the same result as the same XML loaded
-	 *  with Rwindow_create_from_xml. Written by ravenc, rarely by hand.
+	 *  A relative path written in a document (Source="...", Font="...",
+	 *  <Include>, <Strings>, Theme="file.xml") is looked for, in this order:
+	 *    1. the folder of the document being loaded (the *FromXmlFile
+	 *       functions), then its subfolders, the closest first (8 levels at
+	 *       most; hidden folders and node_modules are skipped);
+	 *    2. the base path (Rxml_set_base_path);
+	 *    3. the current folder;
+	 *    4. the folders of the PATH environment variable, in their order.
+	 *  The first place that holds the file wins; a file of
+	 *  Rfile_register_memory counts, and on Android and iOS a file of the
+	 *  app's package (Rfile_read). An absolute path or a URL is used as it is.
+	 *  With a package, a relative folder (the folder of a document of the
+	 *  package, a relative base path, the current folder) is not listed: no
+	 *  search in its subfolders and no auto-loading from it.
+	 *
+	 *  Auto-loading, on by default, also takes from these places what a
+	 *  document may need before it is read, without any register call:
+	 *  - the translation tables: the *.csv files whose first column is
+	 *    "key" (as with Rlocale_load_csv);
+	 *  - the widget declarations: the *.xml files whose root is <Widgets>
+	 *    or <Widget> (as with Rxml_register_widgets_from_file).
+	 *  Those of PATH, of the current folder and of the base path are loaded
+	 *  before the first document; those of the folder of a file and of its
+	 *  subfolders before that file (again when it is reloaded, for the files
+	 *  added since). Each file is loaded once, in the order of the places
+	 *  from the last to the first, so that the closest one wins when two of
+	 *  them give the same key or the same widget. A tag that still names
+	 *  nothing, <Card/>, is then looked for as the file Card.xml.
+	 *  The register functions keep working as before, and load what they are
+	 *  given wherever it is.
 	 * --------------------------------------------------------------------- */
 
-	typedef struct RXmlCompiledNode {
-		/** Tag of the element ("VBox", "Button", "Item"...). */
-		const char* tag;
-		/** Its text content ("" when none). */
-		const char* text;
-		/** name, value, name, value... (attribute_count pairs). */
-		const char* const* attributes;
-		int attribute_count;
-		/** Index of the parent in the table, -1 for the root. The table lists a parent before its children, children in order. */
-		int parent;
-		/** Line in the source file, for the errors. */
-		int line;
-	} RXmlCompiledNode;
-
-	/** @brief Builds the window described by a compiled table whose root is <Window>. `source` names the file in the errors. */
-	RAVEN_API Rid Rwindow_create_from_compiled(const RXmlCompiledNode* nodes, int count, const char* source);
-	/** @brief Builds the widget tree described by a compiled table. */
-	RAVEN_API Rid Rwidget_create_from_compiled(const RXmlCompiledNode* nodes, int count, const char* source);
-
 	/**
-	 * @brief Folder used to resolve relative paths found in XML (Source="...",
-	 * Font="..."). The *FromXmlFile functions use the folder of the file.
+	 * @brief A folder looked into after the one of the document (see above),
+	 * and the first one for the documents given from memory. NULL or "": none.
 	 */
 	RAVEN_API void Rxml_set_base_path(const char* path);
+
+	/**
+	 * @brief Turns auto-loading on or off (see above). It is on by default;
+	 * the environment variable RAVEN_AUTO_LOAD=0 turns it off without
+	 * rebuilding. Turned off, the register functions are the only way in;
+	 * the places where paths are looked for stay the same.
+	 */
+	RAVEN_API void Rxml_set_auto_load(int enabled);
+	RAVEN_API int Rxml_get_auto_load(void);
 
 	/* -----------------------------------------------------------------------
 	 *  Live reload
@@ -194,9 +212,10 @@ extern "C" {
 	 * --------------------------------------------------------------------- */
 
 	/**
-	 * @brief Turns live reload on or off. It is on by default; the
-	 * environment variable RAVEN_LIVE_RELOAD=0 turns it off without
-	 * rebuilding. When off, files are never looked at again.
+	 * @brief Turns live reload on or off. It is on by default, except in
+	 * the browser (Emscripten), where watching files would keep the page
+	 * drawing; the environment variable RAVEN_LIVE_RELOAD=0 or 1 changes the
+	 * default without rebuilding. When off, files are never looked at again.
 	 */
 	RAVEN_API void Rxml_set_live_reload(int enabled);
 	RAVEN_API int Rxml_get_live_reload(void);
@@ -256,9 +275,12 @@ extern "C" {
 	RAVEN_API int Rxml_is_tag_registered(const char* tag);
 	/**
 	 * @brief The path of a file named in a document: as the attributes
-	 * Source of Raven read it, relative to the folder of the document being
-	 * loaded (while it loads), else to the base path. For the attributes of
-	 * the tags made by code that name files.
+	 * Source of Raven read it, looked for where files are looked for (see
+	 * Rxml_set_base_path): the folder of the document being loaded (while it
+	 * loads) and its subfolders, the base path, the current folder, PATH.
+	 * When no place holds it, the path it would have next to the document
+	 * (else in the base path). For the attributes of the tags made by code
+	 * that name files.
 	 * @return The path; valid until the next call.
 	 */
 	RAVEN_API const char* Rxml_resolve_path(const char* path);
@@ -322,7 +344,12 @@ extern "C" {
 	/** @return The place of a node among the children of its parent; 0 for the root. */
 	RAVEN_API int Rxml_node_get_index(Rid node);
 
-	/** @param index Where among the children; -1 for the end. */
+	/**
+	 * @param index Where among the children; -1 for the end.
+	 * @return The new node; R_INVALID_ID (R_ERROR_XML) when it would be nested
+	 *         deeper than a document can be: 256 levels under the root, as
+	 *         when a text is read. The same holds for the functions below.
+	 */
 	RAVEN_API Rid Rxml_node_add_child(Rid parent, const char* tag, int index);
 	RAVEN_API Rid Rxml_node_add_comment(Rid parent, const char* text, int index);
 	/**
@@ -336,7 +363,7 @@ extern "C" {
 	 * @brief Moves a node, with what it contains, under another parent of
 	 * the same document or elsewhere under its own.
 	 * @param index Where among the children of the new parent, counted once the node has left its place; -1 for the end.
-	 * @return R_FALSE when it cannot be done (the root, or a parent that is inside the node).
+	 * @return R_FALSE when it cannot be done (the root, a parent that is inside the node, or a place too deep).
 	 */
 	RAVEN_API int Rxml_node_move(Rid node, Rid new_parent, int index);
 	/** @brief Copies a node and what it contains, right after it. Returns the copy. */
