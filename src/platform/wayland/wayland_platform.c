@@ -376,6 +376,13 @@ static int rvn_wl_load_decor(void) {
 #define RVN_WL_MIME_TEXT_UTF8 1u
 #define RVN_WL_MIME_TEXT 2u
 #define RVN_WL_MIME_URI_LIST 4u
+#define RVN_WL_MIME_PNG 8u
+#define RVN_WL_MIME_JPEG 16u
+#define RVN_WL_MIME_BMP 32u
+#define RVN_WL_MIME_TGA 64u
+/* a picture can take longer to come than a text */
+#define RVN_WL_CLIPBOARD_IMAGE_TIMEOUT_MS 2000
+#define RVN_WL_CLIPBOARD_MAX_BYTES (32u * 1024u * 1024u)
 
 typedef struct rvn_wl_output_t {
 	struct wl_output* output;
@@ -579,6 +586,10 @@ static uint32_t rvn_wl_mime(const char* mime) {
 	if (strcmp(mime, "text/plain;charset=utf-8") == 0 || strcmp(mime, "UTF8_STRING") == 0) return RVN_WL_MIME_TEXT_UTF8;
 	if (strcmp(mime, "text/plain") == 0 || strcmp(mime, "TEXT") == 0 || strcmp(mime, "STRING") == 0) return RVN_WL_MIME_TEXT;
 	if (strcmp(mime, "text/uri-list") == 0) return RVN_WL_MIME_URI_LIST;
+	if (strcmp(mime, "image/png") == 0) return RVN_WL_MIME_PNG;
+	if (strcmp(mime, "image/jpeg") == 0) return RVN_WL_MIME_JPEG;
+	if (strcmp(mime, "image/bmp") == 0) return RVN_WL_MIME_BMP;
+	if (strcmp(mime, "image/tga") == 0 || strcmp(mime, "image/x-tga") == 0) return RVN_WL_MIME_TGA;
 	return 0;
 }
 
@@ -2493,6 +2504,48 @@ static char* rvn_wl_clipboard_get(void) {
 	return rvn_wl_offer_read(g_wl.selection, mime, RVN_WL_CLIPBOARD_TIMEOUT_MS, NULL);
 }
 
+/*
+ * One format of the clipboard, named by its MIME type. Text goes through
+ * clipboard_get; a picture is read from the selection when its offer has
+ * that type, up to RVN_WL_CLIPBOARD_MAX_BYTES. Our own selection is text only.
+ */
+static char* rvn_wl_clipboard_get_data(const char* mime, size_t* size) {
+	uint32_t bit;
+	char* data;
+	size_t length = 0;
+	if (size) *size = 0;
+	if (!mime || !mime[0] || g_wl.failed) return NULL;
+	if (strcmp(mime, "text/plain") == 0 || strncmp(mime, "text/plain;", 11) == 0) {
+		data = rvn_wl_clipboard_get();
+		if (data && !data[0]) {
+			rvn_free(data);
+			return NULL;
+		}
+		if (data && size) *size = strlen(data);
+		return data;
+	}
+	bit = rvn_wl_mime(mime);
+	if (!bit || g_wl.source || !g_wl.selection || !(rvn_wl_offer_mimes(g_wl.selection) & bit)) return NULL;
+	data = rvn_wl_offer_read(g_wl.selection, mime, RVN_WL_CLIPBOARD_IMAGE_TIMEOUT_MS, &length);
+	if (!data || length == 0 || length > RVN_WL_CLIPBOARD_MAX_BYTES) {
+		rvn_free(data);
+		return NULL;
+	}
+	if (size) *size = length;
+	return data;
+}
+
+static int rvn_wl_clipboard_has_data(const char* mime) {
+	uint32_t bit;
+	if (!mime || !mime[0] || g_wl.failed) return R_FALSE;
+	if (strcmp(mime, "text/plain") == 0 || strncmp(mime, "text/plain;", 11) == 0) {
+		if (g_wl.source) return g_wl.clipboard && g_wl.clipboard[0];
+		return g_wl.selection && (rvn_wl_offer_mimes(g_wl.selection) & (RVN_WL_MIME_TEXT_UTF8 | RVN_WL_MIME_TEXT)) != 0;
+	}
+	bit = rvn_wl_mime(mime);
+	return bit && !g_wl.source && g_wl.selection && (rvn_wl_offer_mimes(g_wl.selection) & bit) != 0;
+}
+
 /* ---------------------------------------------------------------------------
  *  Registry
  * ------------------------------------------------------------------------- */
@@ -3408,6 +3461,8 @@ const rvn_platform_t* rvn_platform_wayland(void) {
 		.clipboard_set = rvn_wl_clipboard_set,
 		.clipboard_set_html = rvn_wl_clipboard_set_html,
 		.clipboard_get = rvn_wl_clipboard_get,
+		.clipboard_has_data = rvn_wl_clipboard_has_data,
+		.clipboard_get_data = rvn_wl_clipboard_get_data,
 		.a11y_event = rvn_atspi_event,
 		.a11y_announce = rvn_atspi_announce,
 		.a11y_active = rvn_atspi_active,
