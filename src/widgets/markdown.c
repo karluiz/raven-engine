@@ -1195,6 +1195,7 @@ static rvn_md_box_t* rvn_md_add_box(rvn_md_t* md, int kind, float x, float y, fl
 	box->w = w;
 	box->h = h;
 	box->texture = R_INVALID_ID;
+	box->start = box->length = 0;
 	return box;
 }
 
@@ -1230,7 +1231,9 @@ static float rvn_md_end_line(rvn_md_layout_t* layout, uint32_t first, float x0, 
 		run->line_h = height;
 		if (run->flags & RVN_MD_CODE) {
 			/* the tile behind a piece of code */
-			rvn_md_add_box(md, RVN_MD_BOX_INLINE_CODE, run->x - 3.0f, y + leading * 0.5f - 1.0f, run->w + 6.0f, height - leading + 2.0f);
+			rvn_md_box_t* box = rvn_md_add_box(md, RVN_MD_BOX_INLINE_CODE, run->x - 3.0f, y + leading * 0.5f - 1.0f, run->w + 6.0f, height - leading + 2.0f);
+			box->start = run->start;
+			box->length = run->length;
 		}
 	}
 	layout->widest = rvn_maxf(layout->widest, x0 + pen + shift);
@@ -1752,6 +1755,48 @@ int rvn_md_code_at(const rvn_md_t* md, float x, float y) {
 		index++;
 	}
 	return -1;
+}
+
+int rvn_md_inline_code_at(const rvn_md_t* md, float x, float y) {
+	uint32_t i;
+	for (i = 0; i < md->box_count; i++) {
+		const rvn_md_box_t* box = &md->boxes[i];
+		if (box->kind != RVN_MD_BOX_INLINE_CODE) continue;
+		if (x >= box->x && x < box->x + box->w && y >= box->y && y < box->y + box->h) return (int)i;
+	}
+	return -1;
+}
+
+/* Two pieces of inline code are one span when only spaces lie between them (a span cut by wrapping). */
+static int rvn_md_code_joins(const rvn_md_t* md, const rvn_md_box_t* a, const rvn_md_box_t* b) {
+	uint32_t at;
+	if (b->start < a->start + a->length) return R_FALSE;
+	for (at = a->start + a->length; at < b->start; at++) if (md->text.data[at] != ' ') return R_FALSE;
+	return R_TRUE;
+}
+
+int rvn_md_inline_code(const rvn_md_t* md, int index, float* x, float* y, float* w, float* h, uint32_t* start, uint32_t* length) {
+	int first, last, i;
+	if (index < 0 || (uint32_t)index >= md->box_count || md->boxes[index].kind != RVN_MD_BOX_INLINE_CODE) return R_FALSE;
+	first = last = index;
+	for (i = index - 1; i >= 0; i--) {
+		if (md->boxes[i].kind != RVN_MD_BOX_INLINE_CODE) continue;
+		if (!rvn_md_code_joins(md, &md->boxes[i], &md->boxes[first])) break;
+		first = i;
+	}
+	for (i = index + 1; (uint32_t)i < md->box_count; i++) {
+		if (md->boxes[i].kind != RVN_MD_BOX_INLINE_CODE) continue;
+		if (!rvn_md_code_joins(md, &md->boxes[last], &md->boxes[i])) break;
+		last = i;
+	}
+	*x = md->boxes[index].x, *y = md->boxes[index].y, *w = md->boxes[index].w, *h = md->boxes[index].h;
+	*start = md->boxes[first].start;
+	*length = md->boxes[last].start + md->boxes[last].length - md->boxes[first].start;
+	return R_TRUE;
+}
+
+const char* rvn_md_text_at(const rvn_md_t* md, uint32_t start) {
+	return md->text.data + start;
 }
 
 int rvn_md_code_box(const rvn_md_t* md, int code, float* x, float* y, float* w, float* h, const char** text, int* length) {

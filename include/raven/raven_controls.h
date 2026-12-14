@@ -358,7 +358,9 @@ extern "C" {
 	 * @brief R_TRUE gives each code block of a Markdown label a Copy button:
 	 * it shows in the block's top right corner while the pointer is over the
 	 * block, copies the block's code (without the fences) and says Copied for
-	 * a moment. Default R_FALSE.
+	 * a moment. Inline code is copied by a click too: outlined under the
+	 * pointer, it copies its whole span and "Copied" shows over it. Default
+	 * R_FALSE.
 	 */
 	RAVEN_API void Rlabel_set_code_copy(Rid label, int enabled);
 	RAVEN_API void Rlabel_set_selectable(Rid label, int selectable);

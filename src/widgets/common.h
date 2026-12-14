@@ -423,6 +423,11 @@ void rvn_md_paint_inline(const rvn_widget_t* widget, RPainter* painter, Rid font
 int rvn_md_link_at(const rvn_md_t* md, float x, float y);
 /** The code block (counted among code blocks) at a point of the layout, or -1. */
 int rvn_md_code_at(const rvn_md_t* md, float x, float y);
+/** The inline code box at a point of the layout (its index among the boxes), or -1. */
+int rvn_md_inline_code_at(const rvn_md_t* md, float x, float y);
+/** An inline code box and the whole span it is part of (in the text, rvn_md_text_at). */
+int rvn_md_inline_code(const rvn_md_t* md, int index, float* x, float* y, float* w, float* h, uint32_t* start, uint32_t* length);
+const char* rvn_md_text_at(const rvn_md_t* md, uint32_t start);
 /** A code block's box in the layout and its code. R_FALSE when there is no such block. */
 int rvn_md_code_box(const rvn_md_t* md, int code, float* x, float* y, float* w, float* h, const char** text, int* length);
 /** Address of a link, or NULL. */

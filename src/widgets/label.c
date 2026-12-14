@@ -54,6 +54,8 @@ typedef struct rvn_label_t {
 	 * button went down, the one that says Copied, and the timer that ends it; -1 = none. */
 	int code_copy;
 	int hot_code, pressed_code, copied_code;
+	/* the same for inline code: its box (an index among the layout's boxes) */
+	int hot_inline, pressed_inline, copied_inline;
 	Rid copied_timer;
 } rvn_label_t;
 
@@ -66,6 +68,7 @@ static void rvn_label_init(rvn_widget_t* widget) {
 	label->hot_link = -1;
 	label->pressed_link = -1;
 	label->hot_code = label->pressed_code = label->copied_code = -1;
+	label->hot_inline = label->pressed_inline = label->copied_inline = -1;
 	label->copied_timer = R_INVALID_ID;
 }
 
@@ -103,6 +106,7 @@ static void rvn_label_forget(rvn_label_t* label) {
 	label->hot_link = -1;
 	label->pressed_link = -1;
 	label->hot_code = label->pressed_code = label->copied_code = -1;
+	label->hot_inline = label->pressed_inline = label->copied_inline = -1;
 	rvn_label_update_link_tip(label);
 	/* (the offsets were in the old text) */
 	label->anchor = label->caret = 0;
@@ -423,6 +427,34 @@ static void rvn_label_paint_code_button(rvn_label_t* label, RPainter* painter, i
 	rvn_paint_text_in(painter, label->font, size, rvn_rect(rect.x + (copied ? size * 1.2f : 0.0f), rect.y, rect.w - (copied ? size * 1.2f : 0.0f), rect.h), 0.5f, word, -1, ink);
 }
 
+/* Inline code under the pointer is outlined (a click copies it); once copied, "Copied" floats above it. */
+static void rvn_label_paint_inline_copy(rvn_label_t* label, RPainter* painter) {
+	rvn_widget_t* widget = &label->base;
+	float x, y, w, h, size, ox = rvn_label_md_x(label);
+	uint32_t start, length;
+	if (label->hot_inline >= 0 && label->hot_inline != label->copied_inline &&
+		rvn_md_inline_code(label->md, label->hot_inline, &x, &y, &w, &h, &start, &length)) {
+		rvn_paint_box(painter, rvn_rect(ox + x, y, w, h), 4.0f, 0, 1.0f, rvn_color_fade(rvn_widget_color(widget, R_COLOR_ACCENT), 0.45f));
+	}
+	if (label->copied_inline >= 0 && rvn_md_inline_code(label->md, label->copied_inline, &x, &y, &w, &h, &start, &length)) {
+		rvn_font_t* font = rvn_font_resolve(label->font);
+		rvn_color_t ink = rvn_widget_color(widget, R_COLOR_SUCCESS);
+		float pill_w, pill_h;
+		rvn_rect_t pill;
+		if (!font) return;
+		size = floorf(rvn_widget_font_size(widget, label->size) * 0.78f);
+		pill_h = ceilf(size * 1.8f);
+		pill_w = ceilf(rvn_text_width(font, size, "Copied", -1) + size * 2.6f);
+		pill = rvn_rect(ox + x + (w - pill_w) * 0.5f, y - pill_h - 3.0f, pill_w, pill_h);
+		/* (the first line has no room above: the pill goes below) */
+		if (pill.y < 0.0f) pill.y = y + h + 3.0f;
+		rvn_paint_box(painter, rvn_rect(ox + x, y, w, h), 4.0f, 0, 1.0f, rvn_color_fade(ink, 0.6f));
+		rvn_paint_box(painter, pill, 6.0f, rvn_widget_color(widget, R_COLOR_CONTROL), 1.0f, rvn_color_fade(rvn_widget_color(widget, R_COLOR_SEPARATOR), 0.6f));
+		rvn_paint_icon(painter, RVN_ICON_CHECK, pill.x + size * 0.95f, pill.y + pill.h * 0.5f, size * 0.85f, ink);
+		rvn_paint_text_in(painter, label->font, size, rvn_rect(pill.x + size * 1.2f, pill.y, pill.w - size * 1.2f, pill.h), 0.5f, "Copied", -1, ink);
+	}
+}
+
 static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_label_t* label = (rvn_label_t*)widget;
 	rvn_font_t* font = rvn_font_resolve(label->font);
@@ -461,6 +493,7 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 			if (label->copied_code >= 0) rvn_label_paint_code_button(label, painter, label->copied_code);
 			if (label->hot_code >= 0 && label->hot_code != label->copied_code) rvn_label_paint_code_button(label, painter, label->hot_code);
 		}
+		if (label->code_copy && painter->enabled) rvn_label_paint_inline_copy(label, painter);
 		if (clipped) rvn_paint_pop_clip(painter);
 		return;
 	}
@@ -621,6 +654,7 @@ static void rvn_label_copied_end(Rid timer, void* user_data) {
 	(void)timer;
 	if (!widget) return;
 	((rvn_label_t*)widget)->copied_code = -1;
+	((rvn_label_t*)widget)->copied_inline = -1;
 	((rvn_label_t*)widget)->copied_timer = R_INVALID_ID;
 	rvn_widget_invalidate_paint(widget);
 }
@@ -632,6 +666,60 @@ static int rvn_label_code_event(rvn_widget_t* widget, const REvent* event) {
 	const char* word;
 	int over = R_FALSE, code;
 	if (!label->code_copy || !label->markdown || !label->md) return R_FALSE;
+	/* inline code: a click copies the whole span */
+	{
+		const float mx = event->local_x - rvn_label_md_x(label);
+		int inline_code;
+		switch (event->type) {
+			case R_EVENT_MOUSE_MOVE:
+				inline_code = label->selecting ? -1 : rvn_md_inline_code_at(label->md, mx, event->local_y);
+				if (inline_code != label->hot_inline) {
+					label->hot_inline = inline_code;
+					rvn_widget_invalidate_paint(widget);
+				}
+				if (inline_code >= 0) {
+					widget->cursor = R_CURSOR_HAND;
+					return R_FALSE;
+				}
+				break;
+			case R_EVENT_MOUSE_LEAVE:
+				if (label->hot_inline >= 0) {
+					label->hot_inline = -1;
+					rvn_widget_invalidate_paint(widget);
+				}
+				break;
+			case R_EVENT_MOUSE_DOWN:
+				if (event->button != R_MOUSE_LEFT) break;
+				inline_code = rvn_md_inline_code_at(label->md, mx, event->local_y);
+				if (inline_code < 0) break;
+				label->pressed_inline = inline_code;
+				if (label->selectable) rvn_label_clear(label);
+				return R_TRUE;
+			case R_EVENT_MOUSE_UP:
+				if (event->button != R_MOUSE_LEFT || label->pressed_inline < 0) break;
+				inline_code = rvn_md_inline_code_at(label->md, mx, event->local_y);
+				if (inline_code == label->pressed_inline) {
+					float x, y, w, h;
+					uint32_t start, length;
+					if (rvn_md_inline_code(label->md, inline_code, &x, &y, &w, &h, &start, &length)) {
+						char* copy = (char*)rvn_alloc((size_t)length + 1);
+						memcpy(copy, rvn_md_text_at(label->md, start), (size_t)length);
+						copy[length] = '\0';
+						Rclipboard_set_text(copy);
+						rvn_free(copy);
+						label->copied_inline = inline_code;
+						label->copied_code = -1;
+						if (label->copied_timer != R_INVALID_ID) Rtimer_destroy(label->copied_timer);
+						label->copied_timer = Rtimer_create(1.6, R_FALSE, rvn_label_copied_end, (void*)(uintptr_t)widget->id);
+						rvn_widget_invalidate_paint(widget);
+					}
+				}
+				label->pressed_inline = -1;
+				return R_TRUE;
+			default:
+				break;
+		}
+	}
 	if (label->hot_code >= 0 && rvn_label_code_button(label, label->hot_code, &rect, &word)) {
 		over = event->local_x >= rect.x && event->local_x < rect.x + rect.w && event->local_y >= rect.y && event->local_y < rect.y + rect.h;
 	}
@@ -672,6 +760,7 @@ static int rvn_label_code_event(rvn_widget_t* widget, const REvent* event) {
 			}
 			/* it says Copied for a moment */
 			label->copied_code = code;
+			label->copied_inline = -1;
 			if (label->copied_timer != R_INVALID_ID) Rtimer_destroy(label->copied_timer);
 			label->copied_timer = Rtimer_create(1.6, R_FALSE, rvn_label_copied_end, (void*)(uintptr_t)widget->id);
 			rvn_widget_invalidate_paint(widget);
