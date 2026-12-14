@@ -1291,6 +1291,27 @@ Timeline_Item :: enum i32 {
 	Marker = 0x0463,
 }
 
+// How a node is drawn (Rnode_graph_set_node_form).
+Node_Form :: enum i32 {
+	// A card: a header with the title, rows of pins, the content below (the default).
+	Card = 0,
+	// A waypoint: a ring with the node's icon in it and the content under it, no
+	// card, no title, no pin labels. Its first input and first output sit on the
+	// left and right of the ring and show only while the pointer is on the node.
+	Waypoint = 1,
+}
+
+// The stroke of a waypoint's ring (Rnode_graph_set_node_ring).
+Node_Ring :: enum i32 {
+	Solid = 0,
+	// Short dashes: what is ahead.
+	Dashed = 1,
+	// Two arcs, open left and right: a docking ring.
+	Split = 2,
+	// Open at the top: something broke.
+	Broken = 3,
+}
+
 Block_Shape :: enum i32 {
 	// A step: snaps under another one, others snap under it.
 	Statement = 0x0700,

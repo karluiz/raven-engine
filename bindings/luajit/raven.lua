@@ -800,6 +800,16 @@ typedef enum RTimelineItem {
 	R_TIMELINE_KEY = 1122,
 	R_TIMELINE_MARKER = 1123,
 } RTimelineItem;
+typedef enum RNodeForm {
+	R_NODE_FORM_CARD = 0,
+	R_NODE_FORM_WAYPOINT = 1,
+} RNodeForm;
+typedef enum RNodeRing {
+	R_NODE_RING_SOLID = 0,
+	R_NODE_RING_DASHED = 1,
+	R_NODE_RING_SPLIT = 2,
+	R_NODE_RING_BROKEN = 3,
+} RNodeRing;
 typedef enum RBlockShape {
 	R_BLOCK_STATEMENT = 1792,
 	R_BLOCK_HAT = 1793,
@@ -1100,6 +1110,7 @@ typedef void (*RComboBoxChangedCallback)(Rid combo_box, int index, void* user_da
 typedef void (*RComboBoxTextCallback)(Rid combo_box, const char* text, void* user_data);
 typedef const char* (*RListItemTextCallback)(Rid list_view, int index, void* user_data);
 typedef int (*RListItemColorCallback)(Rid list_view, int index, float* r, float* g, float* b, float* a, void* user_data);
+typedef Rid (*RListItemIconCallback)(Rid list_view, int index, void* user_data);
 typedef void (*RListEventCallback)(Rid list_view, int index, void* user_data);
 typedef void (*RTreeEventCallback)(Rid tree_view, Rid item, void* user_data);
 typedef void (*RTreeContextCallback)(Rid tree_view, Rid item, float x, float y, void* user_data);
@@ -1573,6 +1584,8 @@ int Rget_vsync(void);
 float Rget_ui_scale(void);
 void Rset_animations_enabled(int enabled);
 int Rget_animations_enabled(void);
+void Rset_overlay_scrollbars(int enabled);
+int Rget_overlay_scrollbars(void);
 void Rset_animation_speed(float speed);
 float Rget_animation_speed(void);
 void Rset_animation_time_step(double seconds);
@@ -1800,6 +1813,7 @@ void Rfont_destroy(Rid font);
 int Rfont_is_valid(Rid font);
 Rid Rfont_get_default(void);
 Rid Rfont_get_monospace(void);
+void Rfont_set_monospace(Rid font);
 void Rfont_set_fallback(Rid font, Rid fallback);
 void Rfont_set_variant(Rid font, RFontStyle style, Rid variant);
 Rid Rfont_get_variant(Rid font, RFontStyle style);
@@ -1977,6 +1991,7 @@ void Rlabel_set_font(Rid label, Rid font);
 void Rlabel_set_text_size(Rid label, float size);
 void Rlabel_set_text_align(Rid label, RTextAlign align);
 void Rlabel_set_wrap(Rid label, int wrap);
+void Rlabel_set_ellipsis(Rid label, int ellipsis);
 void Rlabel_set_color(Rid label, float r, float g, float b, float a);
 void Rlabel_set_markdown(Rid label, int enabled);
 int Rlabel_get_markdown(Rid label);
@@ -1984,6 +1999,7 @@ void Rlabel_set_mermaid(Rid label, int enabled);
 int Rlabel_get_mermaid(Rid label);
 void Rlabel_set_link_callback(Rid label, RLabelLinkCallback callback, void* user_data);
 const char* Rlabel_get_plain_text(Rid label);
+void Rlabel_set_code_copy(Rid label, int enabled);
 void Rlabel_set_selectable(Rid label, int selectable);
 int Rlabel_get_selectable(Rid label);
 const char* Rlabel_get_selected_text(Rid label);
@@ -2091,6 +2107,7 @@ void Rlist_view_clear_items(Rid list_view);
 int Rlist_view_get_item_count(Rid list_view);
 void Rlist_view_set_virtual_items(Rid list_view, int count, RListItemTextCallback callback, void* user_data);
 void Rlist_view_set_item_color_callback(Rid list_view, RListItemColorCallback callback, void* user_data);
+void Rlist_view_set_item_icon_callback(Rid list_view, RListItemIconCallback callback, float size, float opacity, void* user_data);
 void Rlist_view_set_selected(Rid list_view, int index);
 int Rlist_view_get_selected(Rid list_view);
 void Rlist_view_scroll_to_item(Rid list_view, int index);
@@ -2966,6 +2983,12 @@ void Rnode_graph_set_pin_tag_lit(Rid graph, int pin, int lit);
 void Rnode_graph_set_pin_label_width(Rid graph, float width);
 float Rnode_graph_get_pin_label_width(Rid graph);
 void Rnode_graph_set_node_badge_color(Rid graph, int node, float r, float g, float b);
+void Rnode_graph_set_node_form(Rid graph, int node, RNodeForm form);
+void Rnode_graph_set_node_ring(Rid graph, int node, RNodeRing ring, int filled);
+void Rnode_graph_set_link_dashed(Rid graph, int link, float dash, float gap);
+void Rnode_graph_set_link_flow(Rid graph, int link, int flow);
+void Rnode_graph_set_link_color(Rid graph, int link, float r, float g, float b, float a);
+void Rnode_graph_set_starfield(Rid graph, int starfield);
 Rid Rblock_editor_create(void);
 int Rblock_editor_add_kind(Rid editor, const char* name, const char* label, RBlockShape shape, const char* category);
 void Rblock_editor_set_category_color(Rid editor, const char* category, float r, float g, float b);

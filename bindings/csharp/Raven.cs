@@ -2028,6 +2028,43 @@ namespace Raven
         R_TIMELINE_MARKER = 0x0463,
     }
 
+    /// <summary>
+    /// How a node is drawn (Rnode_graph_set_node_form).
+    /// </summary>
+    public enum RNodeForm : int
+    {
+        /// <summary>
+        /// A card: a header with the title, rows of pins, the content below (the default).
+        /// </summary>
+        R_NODE_FORM_CARD = 0,
+        /// <summary>
+        /// A waypoint: a ring with the node's icon in it and the content under it, no
+        /// card, no title, no pin labels. Its first input and first output sit on the
+        /// left and right of the ring and show only while the pointer is on the node.
+        /// </summary>
+        R_NODE_FORM_WAYPOINT = 1,
+    }
+
+    /// <summary>
+    /// The stroke of a waypoint's ring (Rnode_graph_set_node_ring).
+    /// </summary>
+    public enum RNodeRing : int
+    {
+        R_NODE_RING_SOLID = 0,
+        /// <summary>
+        /// Short dashes: what is ahead.
+        /// </summary>
+        R_NODE_RING_DASHED = 1,
+        /// <summary>
+        /// Two arcs, open left and right: a docking ring.
+        /// </summary>
+        R_NODE_RING_SPLIT = 2,
+        /// <summary>
+        /// Open at the top: something broke.
+        /// </summary>
+        R_NODE_RING_BROKEN = 3,
+    }
+
     public enum RBlockShape : int
     {
         /// <summary>
@@ -4145,6 +4182,16 @@ namespace Raven
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate int RListItemColorCallback(uint list_view, int index, ref float r, ref float g, ref float b, ref float a, IntPtr user_data);
 
+    /// <summary>
+    /// Puts an icon before the text of rows (the kind of a row): the list asks
+    /// for the texture of each row it draws and paints it `size` units square,
+    /// in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+    /// white icon follows the theme. Return R_INVALID_ID for a row without one;
+    /// every row keeps the room so the texts line up. NULL removes the icons.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate uint RListItemIconCallback(uint list_view, int index, IntPtr user_data);
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RListEventCallback(uint list_view, int index, IntPtr user_data);
 
@@ -4961,6 +5008,19 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rget_animations_enabled();
+
+        /// <summary>
+        /// R_TRUE: the scrollbars of every theme show only while their content
+        /// moves (and while the pointer is on their thumb, to grab it), fading out a
+        /// moment after, drawn over the content; a scroll box then takes no room for
+        /// them, so its content never re-wraps when they come and go. The glass
+        /// themes always behave so. Default R_FALSE.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rset_overlay_scrollbars(int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rget_overlay_scrollbars();
 
         /// <summary>
         /// Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion.
@@ -6550,6 +6610,15 @@ namespace Raven
         public static extern uint Rfont_get_monospace();
 
         /// <summary>
+        /// Makes `font` the fixed-width font: what Font="monospace" names, the
+        /// default of code editors and of code in Markdown. What already wore the
+        /// previous one wears this one at once. R_INVALID_ID goes back to the
+        /// embedded Roboto Mono. Give the font a fallback for characters it lacks.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rfont_set_monospace(uint font);
+
+        /// <summary>
         /// Font used for the characters missing from `font` (symbols, icons,
         /// other scripts). Fallbacks can be chained.
         /// </summary>
@@ -7599,6 +7668,15 @@ namespace Raven
         public static extern void Rlabel_set_wrap(uint label, int wrap);
 
         /// <summary>
+        /// R_TRUE: one line that takes the width it is given and, when its
+        /// text is longer, is cut and closed with "…". It asks for no more width
+        /// than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+        /// Markdown. XML: Ellipsis="true".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlabel_set_ellipsis(uint label, int ellipsis);
+
+        /// <summary>
         /// Text color (R_COLOR_TEXT of this widget).
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -7649,16 +7727,14 @@ namespace Raven
         public static string Rlabel_get_plain_text(uint label) { return Text(Rlabel_get_plain_text_(label)); }
 
         /// <summary>
-        /// R_TRUE lets the user select the text of the label with the
-        /// mouse, as on a web page (Selectable="true" in XML): drag to select, a
-        /// double click selects a word, a triple click a paragraph, Shift + click
-        /// extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-        /// everything. A click elsewhere takes the selection away. Plain and
-        /// Markdown labels alike: a copy of a Markdown label is its text without
-        /// the marks, and its links are still clicked, not selected. The label
-        /// takes the mouse (what holds it no longer receives the clicks on it) and
-        /// the keyboard after a click; Tab passes it by. Default R_FALSE.
+        /// R_TRUE gives each code block of a Markdown label a Copy button:
+        /// it shows in the block's top right corner while the pointer is over the
+        /// block, copies the block's code (without the fences) and says Copied for
+        /// a moment. Default R_FALSE.
         /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlabel_set_code_copy(uint label, int enabled);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_selectable(uint label, int selectable);
 
@@ -8163,6 +8239,9 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlist_view_set_item_color_callback(uint list_view, RListItemColorCallback callback, IntPtr user_data);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlist_view_set_item_icon_callback(uint list_view, RListItemIconCallback callback, float size, float opacity, IntPtr user_data);
 
         /// <summary>
         /// Selects a row. -1 selects nothing.
@@ -12941,6 +13020,46 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rnode_graph_set_node_badge_color(uint graph, int node, float r, float g, float b);
+
+        /// <summary>
+        /// How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_node_form(uint graph, int node, RNodeForm form);
+
+        /// <summary>
+        /// The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+        /// the node's color (Rnode_graph_set_node_color). An active node
+        /// (Rnode_graph_set_node_active) has a moon going round its ring.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_node_ring(uint graph, int node, RNodeRing ring, int filled);
+
+        /// <summary>
+        /// Dashes along one link, `dash` long with `gap` between them (logical
+        /// units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_link_dashed(uint graph, int link, float dash, float gap);
+
+        /// <summary>
+        /// R_TRUE: pulses of light run along this link always, whatever
+        /// Rnode_graph_set_flow_visible says of the others (the one step in progress).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_link_flow(uint graph, int link, int flow);
+
+        /// <summary>
+        /// Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_link_color(uint graph, int link, float r, float g, float b, float a);
+
+        /// <summary>
+        /// R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_starfield(uint graph, int starfield);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint Rblock_editor_create();

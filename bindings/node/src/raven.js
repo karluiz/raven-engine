@@ -1084,6 +1084,20 @@ export const RTimelineItem = _enum({
 });
 export const { R_TIMELINE_NONE, R_TIMELINE_CLIP, R_TIMELINE_KEY, R_TIMELINE_MARKER } = RTimelineItem;
 
+export const RNodeForm = _enum({
+	R_NODE_FORM_CARD: 0,
+	R_NODE_FORM_WAYPOINT: 1,
+});
+export const { R_NODE_FORM_CARD, R_NODE_FORM_WAYPOINT } = RNodeForm;
+
+export const RNodeRing = _enum({
+	R_NODE_RING_SOLID: 0,
+	R_NODE_RING_DASHED: 1,
+	R_NODE_RING_SPLIT: 2,
+	R_NODE_RING_BROKEN: 3,
+});
+export const { R_NODE_RING_SOLID, R_NODE_RING_DASHED, R_NODE_RING_SPLIT, R_NODE_RING_BROKEN } = RNodeRing;
+
 export const RBlockShape = _enum({
 	R_BLOCK_STATEMENT: 1792,
 	R_BLOCK_HAT: 1793,
@@ -4069,6 +4083,8 @@ export const Rget_vsync = _lib.Rget_vsync;
 export const Rget_ui_scale = _lib.Rget_ui_scale;
 export const Rset_animations_enabled = _lib.Rset_animations_enabled;
 export const Rget_animations_enabled = _lib.Rget_animations_enabled;
+export const Rset_overlay_scrollbars = _lib.Rset_overlay_scrollbars;
+export const Rget_overlay_scrollbars = _lib.Rget_overlay_scrollbars;
 export const Rset_animation_speed = _lib.Rset_animation_speed;
 export const Rget_animation_speed = _lib.Rget_animation_speed;
 export const Rset_animation_time_step = _lib.Rset_animation_time_step;
@@ -4330,6 +4346,7 @@ export const Rfont_destroy = _lib.Rfont_destroy;
 export const Rfont_is_valid = _lib.Rfont_is_valid;
 export const Rfont_get_default = _lib.Rfont_get_default;
 export const Rfont_get_monospace = _lib.Rfont_get_monospace;
+export const Rfont_set_monospace = _lib.Rfont_set_monospace;
 export const Rfont_set_fallback = _lib.Rfont_set_fallback;
 export const Rfont_set_variant = _lib.Rfont_set_variant;
 export const Rfont_get_variant = _lib.Rfont_get_variant;
@@ -4511,6 +4528,7 @@ export const Rlabel_set_font = _lib.Rlabel_set_font;
 export const Rlabel_set_text_size = _lib.Rlabel_set_text_size;
 export const Rlabel_set_text_align = _lib.Rlabel_set_text_align;
 export const Rlabel_set_wrap = _lib.Rlabel_set_wrap;
+export const Rlabel_set_ellipsis = _lib.Rlabel_set_ellipsis;
 export const Rlabel_set_color = _lib.Rlabel_set_color;
 export const Rlabel_set_markdown = _lib.Rlabel_set_markdown;
 export const Rlabel_get_markdown = _lib.Rlabel_get_markdown;
@@ -4518,6 +4536,7 @@ export const Rlabel_set_mermaid = _lib.Rlabel_set_mermaid;
 export const Rlabel_get_mermaid = _lib.Rlabel_get_mermaid;
 export const Rlabel_set_link_callback = _lib.Rlabel_set_link_callback;
 export const Rlabel_get_plain_text = _lib.Rlabel_get_plain_text;
+export const Rlabel_set_code_copy = _lib.Rlabel_set_code_copy;
 export const Rlabel_set_selectable = _lib.Rlabel_set_selectable;
 export const Rlabel_get_selectable = _lib.Rlabel_get_selectable;
 export const Rlabel_get_selected_text = _lib.Rlabel_get_selected_text;
@@ -4627,6 +4646,7 @@ export const Rlist_view_set_virtual_items = _lib.Rlist_view_set_virtual_items;
 export function Rlist_view_set_item_color_callback(list_view, callback, user_data = null) {
 	return _lib.Rlist_view_set_item_color_callback(list_view, _adapt_RListItemColorCallback(callback), user_data);
 }
+export const Rlist_view_set_item_icon_callback = _lib.Rlist_view_set_item_icon_callback;
 export const Rlist_view_set_selected = _lib.Rlist_view_set_selected;
 export const Rlist_view_get_selected = _lib.Rlist_view_get_selected;
 export const Rlist_view_scroll_to_item = _lib.Rlist_view_scroll_to_item;
@@ -5522,6 +5542,12 @@ export const Rnode_graph_set_pin_tag_lit = _lib.Rnode_graph_set_pin_tag_lit;
 export const Rnode_graph_set_pin_label_width = _lib.Rnode_graph_set_pin_label_width;
 export const Rnode_graph_get_pin_label_width = _lib.Rnode_graph_get_pin_label_width;
 export const Rnode_graph_set_node_badge_color = _lib.Rnode_graph_set_node_badge_color;
+export const Rnode_graph_set_node_form = _lib.Rnode_graph_set_node_form;
+export const Rnode_graph_set_node_ring = _lib.Rnode_graph_set_node_ring;
+export const Rnode_graph_set_link_dashed = _lib.Rnode_graph_set_link_dashed;
+export const Rnode_graph_set_link_flow = _lib.Rnode_graph_set_link_flow;
+export const Rnode_graph_set_link_color = _lib.Rnode_graph_set_link_color;
+export const Rnode_graph_set_starfield = _lib.Rnode_graph_set_starfield;
 export const Rblock_editor_create = _lib.Rblock_editor_create;
 export const Rblock_editor_add_kind = _lib.Rblock_editor_add_kind;
 export const Rblock_editor_set_category_color = _lib.Rblock_editor_set_category_color;

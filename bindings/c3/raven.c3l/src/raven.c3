@@ -1566,6 +1566,31 @@ constset TimelineItem : CInt
 	MARKER = 0x0463,
 }
 
+<* How a node is drawn (Rnode_graph_set_node_form). *>
+constset NodeForm : CInt
+{
+	<* A card: a header with the title, rows of pins, the content below (the default). *>
+	CARD = 0,
+	<*
+	 A waypoint: a ring with the node's icon in it and the content under it, no
+	 card, no title, no pin labels. Its first input and first output sit on the
+	 left and right of the ring and show only while the pointer is on the node.
+	*>
+	WAYPOINT = 1,
+}
+
+<* The stroke of a waypoint's ring (Rnode_graph_set_node_ring). *>
+constset NodeRing : CInt
+{
+	SOLID = 0,
+	<* Short dashes: what is ahead. *>
+	DASHED = 1,
+	<* Two arcs, open left and right: a docking ring. *>
+	SPLIT = 2,
+	<* Open at the top: something broke. *>
+	BROKEN = 3,
+}
+
 constset BlockShape : CInt
 {
 	<* A step: snaps under another one, others snap under it. *>
@@ -2199,6 +2224,14 @@ alias ListItemTextCallback = fn ZString(Id list_view, CInt index, void* user_dat
  kept on a selected or hovered row. NULL removes the callback.
 *>
 alias ListItemColorCallback = fn CInt(Id list_view, CInt index, float* r, float* g, float* b, float* a, void* user_data);
+<*
+ Puts an icon before the text of rows (the kind of a row): the list asks
+ for the texture of each row it draws and paints it `size` units square,
+ in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+ white icon follows the theme. Return R_INVALID_ID for a row without one;
+ every row keeps the room so the texts line up. NULL removes the icons.
+*>
+alias ListItemIconCallback = fn Id(Id list_view, CInt index, void* user_data);
 alias ListEventCallback = fn void(Id list_view, CInt index, void* user_data);
 alias TreeEventCallback = fn void(Id tree_view, Id item, void* user_data);
 <*
@@ -3945,6 +3978,14 @@ fn void Label.set_text_align(self, TextAlign align) @inline => c::r_label_set_te
 <* R_TRUE wraps the text on the width given by the parent. *>
 fn void Label.set_wrap(self, bool wrap) @inline => c::r_label_set_wrap((c::Rid)self, (CInt)wrap);
 
+<*
+ R_TRUE: one line that takes the width it is given and, when its
+ text is longer, is cut and closed with "…". It asks for no more width
+ than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+ Markdown. XML: Ellipsis="true".
+*>
+fn void Label.set_ellipsis(self, CInt ellipsis) @inline => c::r_label_set_ellipsis((c::Rid)self, ellipsis);
+
 <* Text color (R_COLOR_TEXT of this widget). *>
 fn void Label.set_color(self, float r, float g, float b, float a) @inline => c::r_label_set_color((c::Rid)self, r, g, b, a);
 
@@ -3984,16 +4025,13 @@ fn void Label.set_link_callback(self, LabelLinkCallback callback, void* user_dat
 fn ZString Label.get_plain_text(self) @inline => (ZString)c::r_label_get_plain_text((c::Rid)self);
 
 <*
- R_TRUE lets the user select the text of the label with the
- mouse, as on a web page (Selectable="true" in XML): drag to select, a
- double click selects a word, a triple click a paragraph, Shift + click
- extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
- everything. A click elsewhere takes the selection away. Plain and
- Markdown labels alike: a copy of a Markdown label is its text without
- the marks, and its links are still clicked, not selected. The label
- takes the mouse (what holds it no longer receives the clicks on it) and
- the keyboard after a click; Tab passes it by. Default R_FALSE.
+ R_TRUE gives each code block of a Markdown label a Copy button:
+ it shows in the block's top right corner while the pointer is over the
+ block, copies the block's code (without the fences) and says Copied for
+ a moment. Default R_FALSE.
 *>
+fn void Label.set_code_copy(self, bool enabled) @inline => c::r_label_set_code_copy((c::Rid)self, (CInt)enabled);
+
 fn void Label.set_selectable(self, bool selectable) @inline => c::r_label_set_selectable((c::Rid)self, (CInt)selectable);
 
 fn bool Label.get_selectable(self) @inline => c::r_label_get_selectable((c::Rid)self) != 0;
@@ -4368,6 +4406,8 @@ fn CInt ListView.get_item_count(self) @inline => c::r_list_view_get_item_count((
 fn void ListView.set_virtual_items(self, CInt count, ListItemTextCallback callback, void* user_data) @inline => c::r_list_view_set_virtual_items((c::Rid)self, count, (c::RListItemTextCallback)callback, user_data);
 
 fn void ListView.set_item_color_callback(self, ListItemColorCallback callback, void* user_data) @inline => c::r_list_view_set_item_color_callback((c::Rid)self, (c::RListItemColorCallback)callback, user_data);
+
+fn void ListView.set_item_icon_callback(self, ListItemIconCallback callback, float size, float opacity, void* user_data) @inline => c::r_list_view_set_item_icon_callback((c::Rid)self, (c::RListItemIconCallback)callback, size, opacity, user_data);
 
 <* Selects a row. -1 selects nothing. *>
 fn void ListView.set_selected(self, CInt index) @inline => c::r_list_view_set_selected((c::Rid)self, index);
@@ -6015,6 +6055,34 @@ fn float NodeGraph.get_pin_label_width(self) @inline => c::r_node_graph_get_pin_
 
 <* Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color. *>
 fn void NodeGraph.set_node_badge_color(self, CInt node, float r, float g, float b) @inline => c::r_node_graph_set_node_badge_color((c::Rid)self, node, r, g, b);
+
+<* How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission). *>
+fn void NodeGraph.set_node_form(self, CInt node, NodeForm form) @inline => c::r_node_graph_set_node_form((c::Rid)self, node, (c::RNodeForm)form);
+
+<*
+ The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+ the node's color (Rnode_graph_set_node_color). An active node
+ (Rnode_graph_set_node_active) has a moon going round its ring.
+*>
+fn void NodeGraph.set_node_ring(self, CInt node, NodeRing ring, CInt filled) @inline => c::r_node_graph_set_node_ring((c::Rid)self, node, (c::RNodeRing)ring, filled);
+
+<*
+ Dashes along one link, `dash` long with `gap` between them (logical
+ units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+*>
+fn void NodeGraph.set_link_dashed(self, CInt link, float dash, float gap) @inline => c::r_node_graph_set_link_dashed((c::Rid)self, link, dash, gap);
+
+<*
+ R_TRUE: pulses of light run along this link always, whatever
+ Rnode_graph_set_flow_visible says of the others (the one step in progress).
+*>
+fn void NodeGraph.set_link_flow(self, CInt link, CInt flow) @inline => c::r_node_graph_set_link_flow((c::Rid)self, link, flow);
+
+<* Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them. *>
+fn void NodeGraph.set_link_color(self, CInt link, float r, float g, float b, float a) @inline => c::r_node_graph_set_link_color((c::Rid)self, link, r, g, b, a);
+
+<* R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it). *>
+fn void NodeGraph.set_starfield(self, CInt starfield) @inline => c::r_node_graph_set_starfield((c::Rid)self, starfield);
 
 // ---- TileView
 
@@ -8434,6 +8502,14 @@ fn Font font_get_default() @inline => (Font)c::r_font_get_default();
 fn Font font_get_monospace() @inline => (Font)c::r_font_get_monospace();
 
 <*
+ Makes `font` the fixed-width font: what Font="monospace" names, the
+ default of code editors and of code in Markdown. What already wore the
+ previous one wears this one at once. R_INVALID_ID goes back to the
+ embedded Roboto Mono. Give the font a fallback for characters it lacks.
+*>
+fn void Font.set_monospace(self) @inline => c::r_font_set_monospace((c::Rid)self);
+
+<*
  Font used for the characters missing from `font` (symbols, icons,
  other scripts). Fallbacks can be chained.
 *>
@@ -9084,6 +9160,17 @@ alias get_ui_scale = c::r_get_ui_scale;
 fn void set_animations_enabled(bool enabled) @inline => c::r_set_animations_enabled((CInt)enabled);
 
 alias get_animations_enabled = c::r_get_animations_enabled;
+
+<*
+ R_TRUE: the scrollbars of every theme show only while their content
+ moves (and while the pointer is on their thumb, to grab it), fading out a
+ moment after, drawn over the content; a scroll box then takes no room for
+ them, so its content never re-wraps when they come and go. The glass
+ themes always behave so. Default R_FALSE.
+*>
+fn void set_overlay_scrollbars(bool enabled) @inline => c::r_set_overlay_scrollbars((CInt)enabled);
+
+alias get_overlay_scrollbars = c::r_get_overlay_scrollbars;
 
 <* Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion. *>
 alias set_animation_speed = c::r_set_animation_speed;

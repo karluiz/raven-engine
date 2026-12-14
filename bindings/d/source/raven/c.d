@@ -1465,6 +1465,31 @@ enum : RTimelineItem
     R_TIMELINE_MARKER = 0x0463,
 }
 
+/// How a node is drawn (Rnode_graph_set_node_form).
+alias RNodeForm = int;
+enum : RNodeForm
+{
+    /// A card: a header with the title, rows of pins, the content below (the default).
+    R_NODE_FORM_CARD = 0,
+    /// A waypoint: a ring with the node's icon in it and the content under it, no
+    /// card, no title, no pin labels. Its first input and first output sit on the
+    /// left and right of the ring and show only while the pointer is on the node.
+    R_NODE_FORM_WAYPOINT = 1,
+}
+
+/// The stroke of a waypoint's ring (Rnode_graph_set_node_ring).
+alias RNodeRing = int;
+enum : RNodeRing
+{
+    R_NODE_RING_SOLID = 0,
+    /// Short dashes: what is ahead.
+    R_NODE_RING_DASHED = 1,
+    /// Two arcs, open left and right: a docking ring.
+    R_NODE_RING_SPLIT = 2,
+    /// Open at the top: something broke.
+    R_NODE_RING_BROKEN = 3,
+}
+
 alias RBlockShape = int;
 enum : RBlockShape
 {
@@ -2024,6 +2049,12 @@ alias RListItemTextCallback = extern (C) const(char)* function(Rid list_view, in
 /// R_TRUE; R_FALSE (or alpha 0) keeps the color of the theme. The color is
 /// kept on a selected or hovered row. NULL removes the callback.
 alias RListItemColorCallback = extern (C) int function(Rid list_view, int index, float* r, float* g, float* b, float* a, void* user_data);
+/// Puts an icon before the text of rows (the kind of a row): the list asks
+/// for the texture of each row it draws and paints it `size` units square,
+/// in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+/// white icon follows the theme. Return R_INVALID_ID for a row without one;
+/// every row keeps the room so the texts line up. NULL removes the icons.
+alias RListItemIconCallback = extern (C) Rid function(Rid list_view, int index, void* user_data);
 alias RListEventCallback = extern (C) void function(Rid list_view, int index, void* user_data);
 alias RTreeEventCallback = extern (C) void function(Rid tree_view, Rid item, void* user_data);
 /// Right click: `item` is the item under the pointer (selected
@@ -3078,6 +3109,13 @@ float Rget_ui_scale();
 /// read the state right after an input.
 void Rset_animations_enabled(int enabled);
 int Rget_animations_enabled();
+/// R_TRUE: the scrollbars of every theme show only while their content
+/// moves (and while the pointer is on their thumb, to grab it), fading out a
+/// moment after, drawn over the content; a scroll box then takes no room for
+/// them, so its content never re-wraps when they come and go. The glass
+/// themes always behave so. Default R_FALSE.
+void Rset_overlay_scrollbars(int enabled);
+int Rget_overlay_scrollbars();
 /// Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion.
 void Rset_animation_speed(float speed);
 float Rget_animation_speed();
@@ -3776,6 +3814,11 @@ Rid Rfont_get_default();
 /// Returns: The fixed-width font embedded in the library (Roboto Mono, same
 /// characters), used by default by the text editors. In XML: Font="monospace".
 Rid Rfont_get_monospace();
+/// Makes `font` the fixed-width font: what Font="monospace" names, the
+/// default of code editors and of code in Markdown. What already wore the
+/// previous one wears this one at once. R_INVALID_ID goes back to the
+/// embedded Roboto Mono. Give the font a fallback for characters it lacks.
+void Rfont_set_monospace(Rid font);
 /// Font used for the characters missing from `font` (symbols, icons,
 /// other scripts). Fallbacks can be chained.
 void Rfont_set_fallback(Rid font, Rid fallback);
@@ -4241,6 +4284,11 @@ void Rlabel_set_text_size(Rid label, float size);
 void Rlabel_set_text_align(Rid label, RTextAlign align_);
 /// R_TRUE wraps the text on the width given by the parent.
 void Rlabel_set_wrap(Rid label, int wrap);
+/// R_TRUE: one line that takes the width it is given and, when its
+/// text is longer, is cut and closed with "…". It asks for no more width
+/// than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+/// Markdown. XML: Ellipsis="true".
+void Rlabel_set_ellipsis(Rid label, int ellipsis);
 /// Text color (R_COLOR_TEXT of this widget).
 void Rlabel_set_color(Rid label, float r, float g, float b, float a);
 /// R_TRUE reads the text as Markdown and shows it formatted
@@ -4268,15 +4316,11 @@ int Rlabel_get_mermaid(Rid label);
 void Rlabel_set_link_callback(Rid label, RLabelLinkCallback callback, void* user_data);
 /// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
 const(char)* Rlabel_get_plain_text(Rid label);
-/// R_TRUE lets the user select the text of the label with the
-/// mouse, as on a web page (Selectable="true" in XML): drag to select, a
-/// double click selects a word, a triple click a paragraph, Shift + click
-/// extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-/// everything. A click elsewhere takes the selection away. Plain and
-/// Markdown labels alike: a copy of a Markdown label is its text without
-/// the marks, and its links are still clicked, not selected. The label
-/// takes the mouse (what holds it no longer receives the clicks on it) and
-/// the keyboard after a click; Tab passes it by. Default R_FALSE.
+/// R_TRUE gives each code block of a Markdown label a Copy button:
+/// it shows in the block's top right corner while the pointer is over the
+/// block, copies the block's code (without the fences) and says Copied for
+/// a moment. Default R_FALSE.
+void Rlabel_set_code_copy(Rid label, int enabled);
 void Rlabel_set_selectable(Rid label, int selectable);
 int Rlabel_get_selectable(Rid label);
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
@@ -4459,6 +4503,7 @@ void Rlist_view_clear_items(Rid list_view);
 int Rlist_view_get_item_count(Rid list_view);
 void Rlist_view_set_virtual_items(Rid list_view, int count, RListItemTextCallback callback, void* user_data);
 void Rlist_view_set_item_color_callback(Rid list_view, RListItemColorCallback callback, void* user_data);
+void Rlist_view_set_item_icon_callback(Rid list_view, RListItemIconCallback callback, float size, float opacity, void* user_data);
 /// Selects a row. -1 selects nothing.
 void Rlist_view_set_selected(Rid list_view, int index);
 int Rlist_view_get_selected(Rid list_view);
@@ -6288,6 +6333,22 @@ void Rnode_graph_set_pin_label_width(Rid graph, float width);
 float Rnode_graph_get_pin_label_width(Rid graph);
 /// Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color.
 void Rnode_graph_set_node_badge_color(Rid graph, int node, float r, float g, float b);
+/// How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission).
+void Rnode_graph_set_node_form(Rid graph, int node, RNodeForm form);
+/// The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+/// the node's color (Rnode_graph_set_node_color). An active node
+/// (Rnode_graph_set_node_active) has a moon going round its ring.
+void Rnode_graph_set_node_ring(Rid graph, int node, RNodeRing ring, int filled);
+/// Dashes along one link, `dash` long with `gap` between them (logical
+/// units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+void Rnode_graph_set_link_dashed(Rid graph, int link, float dash, float gap);
+/// R_TRUE: pulses of light run along this link always, whatever
+/// Rnode_graph_set_flow_visible says of the others (the one step in progress).
+void Rnode_graph_set_link_flow(Rid graph, int link, int flow);
+/// Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
+void Rnode_graph_set_link_color(Rid graph, int link, float r, float g, float b, float a);
+/// R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+void Rnode_graph_set_starfield(Rid graph, int starfield);
 Rid Rblock_editor_create();
 /// A kind of block, and its block in the palette. Returns its index, -1 on an error.
 int Rblock_editor_add_kind(Rid editor, const(char)* name, const(char)* label, RBlockShape shape, const(char)* category);

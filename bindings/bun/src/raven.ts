@@ -186,6 +186,8 @@ const _symbols = {
 	Rget_ui_scale: { args: [], returns: "f32" },
 	Rset_animations_enabled: { args: ["i32"], returns: "void" },
 	Rget_animations_enabled: { args: [], returns: "i32" },
+	Rset_overlay_scrollbars: { args: ["i32"], returns: "void" },
+	Rget_overlay_scrollbars: { args: [], returns: "i32" },
 	Rset_animation_speed: { args: ["f32"], returns: "void" },
 	Rget_animation_speed: { args: [], returns: "f32" },
 	Rset_animation_time_step: { args: ["f64"], returns: "void" },
@@ -413,6 +415,7 @@ const _symbols = {
 	Rfont_is_valid: { args: ["u32"], returns: "i32" },
 	Rfont_get_default: { args: [], returns: "u32" },
 	Rfont_get_monospace: { args: [], returns: "u32" },
+	Rfont_set_monospace: { args: ["u32"], returns: "void" },
 	Rfont_set_fallback: { args: ["u32", "u32"], returns: "void" },
 	Rfont_set_variant: { args: ["u32", "i32", "u32"], returns: "void" },
 	Rfont_get_variant: { args: ["u32", "i32"], returns: "u32" },
@@ -590,6 +593,7 @@ const _symbols = {
 	Rlabel_set_text_size: { args: ["u32", "f32"], returns: "void" },
 	Rlabel_set_text_align: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_set_wrap: { args: ["u32", "i32"], returns: "void" },
+	Rlabel_set_ellipsis: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_set_color: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rlabel_set_markdown: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_get_markdown: { args: ["u32"], returns: "i32" },
@@ -597,6 +601,7 @@ const _symbols = {
 	Rlabel_get_mermaid: { args: ["u32"], returns: "i32" },
 	Rlabel_set_link_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rlabel_get_plain_text: { args: ["u32"], returns: "cstring" },
+	Rlabel_set_code_copy: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_set_selectable: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_get_selectable: { args: ["u32"], returns: "i32" },
 	Rlabel_get_selected_text: { args: ["u32"], returns: "cstring" },
@@ -704,6 +709,7 @@ const _symbols = {
 	Rlist_view_get_item_count: { args: ["u32"], returns: "i32" },
 	Rlist_view_set_virtual_items: { args: ["u32", "i32", "ptr", "ptr"], returns: "void" },
 	Rlist_view_set_item_color_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
+	Rlist_view_set_item_icon_callback: { args: ["u32", "ptr", "f32", "f32", "ptr"], returns: "void" },
 	Rlist_view_set_selected: { args: ["u32", "i32"], returns: "void" },
 	Rlist_view_get_selected: { args: ["u32"], returns: "i32" },
 	Rlist_view_scroll_to_item: { args: ["u32", "i32"], returns: "void" },
@@ -1579,6 +1585,12 @@ const _symbols = {
 	Rnode_graph_set_pin_label_width: { args: ["u32", "f32"], returns: "void" },
 	Rnode_graph_get_pin_label_width: { args: ["u32"], returns: "f32" },
 	Rnode_graph_set_node_badge_color: { args: ["u32", "i32", "f32", "f32", "f32"], returns: "void" },
+	Rnode_graph_set_node_form: { args: ["u32", "i32", "i32"], returns: "void" },
+	Rnode_graph_set_node_ring: { args: ["u32", "i32", "i32", "i32"], returns: "void" },
+	Rnode_graph_set_link_dashed: { args: ["u32", "i32", "f32", "f32"], returns: "void" },
+	Rnode_graph_set_link_flow: { args: ["u32", "i32", "i32"], returns: "void" },
+	Rnode_graph_set_link_color: { args: ["u32", "i32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rnode_graph_set_starfield: { args: ["u32", "i32"], returns: "void" },
 	Rblock_editor_create: { args: [], returns: "u32" },
 	Rblock_editor_add_kind: { args: ["u32", "ptr", "ptr", "i32", "ptr"], returns: "i32" },
 	Rblock_editor_set_category_color: { args: ["u32", "ptr", "f32", "f32", "f32"], returns: "void" },
@@ -4005,6 +4017,37 @@ export const R_TIMELINE_NONE = RTimelineItem.R_TIMELINE_NONE;
 export const R_TIMELINE_CLIP = RTimelineItem.R_TIMELINE_CLIP;
 export const R_TIMELINE_KEY = RTimelineItem.R_TIMELINE_KEY;
 export const R_TIMELINE_MARKER = RTimelineItem.R_TIMELINE_MARKER;
+
+/** How a node is drawn (Rnode_graph_set_node_form). */
+export enum RNodeForm {
+	/** A card: a header with the title, rows of pins, the content below (the default). */
+	R_NODE_FORM_CARD = 0,
+	/**
+	 * A waypoint: a ring with the node's icon in it and the content under it, no
+	 * card, no title, no pin labels. Its first input and first output sit on the
+	 * left and right of the ring and show only while the pointer is on the node.
+	 */
+	R_NODE_FORM_WAYPOINT = 1,
+}
+
+export const R_NODE_FORM_CARD = RNodeForm.R_NODE_FORM_CARD;
+export const R_NODE_FORM_WAYPOINT = RNodeForm.R_NODE_FORM_WAYPOINT;
+
+/** The stroke of a waypoint's ring (Rnode_graph_set_node_ring). */
+export enum RNodeRing {
+	R_NODE_RING_SOLID = 0,
+	/** Short dashes: what is ahead. */
+	R_NODE_RING_DASHED = 1,
+	/** Two arcs, open left and right: a docking ring. */
+	R_NODE_RING_SPLIT = 2,
+	/** Open at the top: something broke. */
+	R_NODE_RING_BROKEN = 3,
+}
+
+export const R_NODE_RING_SOLID = RNodeRing.R_NODE_RING_SOLID;
+export const R_NODE_RING_DASHED = RNodeRing.R_NODE_RING_DASHED;
+export const R_NODE_RING_SPLIT = RNodeRing.R_NODE_RING_SPLIT;
+export const R_NODE_RING_BROKEN = RNodeRing.R_NODE_RING_BROKEN;
 
 export enum RBlockShape {
 	/** A step: snaps under another one, others snap under it. */
@@ -8060,6 +8103,29 @@ function _adapt_RListItemColorCallback(function_: RListItemColorCallback | Point
 	}, { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr", "ptr"], returns: "i32", threadsafe }));
 }
 
+/**
+ * Puts an icon before the text of rows (the kind of a row): the list asks
+ * for the texture of each row it draws and paints it `size` units square,
+ * in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+ * white icon follows the theme. Return R_INVALID_ID for a row without one;
+ * every row keeps the room so the texts line up. NULL removes the icons.
+ */
+export type RListItemIconCallback = (list_view: Rid, index: number, user_data: Pointer | null) => Rid;
+
+function _adapt_RListItemIconCallback(function_: RListItemIconCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((list_view: number, index: number, user_data: Pointer | null): number => {
+		try {
+			return function_(list_view, index, user_data) ?? R_INVALID_ID;
+		} catch (error) {
+			_report(error as Error);
+			return R_INVALID_ID;
+		}
+	}, { args: ["u32", "i32", "ptr"], returns: "u32", threadsafe }));
+}
+
 export type RListEventCallback = (list_view: Rid, index: number, user_data: Pointer | null) => void;
 
 function _adapt_RListEventCallback(function_: RListEventCallback | Pointer | null, threadsafe = false): Pointer | null {
@@ -9732,6 +9798,21 @@ export function Rget_animations_enabled(): number {
 	return _lib.Rget_animations_enabled();
 }
 
+/**
+ * R_TRUE: the scrollbars of every theme show only while their content
+ * moves (and while the pointer is on their thumb, to grab it), fading out a
+ * moment after, drawn over the content; a scroll box then takes no room for
+ * them, so its content never re-wraps when they come and go. The glass
+ * themes always behave so. Default R_FALSE.
+ */
+export function Rset_overlay_scrollbars(enabled: number): void {
+	_lib.Rset_overlay_scrollbars(enabled);
+}
+
+export function Rget_overlay_scrollbars(): number {
+	return _lib.Rget_overlay_scrollbars();
+}
+
 /** Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion. */
 export function Rset_animation_speed(speed: number): void {
 	_lib.Rset_animation_speed(speed);
@@ -11313,6 +11394,16 @@ export function Rfont_get_monospace(): Rid {
 }
 
 /**
+ * Makes `font` the fixed-width font: what Font="monospace" names, the
+ * default of code editors and of code in Markdown. What already wore the
+ * previous one wears this one at once. R_INVALID_ID goes back to the
+ * embedded Roboto Mono. Give the font a fallback for characters it lacks.
+ */
+export function Rfont_set_monospace(font: Rid): void {
+	_lib.Rfont_set_monospace(font);
+}
+
+/**
  * Font used for the characters missing from `font` (symbols, icons,
  * other scripts). Fallbacks can be chained.
  */
@@ -12446,6 +12537,16 @@ export function Rlabel_set_wrap(label: Rid, wrap: number): void {
 	_lib.Rlabel_set_wrap(label, wrap);
 }
 
+/**
+ * R_TRUE: one line that takes the width it is given and, when its
+ * text is longer, is cut and closed with "…". It asks for no more width
+ * than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+ * Markdown. XML: Ellipsis="true".
+ */
+export function Rlabel_set_ellipsis(label: Rid, ellipsis: number): void {
+	_lib.Rlabel_set_ellipsis(label, ellipsis);
+}
+
 /** Text color (R_COLOR_TEXT of this widget). */
 export function Rlabel_set_color(label: Rid, r: number, g: number, b: number, a: number): void {
 	_lib.Rlabel_set_color(label, r, g, b, a);
@@ -12499,16 +12600,15 @@ export function Rlabel_get_plain_text(label: Rid): string | null {
 }
 
 /**
- * R_TRUE lets the user select the text of the label with the
- * mouse, as on a web page (Selectable="true" in XML): drag to select, a
- * double click selects a word, a triple click a paragraph, Shift + click
- * extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
- * everything. A click elsewhere takes the selection away. Plain and
- * Markdown labels alike: a copy of a Markdown label is its text without
- * the marks, and its links are still clicked, not selected. The label
- * takes the mouse (what holds it no longer receives the clicks on it) and
- * the keyboard after a click; Tab passes it by. Default R_FALSE.
+ * R_TRUE gives each code block of a Markdown label a Copy button:
+ * it shows in the block's top right corner while the pointer is over the
+ * block, copies the block's code (without the fences) and says Copied for
+ * a moment. Default R_FALSE.
  */
+export function Rlabel_set_code_copy(label: Rid, enabled: number): void {
+	_lib.Rlabel_set_code_copy(label, enabled);
+}
+
 export function Rlabel_set_selectable(label: Rid, selectable: number): void {
 	_lib.Rlabel_set_selectable(label, selectable);
 }
@@ -13041,6 +13141,10 @@ export function Rlist_view_set_virtual_items(list_view: Rid, count: number, call
 
 export function Rlist_view_set_item_color_callback(list_view: Rid, callback: RListItemColorCallback | Pointer | null, user_data: RPointer = null): void {
 	_lib.Rlist_view_set_item_color_callback(list_view, _adapt_RListItemColorCallback(callback), user_data);
+}
+
+export function Rlist_view_set_item_icon_callback(list_view: Rid, callback: RListItemIconCallback | Pointer | null, size: number, opacity: number, user_data: RPointer = null): void {
+	_lib.Rlist_view_set_item_icon_callback(list_view, _adapt_RListItemIconCallback(callback), size, opacity, user_data);
 }
 
 /** Selects a row. -1 selects nothing. */
@@ -17940,6 +18044,46 @@ export function Rnode_graph_get_pin_label_width(graph: Rid): number {
 /** Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color. */
 export function Rnode_graph_set_node_badge_color(graph: Rid, node: number, r: number, g: number, b: number): void {
 	_lib.Rnode_graph_set_node_badge_color(graph, node, r, g, b);
+}
+
+/** How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission). */
+export function Rnode_graph_set_node_form(graph: Rid, node: number, form: RNodeForm): void {
+	_lib.Rnode_graph_set_node_form(graph, node, form);
+}
+
+/**
+ * The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+ * the node's color (Rnode_graph_set_node_color). An active node
+ * (Rnode_graph_set_node_active) has a moon going round its ring.
+ */
+export function Rnode_graph_set_node_ring(graph: Rid, node: number, ring: RNodeRing, filled: number): void {
+	_lib.Rnode_graph_set_node_ring(graph, node, ring, filled);
+}
+
+/**
+ * Dashes along one link, `dash` long with `gap` between them (logical
+ * units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+ */
+export function Rnode_graph_set_link_dashed(graph: Rid, link: number, dash: number, gap: number): void {
+	_lib.Rnode_graph_set_link_dashed(graph, link, dash, gap);
+}
+
+/**
+ * R_TRUE: pulses of light run along this link always, whatever
+ * Rnode_graph_set_flow_visible says of the others (the one step in progress).
+ */
+export function Rnode_graph_set_link_flow(graph: Rid, link: number, flow: number): void {
+	_lib.Rnode_graph_set_link_flow(graph, link, flow);
+}
+
+/** Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them. */
+export function Rnode_graph_set_link_color(graph: Rid, link: number, r: number, g: number, b: number, a: number): void {
+	_lib.Rnode_graph_set_link_color(graph, link, r, g, b, a);
+}
+
+/** R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it). */
+export function Rnode_graph_set_starfield(graph: Rid, starfield: number): void {
+	_lib.Rnode_graph_set_starfield(graph, starfield);
 }
 
 export function Rblock_editor_create(): Rid {

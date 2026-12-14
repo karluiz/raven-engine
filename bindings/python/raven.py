@@ -1660,6 +1660,26 @@ R_TIMELINE_CLIP = RTimelineItem.R_TIMELINE_CLIP
 R_TIMELINE_KEY = RTimelineItem.R_TIMELINE_KEY
 R_TIMELINE_MARKER = RTimelineItem.R_TIMELINE_MARKER
 
+class RNodeForm(enum.IntEnum):
+    """How a node is drawn (Rnode_graph_set_node_form)."""
+    R_NODE_FORM_CARD = 0
+    R_NODE_FORM_WAYPOINT = 1
+
+R_NODE_FORM_CARD = RNodeForm.R_NODE_FORM_CARD
+R_NODE_FORM_WAYPOINT = RNodeForm.R_NODE_FORM_WAYPOINT
+
+class RNodeRing(enum.IntEnum):
+    """The stroke of a waypoint's ring (Rnode_graph_set_node_ring)."""
+    R_NODE_RING_SOLID = 0
+    R_NODE_RING_DASHED = 1
+    R_NODE_RING_SPLIT = 2
+    R_NODE_RING_BROKEN = 3
+
+R_NODE_RING_SOLID = RNodeRing.R_NODE_RING_SOLID
+R_NODE_RING_DASHED = RNodeRing.R_NODE_RING_DASHED
+R_NODE_RING_SPLIT = RNodeRing.R_NODE_RING_SPLIT
+R_NODE_RING_BROKEN = RNodeRing.R_NODE_RING_BROKEN
+
 class RBlockShape(enum.IntEnum):
     R_BLOCK_STATEMENT = 0x0700
     R_BLOCK_HAT = 0x0701
@@ -2921,6 +2941,14 @@ def _adapt_RListItemColorCallback(function):
         return function(list_view, index, r, g, b, a, user_data) or 0
     return call
 
+RListItemIconCallback = ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
+
+
+def _adapt_RListItemIconCallback(function):
+    def call(list_view, index, user_data):
+        return function(list_view, index, user_data) or 0
+    return call
+
 RListEventCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p)
 
 
@@ -3901,6 +3929,27 @@ _lib.Rget_animations_enabled.restype = ctypes.c_int
 
 def Rget_animations_enabled():
     return _lib.Rget_animations_enabled()
+
+
+_lib.Rset_overlay_scrollbars.argtypes = [ctypes.c_int]
+_lib.Rset_overlay_scrollbars.restype = None
+
+
+def Rset_overlay_scrollbars(enabled):
+    """R_TRUE: the scrollbars of every theme show only while their content
+    moves (and while the pointer is on their thumb, to grab it), fading out a
+    moment after, drawn over the content; a scroll box then takes no room for
+    them, so its content never re-wraps when they come and go. The glass
+    themes always behave so. Default R_FALSE."""
+    _lib.Rset_overlay_scrollbars(enabled)
+
+
+_lib.Rget_overlay_scrollbars.argtypes = []
+_lib.Rget_overlay_scrollbars.restype = ctypes.c_int
+
+
+def Rget_overlay_scrollbars():
+    return _lib.Rget_overlay_scrollbars()
 
 
 _lib.Rset_animation_speed.argtypes = [ctypes.c_float]
@@ -6237,6 +6286,18 @@ def Rfont_get_monospace():
     return _lib.Rfont_get_monospace()
 
 
+_lib.Rfont_set_monospace.argtypes = [ctypes.c_uint32]
+_lib.Rfont_set_monospace.restype = None
+
+
+def Rfont_set_monospace(font):
+    """Makes `font` the fixed-width font: what Font="monospace" names, the
+    default of code editors and of code in Markdown. What already wore the
+    previous one wears this one at once. R_INVALID_ID goes back to the
+    embedded Roboto Mono. Give the font a fallback for characters it lacks."""
+    _lib.Rfont_set_monospace(font)
+
+
 _lib.Rfont_set_fallback.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
 _lib.Rfont_set_fallback.restype = None
 
@@ -7982,6 +8043,18 @@ def Rlabel_set_wrap(label, wrap):
     _lib.Rlabel_set_wrap(label, wrap)
 
 
+_lib.Rlabel_set_ellipsis.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlabel_set_ellipsis.restype = None
+
+
+def Rlabel_set_ellipsis(label, ellipsis):
+    """R_TRUE: one line that takes the width it is given and, when its
+    text is longer, is cut and closed with "…". It asks for no more width
+    than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+    Markdown. XML: Ellipsis="true"."""
+    _lib.Rlabel_set_ellipsis(label, ellipsis)
+
+
 _lib.Rlabel_set_color.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
 _lib.Rlabel_set_color.restype = None
 
@@ -8058,20 +8131,23 @@ def Rlabel_get_plain_text(label):
     return _r(_lib.Rlabel_get_plain_text(label))
 
 
+_lib.Rlabel_set_code_copy.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlabel_set_code_copy.restype = None
+
+
+def Rlabel_set_code_copy(label, enabled):
+    """R_TRUE gives each code block of a Markdown label a Copy button:
+    it shows in the block's top right corner while the pointer is over the
+    block, copies the block's code (without the fences) and says Copied for
+    a moment. Default R_FALSE."""
+    _lib.Rlabel_set_code_copy(label, enabled)
+
+
 _lib.Rlabel_set_selectable.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rlabel_set_selectable.restype = None
 
 
 def Rlabel_set_selectable(label, selectable):
-    """R_TRUE lets the user select the text of the label with the
-    mouse, as on a web page (Selectable="true" in XML): drag to select, a
-    double click selects a word, a triple click a paragraph, Shift + click
-    extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-    everything. A click elsewhere takes the selection away. Plain and
-    Markdown labels alike: a copy of a Markdown label is its text without
-    the marks, and its links are still clicked, not selected. The label
-    takes the mouse (what holds it no longer receives the clicks on it) and
-    the keyboard after a click; Tab passes it by. Default R_FALSE."""
     _lib.Rlabel_set_selectable(label, selectable)
 
 
@@ -9007,6 +9083,14 @@ _lib.Rlist_view_set_item_color_callback.restype = None
 
 def Rlist_view_set_item_color_callback(list_view, callback, user_data=None):
     _lib.Rlist_view_set_item_color_callback(list_view, _callback(RListItemColorCallback, _adapt_RListItemColorCallback, callback), user_data)
+
+
+_lib.Rlist_view_set_item_icon_callback.argtypes = [ctypes.c_uint32, RListItemIconCallback, ctypes.c_float, ctypes.c_float, ctypes.c_void_p]
+_lib.Rlist_view_set_item_icon_callback.restype = None
+
+
+def Rlist_view_set_item_icon_callback(list_view, callback, size, opacity, user_data=None):
+    _lib.Rlist_view_set_item_icon_callback(list_view, _callback(RListItemIconCallback, _adapt_RListItemIconCallback, callback), size, opacity, user_data)
 
 
 _lib.Rlist_view_set_selected.argtypes = [ctypes.c_uint32, ctypes.c_int]
@@ -17103,6 +17187,64 @@ _lib.Rnode_graph_set_node_badge_color.restype = None
 def Rnode_graph_set_node_badge_color(graph, node, r, g, b):
     """Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color."""
     _lib.Rnode_graph_set_node_badge_color(graph, node, r, g, b)
+
+
+_lib.Rnode_graph_set_node_form.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rnode_graph_set_node_form.restype = None
+
+
+def Rnode_graph_set_node_form(graph, node, form):
+    """How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission)."""
+    _lib.Rnode_graph_set_node_form(graph, node, int(form))
+
+
+_lib.Rnode_graph_set_node_ring.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+_lib.Rnode_graph_set_node_ring.restype = None
+
+
+def Rnode_graph_set_node_ring(graph, node, ring, filled):
+    """The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+    the node's color (Rnode_graph_set_node_color). An active node
+    (Rnode_graph_set_node_active) has a moon going round its ring."""
+    _lib.Rnode_graph_set_node_ring(graph, node, int(ring), filled)
+
+
+_lib.Rnode_graph_set_link_dashed.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_float, ctypes.c_float]
+_lib.Rnode_graph_set_link_dashed.restype = None
+
+
+def Rnode_graph_set_link_dashed(graph, link, dash, gap):
+    """Dashes along one link, `dash` long with `gap` between them (logical
+    units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet)."""
+    _lib.Rnode_graph_set_link_dashed(graph, link, dash, gap)
+
+
+_lib.Rnode_graph_set_link_flow.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rnode_graph_set_link_flow.restype = None
+
+
+def Rnode_graph_set_link_flow(graph, link, flow):
+    """R_TRUE: pulses of light run along this link always, whatever
+    Rnode_graph_set_flow_visible says of the others (the one step in progress)."""
+    _lib.Rnode_graph_set_link_flow(graph, link, flow)
+
+
+_lib.Rnode_graph_set_link_color.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+_lib.Rnode_graph_set_link_color.restype = None
+
+
+def Rnode_graph_set_link_color(graph, link, r, g, b, a):
+    """Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them."""
+    _lib.Rnode_graph_set_link_color(graph, link, r, g, b, a)
+
+
+_lib.Rnode_graph_set_starfield.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rnode_graph_set_starfield.restype = None
+
+
+def Rnode_graph_set_starfield(graph, starfield):
+    """R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it)."""
+    _lib.Rnode_graph_set_starfield(graph, starfield)
 
 
 _lib.Rblock_editor_create.argtypes = []

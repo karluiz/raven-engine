@@ -354,6 +354,13 @@ extern "C" {
 	 * takes the mouse (what holds it no longer receives the clicks on it) and
 	 * the keyboard after a click; Tab passes it by. Default R_FALSE.
 	 */
+	/**
+	 * @brief R_TRUE gives each code block of a Markdown label a Copy button:
+	 * it shows in the block's top right corner while the pointer is over the
+	 * block, copies the block's code (without the fences) and says Copied for
+	 * a moment. Default R_FALSE.
+	 */
+	RAVEN_API void Rlabel_set_code_copy(Rid label, int enabled);
 	RAVEN_API void Rlabel_set_selectable(Rid label, int selectable);
 	RAVEN_API int Rlabel_get_selectable(Rid label);
 	/** @brief The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call. */

@@ -1244,6 +1244,25 @@ R_TIMELINE_CLIP :: 0x0461
 R_TIMELINE_KEY :: 0x0462
 R_TIMELINE_MARKER :: 0x0463
 
+// How a node is drawn (Rnode_graph_set_node_form).
+RNodeForm :: i32
+// A card: a header with the title, rows of pins, the content below (the default).
+R_NODE_FORM_CARD :: 0
+// A waypoint: a ring with the node's icon in it and the content under it, no
+// card, no title, no pin labels. Its first input and first output sit on the
+// left and right of the ring and show only while the pointer is on the node.
+R_NODE_FORM_WAYPOINT :: 1
+
+// The stroke of a waypoint's ring (Rnode_graph_set_node_ring).
+RNodeRing :: i32
+R_NODE_RING_SOLID :: 0
+// Short dashes: what is ahead.
+R_NODE_RING_DASHED :: 1
+// Two arcs, open left and right: a docking ring.
+R_NODE_RING_SPLIT :: 2
+// Open at the top: something broke.
+R_NODE_RING_BROKEN :: 3
+
 RBlockShape :: i32
 // A step: snaps under another one, others snap under it.
 R_BLOCK_STATEMENT :: 0x0700
@@ -1716,6 +1735,12 @@ RListItemTextCallback :: #type proc "c" (list_view: Rid, index: i32, user_data: 
 // R_TRUE; R_FALSE (or alpha 0) keeps the color of the theme. The color is
 // kept on a selected or hovered row. NULL removes the callback.
 RListItemColorCallback :: #type proc "c" (list_view: Rid, index: i32, r: ^f32, g: ^f32, b: ^f32, a: ^f32, user_data: rawptr) -> i32
+// Puts an icon before the text of rows (the kind of a row): the list asks
+// for the texture of each row it draws and paints it `size` units square,
+// in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+// white icon follows the theme. Return R_INVALID_ID for a row without one;
+// every row keeps the room so the texts line up. NULL removes the icons.
+RListItemIconCallback :: #type proc "c" (list_view: Rid, index: i32, user_data: rawptr) -> Rid
 RListEventCallback :: #type proc "c" (list_view: Rid, index: i32, user_data: rawptr)
 RTreeEventCallback :: #type proc "c" (tree_view: Rid, item: Rid, user_data: rawptr)
 // Right click: `item` is the item under the pointer (selected
@@ -2737,6 +2762,13 @@ foreign lib {
 	// read the state right after an input.
 	Rset_animations_enabled :: proc(enabled: i32) ---
 	Rget_animations_enabled :: proc() -> i32 ---
+	// R_TRUE: the scrollbars of every theme show only while their content
+	// moves (and while the pointer is on their thumb, to grab it), fading out a
+	// moment after, drawn over the content; a scroll box then takes no room for
+	// them, so its content never re-wraps when they come and go. The glass
+	// themes always behave so. Default R_FALSE.
+	Rset_overlay_scrollbars :: proc(enabled: i32) ---
+	Rget_overlay_scrollbars :: proc() -> i32 ---
 	// Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion.
 	Rset_animation_speed :: proc(speed: f32) ---
 	Rget_animation_speed :: proc() -> f32 ---
@@ -3435,6 +3467,11 @@ foreign lib {
 	// Returns: The fixed-width font embedded in the library (Roboto Mono, same
 	// characters), used by default by the text editors. In XML: Font="monospace".
 	Rfont_get_monospace :: proc() -> Rid ---
+	// Makes `font` the fixed-width font: what Font="monospace" names, the
+	// default of code editors and of code in Markdown. What already wore the
+	// previous one wears this one at once. R_INVALID_ID goes back to the
+	// embedded Roboto Mono. Give the font a fallback for characters it lacks.
+	Rfont_set_monospace :: proc(font: Rid) ---
 	// Font used for the characters missing from `font` (symbols, icons,
 	// other scripts). Fallbacks can be chained.
 	Rfont_set_fallback :: proc(font: Rid, fallback: Rid) ---
@@ -3900,6 +3937,11 @@ foreign lib {
 	Rlabel_set_text_align :: proc(label: Rid, align: RTextAlign) ---
 	// R_TRUE wraps the text on the width given by the parent.
 	Rlabel_set_wrap :: proc(label: Rid, wrap: i32) ---
+	// R_TRUE: one line that takes the width it is given and, when its
+	// text is longer, is cut and closed with "…". It asks for no more width
+	// than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+	// Markdown. XML: Ellipsis="true".
+	Rlabel_set_ellipsis :: proc(label: Rid, ellipsis: i32) ---
 	// Text color (R_COLOR_TEXT of this widget).
 	Rlabel_set_color :: proc(label: Rid, r: f32, g: f32, b: f32, a: f32) ---
 	// R_TRUE reads the text as Markdown and shows it formatted
@@ -3927,15 +3969,11 @@ foreign lib {
 	Rlabel_set_link_callback :: proc(label: Rid, callback: RLabelLinkCallback, user_data: rawptr) ---
 	// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
 	Rlabel_get_plain_text :: proc(label: Rid) -> cstring ---
-	// R_TRUE lets the user select the text of the label with the
-	// mouse, as on a web page (Selectable="true" in XML): drag to select, a
-	// double click selects a word, a triple click a paragraph, Shift + click
-	// extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-	// everything. A click elsewhere takes the selection away. Plain and
-	// Markdown labels alike: a copy of a Markdown label is its text without
-	// the marks, and its links are still clicked, not selected. The label
-	// takes the mouse (what holds it no longer receives the clicks on it) and
-	// the keyboard after a click; Tab passes it by. Default R_FALSE.
+	// R_TRUE gives each code block of a Markdown label a Copy button:
+	// it shows in the block's top right corner while the pointer is over the
+	// block, copies the block's code (without the fences) and says Copied for
+	// a moment. Default R_FALSE.
+	Rlabel_set_code_copy :: proc(label: Rid, enabled: i32) ---
 	Rlabel_set_selectable :: proc(label: Rid, selectable: i32) ---
 	Rlabel_get_selectable :: proc(label: Rid) -> i32 ---
 	// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
@@ -4118,6 +4156,7 @@ foreign lib {
 	Rlist_view_get_item_count :: proc(list_view: Rid) -> i32 ---
 	Rlist_view_set_virtual_items :: proc(list_view: Rid, count: i32, callback: RListItemTextCallback, user_data: rawptr) ---
 	Rlist_view_set_item_color_callback :: proc(list_view: Rid, callback: RListItemColorCallback, user_data: rawptr) ---
+	Rlist_view_set_item_icon_callback :: proc(list_view: Rid, callback: RListItemIconCallback, size: f32, opacity: f32, user_data: rawptr) ---
 	// Selects a row. -1 selects nothing.
 	Rlist_view_set_selected :: proc(list_view: Rid, index: i32) ---
 	Rlist_view_get_selected :: proc(list_view: Rid) -> i32 ---
@@ -5947,6 +5986,22 @@ foreign lib {
 	Rnode_graph_get_pin_label_width :: proc(graph: Rid) -> f32 ---
 	// Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color.
 	Rnode_graph_set_node_badge_color :: proc(graph: Rid, node: i32, r: f32, g: f32, b: f32) ---
+	// How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission).
+	Rnode_graph_set_node_form :: proc(graph: Rid, node: i32, form: RNodeForm) ---
+	// The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+	// the node's color (Rnode_graph_set_node_color). An active node
+	// (Rnode_graph_set_node_active) has a moon going round its ring.
+	Rnode_graph_set_node_ring :: proc(graph: Rid, node: i32, ring: RNodeRing, filled: i32) ---
+	// Dashes along one link, `dash` long with `gap` between them (logical
+	// units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+	Rnode_graph_set_link_dashed :: proc(graph: Rid, link: i32, dash: f32, gap: f32) ---
+	// R_TRUE: pulses of light run along this link always, whatever
+	// Rnode_graph_set_flow_visible says of the others (the one step in progress).
+	Rnode_graph_set_link_flow :: proc(graph: Rid, link: i32, flow: i32) ---
+	// Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
+	Rnode_graph_set_link_color :: proc(graph: Rid, link: i32, r: f32, g: f32, b: f32, a: f32) ---
+	// R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+	Rnode_graph_set_starfield :: proc(graph: Rid, starfield: i32) ---
 	Rblock_editor_create :: proc() -> Rid ---
 	// A kind of block, and its block in the palette. Returns its index, -1 on an error.
 	Rblock_editor_add_kind :: proc(editor: Rid, name: cstring, label: cstring, shape: RBlockShape, category: cstring) -> i32 ---

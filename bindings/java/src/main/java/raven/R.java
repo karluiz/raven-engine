@@ -1828,6 +1828,33 @@ public final class R {
     public static final int R_TIMELINE_KEY = 0x0462;
     public static final int R_TIMELINE_MARKER = 0x0463;
 
+    // RNodeForm: How a node is drawn (Rnode_graph_set_node_form).
+    /**
+     * A card: a header with the title, rows of pins, the content below (the default).
+     */
+    public static final int R_NODE_FORM_CARD = 0;
+    /**
+     * A waypoint: a ring with the node's icon in it and the content under it, no
+     * card, no title, no pin labels. Its first input and first output sit on the
+     * left and right of the ring and show only while the pointer is on the node.
+     */
+    public static final int R_NODE_FORM_WAYPOINT = 1;
+
+    // RNodeRing: The stroke of a waypoint's ring (Rnode_graph_set_node_ring).
+    public static final int R_NODE_RING_SOLID = 0;
+    /**
+     * Short dashes: what is ahead.
+     */
+    public static final int R_NODE_RING_DASHED = 1;
+    /**
+     * Two arcs, open left and right: a docking ring.
+     */
+    public static final int R_NODE_RING_SPLIT = 2;
+    /**
+     * Open at the top: something broke.
+     */
+    public static final int R_NODE_RING_BROKEN = 3;
+
     // RBlockShape
     /**
      * A step: snaps under another one, others snap under it.
@@ -6174,6 +6201,32 @@ public final class R {
         return stub(f, RListItemColorCallback.class, "RListItemColorCallback$raw", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
     }
 
+    /**
+     * Puts an icon before the text of rows (the kind of a row): the list asks
+     * for the texture of each row it draws and paints it `size` units square,
+     * in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+     * white icon follows the theme. Return R_INVALID_ID for a row without one;
+     * every row keeps the room so the texts line up. NULL removes the icons.
+     */
+    @FunctionalInterface
+    public interface RListItemIconCallback {
+        int invoke(int list_view, int index, MemorySegment user_data);
+    }
+
+    private static int RListItemIconCallback$raw(RListItemIconCallback f, int list_view, int index, MemorySegment user_data) {
+        try {
+            return f.invoke(list_view, index, user_data);
+        } catch (Throwable t) {
+            // an exception must not cross C: it is reported here
+            t.printStackTrace();
+            return 0;
+        }
+    }
+
+    private static MemorySegment upcall(RListItemIconCallback f) {
+        return stub(f, RListItemIconCallback.class, "RListItemIconCallback$raw", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
+    }
+
     @FunctionalInterface
     public interface RListEventCallback {
         void invoke(int list_view, int index, MemorySegment user_data);
@@ -8488,6 +8541,38 @@ public final class R {
     public static int Rget_animations_enabled() {
         MethodHandle $h = Rget_animations_enabled$;
         if ($h == null) Rget_animations_enabled$ = $h = find("Rget_animations_enabled", FunctionDescriptor.of(JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact();
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rset_overlay_scrollbars$;
+
+    /**
+     * R_TRUE: the scrollbars of every theme show only while their content
+     * moves (and while the pointer is on their thumb, to grab it), fading out a
+     * moment after, drawn over the content; a scroll box then takes no room for
+     * them, so its content never re-wraps when they come and go. The glass
+     * themes always behave so. Default R_FALSE.
+     */
+    public static void Rset_overlay_scrollbars(int enabled) {
+        MethodHandle $h = Rset_overlay_scrollbars$;
+        if ($h == null) Rset_overlay_scrollbars$ = $h = find("Rset_overlay_scrollbars", FunctionDescriptor.ofVoid(JAVA_INT));
+        try {
+            $h.invokeExact(enabled);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rget_overlay_scrollbars$;
+
+    public static int Rget_overlay_scrollbars() {
+        MethodHandle $h = Rget_overlay_scrollbars$;
+        if ($h == null) Rget_overlay_scrollbars$ = $h = find("Rget_overlay_scrollbars", FunctionDescriptor.of(JAVA_INT));
         try {
             int $r = (int) $h.invokeExact();
             return $r;
@@ -12348,6 +12433,24 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rfont_set_monospace$;
+
+    /**
+     * Makes `font` the fixed-width font: what Font="monospace" names, the
+     * default of code editors and of code in Markdown. What already wore the
+     * previous one wears this one at once. R_INVALID_ID goes back to the
+     * embedded Roboto Mono. Give the font a fallback for characters it lacks.
+     */
+    public static void Rfont_set_monospace(int font) {
+        MethodHandle $h = Rfont_set_monospace$;
+        if ($h == null) Rfont_set_monospace$ = $h = find("Rfont_set_monospace", FunctionDescriptor.ofVoid(JAVA_INT));
+        try {
+            $h.invokeExact(font);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rfont_set_fallback$;
 
     /**
@@ -15160,6 +15263,24 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rlabel_set_ellipsis$;
+
+    /**
+     * R_TRUE: one line that takes the width it is given and, when its
+     * text is longer, is cut and closed with "…". It asks for no more width
+     * than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+     * Markdown. XML: Ellipsis="true".
+     */
+    public static void Rlabel_set_ellipsis(int label, int ellipsis) {
+        MethodHandle $h = Rlabel_set_ellipsis$;
+        if ($h == null) Rlabel_set_ellipsis$ = $h = find("Rlabel_set_ellipsis", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(label, ellipsis);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlabel_set_color$;
 
     /**
@@ -15279,19 +15400,26 @@ public final class R {
         }
     }
 
-    private static MethodHandle Rlabel_set_selectable$;
+    private static MethodHandle Rlabel_set_code_copy$;
 
     /**
-     * R_TRUE lets the user select the text of the label with the
-     * mouse, as on a web page (Selectable="true" in XML): drag to select, a
-     * double click selects a word, a triple click a paragraph, Shift + click
-     * extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-     * everything. A click elsewhere takes the selection away. Plain and
-     * Markdown labels alike: a copy of a Markdown label is its text without
-     * the marks, and its links are still clicked, not selected. The label
-     * takes the mouse (what holds it no longer receives the clicks on it) and
-     * the keyboard after a click; Tab passes it by. Default R_FALSE.
+     * R_TRUE gives each code block of a Markdown label a Copy button:
+     * it shows in the block's top right corner while the pointer is over the
+     * block, copies the block's code (without the fences) and says Copied for
+     * a moment. Default R_FALSE.
      */
+    public static void Rlabel_set_code_copy(int label, int enabled) {
+        MethodHandle $h = Rlabel_set_code_copy$;
+        if ($h == null) Rlabel_set_code_copy$ = $h = find("Rlabel_set_code_copy", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(label, enabled);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rlabel_set_selectable$;
+
     public static void Rlabel_set_selectable(int label, int selectable) {
         MethodHandle $h = Rlabel_set_selectable$;
         if ($h == null) Rlabel_set_selectable$ = $h = find("Rlabel_set_selectable", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
@@ -16875,6 +17003,22 @@ public final class R {
 
     public static void Rlist_view_set_item_color_callback(int list_view, RListItemColorCallback callback) {
         Rlist_view_set_item_color_callback(list_view, callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rlist_view_set_item_icon_callback$;
+
+    public static void Rlist_view_set_item_icon_callback(int list_view, RListItemIconCallback callback, float size, float opacity, MemorySegment user_data) {
+        MethodHandle $h = Rlist_view_set_item_icon_callback$;
+        if ($h == null) Rlist_view_set_item_icon_callback$ = $h = find("Rlist_view_set_item_icon_callback", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, JAVA_FLOAT, JAVA_FLOAT, ADDRESS));
+        try {
+            $h.invokeExact(list_view, upcall(callback), size, opacity, (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    public static void Rlist_view_set_item_icon_callback(int list_view, RListItemIconCallback callback, float size, float opacity) {
+        Rlist_view_set_item_icon_callback(list_view, callback, size, opacity, (MemorySegment) null);
     }
 
     private static MethodHandle Rlist_view_set_selected$;
@@ -30580,6 +30724,100 @@ public final class R {
         if ($h == null) Rnode_graph_set_node_badge_color$ = $h = find("Rnode_graph_set_node_badge_color", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
         try {
             $h.invokeExact(graph, node, r, g, b);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_node_form$;
+
+    /**
+     * How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission).
+     */
+    public static void Rnode_graph_set_node_form(int graph, int node, int form) {
+        MethodHandle $h = Rnode_graph_set_node_form$;
+        if ($h == null) Rnode_graph_set_node_form$ = $h = find("Rnode_graph_set_node_form", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, node, form);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_node_ring$;
+
+    /**
+     * The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+     * the node's color (Rnode_graph_set_node_color). An active node
+     * (Rnode_graph_set_node_active) has a moon going round its ring.
+     */
+    public static void Rnode_graph_set_node_ring(int graph, int node, int ring, int filled) {
+        MethodHandle $h = Rnode_graph_set_node_ring$;
+        if ($h == null) Rnode_graph_set_node_ring$ = $h = find("Rnode_graph_set_node_ring", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, node, ring, filled);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_link_dashed$;
+
+    /**
+     * Dashes along one link, `dash` long with `gap` between them (logical
+     * units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+     */
+    public static void Rnode_graph_set_link_dashed(int graph, int link, float dash, float gap) {
+        MethodHandle $h = Rnode_graph_set_link_dashed$;
+        if ($h == null) Rnode_graph_set_link_dashed$ = $h = find("Rnode_graph_set_link_dashed", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(graph, link, dash, gap);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_link_flow$;
+
+    /**
+     * R_TRUE: pulses of light run along this link always, whatever
+     * Rnode_graph_set_flow_visible says of the others (the one step in progress).
+     */
+    public static void Rnode_graph_set_link_flow(int graph, int link, int flow) {
+        MethodHandle $h = Rnode_graph_set_link_flow$;
+        if ($h == null) Rnode_graph_set_link_flow$ = $h = find("Rnode_graph_set_link_flow", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, link, flow);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_link_color$;
+
+    /**
+     * Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
+     */
+    public static void Rnode_graph_set_link_color(int graph, int link, float r, float g, float b, float a) {
+        MethodHandle $h = Rnode_graph_set_link_color$;
+        if ($h == null) Rnode_graph_set_link_color$ = $h = find("Rnode_graph_set_link_color", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(graph, link, r, g, b, a);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rnode_graph_set_starfield$;
+
+    /**
+     * R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+     */
+    public static void Rnode_graph_set_starfield(int graph, int starfield) {
+        MethodHandle $h = Rnode_graph_set_starfield$;
+        if ($h == null) Rnode_graph_set_starfield$ = $h = find("Rnode_graph_set_starfield", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(graph, starfield);
         } catch (Throwable $t) {
             throw fail($t);
         }

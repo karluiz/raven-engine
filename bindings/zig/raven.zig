@@ -1234,6 +1234,25 @@ pub const R_TIMELINE_CLIP: RTimelineItem = 0x0461;
 pub const R_TIMELINE_KEY: RTimelineItem = 0x0462;
 pub const R_TIMELINE_MARKER: RTimelineItem = 0x0463;
 
+/// How a node is drawn (Rnode_graph_set_node_form).
+pub const RNodeForm = c_int;
+/// A card: a header with the title, rows of pins, the content below (the default).
+pub const R_NODE_FORM_CARD: RNodeForm = 0;
+/// A waypoint: a ring with the node's icon in it and the content under it, no
+/// card, no title, no pin labels. Its first input and first output sit on the
+/// left and right of the ring and show only while the pointer is on the node.
+pub const R_NODE_FORM_WAYPOINT: RNodeForm = 1;
+
+/// The stroke of a waypoint's ring (Rnode_graph_set_node_ring).
+pub const RNodeRing = c_int;
+pub const R_NODE_RING_SOLID: RNodeRing = 0;
+/// Short dashes: what is ahead.
+pub const R_NODE_RING_DASHED: RNodeRing = 1;
+/// Two arcs, open left and right: a docking ring.
+pub const R_NODE_RING_SPLIT: RNodeRing = 2;
+/// Open at the top: something broke.
+pub const R_NODE_RING_BROKEN: RNodeRing = 3;
+
 pub const RBlockShape = c_int;
 /// A step: snaps under another one, others snap under it.
 pub const R_BLOCK_STATEMENT: RBlockShape = 0x0700;
@@ -1706,6 +1725,12 @@ pub const RListItemTextCallback = ?*const fn (list_view: Rid, index: c_int, user
 /// R_TRUE; R_FALSE (or alpha 0) keeps the color of the theme. The color is
 /// kept on a selected or hovered row. NULL removes the callback.
 pub const RListItemColorCallback = ?*const fn (list_view: Rid, index: c_int, r: ?*f32, g: ?*f32, b: ?*f32, a: ?*f32, user_data: ?*anyopaque) callconv(.c) c_int;
+/// Puts an icon before the text of rows (the kind of a row): the list asks
+/// for the texture of each row it draws and paints it `size` units square,
+/// in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+/// white icon follows the theme. Return R_INVALID_ID for a row without one;
+/// every row keeps the room so the texts line up. NULL removes the icons.
+pub const RListItemIconCallback = ?*const fn (list_view: Rid, index: c_int, user_data: ?*anyopaque) callconv(.c) Rid;
 pub const RListEventCallback = ?*const fn (list_view: Rid, index: c_int, user_data: ?*anyopaque) callconv(.c) void;
 pub const RTreeEventCallback = ?*const fn (tree_view: Rid, item: Rid, user_data: ?*anyopaque) callconv(.c) void;
 /// Right click: `item` is the item under the pointer (selected
@@ -2725,6 +2750,13 @@ pub extern fn Rget_ui_scale() f32;
 /// read the state right after an input.
 pub extern fn Rset_animations_enabled(enabled: c_int) void;
 pub extern fn Rget_animations_enabled() c_int;
+/// R_TRUE: the scrollbars of every theme show only while their content
+/// moves (and while the pointer is on their thumb, to grab it), fading out a
+/// moment after, drawn over the content; a scroll box then takes no room for
+/// them, so its content never re-wraps when they come and go. The glass
+/// themes always behave so. Default R_FALSE.
+pub extern fn Rset_overlay_scrollbars(enabled: c_int) void;
+pub extern fn Rget_overlay_scrollbars() c_int;
 /// Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion.
 pub extern fn Rset_animation_speed(speed: f32) void;
 pub extern fn Rget_animation_speed() f32;
@@ -3423,6 +3455,11 @@ pub extern fn Rfont_get_default() Rid;
 /// Returns: The fixed-width font embedded in the library (Roboto Mono, same
 /// characters), used by default by the text editors. In XML: Font="monospace".
 pub extern fn Rfont_get_monospace() Rid;
+/// Makes `font` the fixed-width font: what Font="monospace" names, the
+/// default of code editors and of code in Markdown. What already wore the
+/// previous one wears this one at once. R_INVALID_ID goes back to the
+/// embedded Roboto Mono. Give the font a fallback for characters it lacks.
+pub extern fn Rfont_set_monospace(font: Rid) void;
 /// Font used for the characters missing from `font` (symbols, icons,
 /// other scripts). Fallbacks can be chained.
 pub extern fn Rfont_set_fallback(font: Rid, fallback: Rid) void;
@@ -3888,6 +3925,11 @@ pub extern fn Rlabel_set_text_size(label: Rid, size: f32) void;
 pub extern fn Rlabel_set_text_align(label: Rid, align_: RTextAlign) void;
 /// R_TRUE wraps the text on the width given by the parent.
 pub extern fn Rlabel_set_wrap(label: Rid, wrap: c_int) void;
+/// R_TRUE: one line that takes the width it is given and, when its
+/// text is longer, is cut and closed with "…". It asks for no more width
+/// than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+/// Markdown. XML: Ellipsis="true".
+pub extern fn Rlabel_set_ellipsis(label: Rid, ellipsis: c_int) void;
 /// Text color (R_COLOR_TEXT of this widget).
 pub extern fn Rlabel_set_color(label: Rid, r: f32, g: f32, b: f32, a: f32) void;
 /// R_TRUE reads the text as Markdown and shows it formatted
@@ -3915,15 +3957,11 @@ pub extern fn Rlabel_get_mermaid(label: Rid) c_int;
 pub extern fn Rlabel_set_link_callback(label: Rid, callback: RLabelLinkCallback, user_data: ?*anyopaque) void;
 /// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
 pub extern fn Rlabel_get_plain_text(label: Rid) ?[*:0]const u8;
-/// R_TRUE lets the user select the text of the label with the
-/// mouse, as on a web page (Selectable="true" in XML): drag to select, a
-/// double click selects a word, a triple click a paragraph, Shift + click
-/// extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-/// everything. A click elsewhere takes the selection away. Plain and
-/// Markdown labels alike: a copy of a Markdown label is its text without
-/// the marks, and its links are still clicked, not selected. The label
-/// takes the mouse (what holds it no longer receives the clicks on it) and
-/// the keyboard after a click; Tab passes it by. Default R_FALSE.
+/// R_TRUE gives each code block of a Markdown label a Copy button:
+/// it shows in the block's top right corner while the pointer is over the
+/// block, copies the block's code (without the fences) and says Copied for
+/// a moment. Default R_FALSE.
+pub extern fn Rlabel_set_code_copy(label: Rid, enabled: c_int) void;
 pub extern fn Rlabel_set_selectable(label: Rid, selectable: c_int) void;
 pub extern fn Rlabel_get_selectable(label: Rid) c_int;
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
@@ -4106,6 +4144,7 @@ pub extern fn Rlist_view_clear_items(list_view: Rid) void;
 pub extern fn Rlist_view_get_item_count(list_view: Rid) c_int;
 pub extern fn Rlist_view_set_virtual_items(list_view: Rid, count: c_int, callback: RListItemTextCallback, user_data: ?*anyopaque) void;
 pub extern fn Rlist_view_set_item_color_callback(list_view: Rid, callback: RListItemColorCallback, user_data: ?*anyopaque) void;
+pub extern fn Rlist_view_set_item_icon_callback(list_view: Rid, callback: RListItemIconCallback, size: f32, opacity: f32, user_data: ?*anyopaque) void;
 /// Selects a row. -1 selects nothing.
 pub extern fn Rlist_view_set_selected(list_view: Rid, index: c_int) void;
 pub extern fn Rlist_view_get_selected(list_view: Rid) c_int;
@@ -5935,6 +5974,22 @@ pub extern fn Rnode_graph_set_pin_label_width(graph: Rid, width: f32) void;
 pub extern fn Rnode_graph_get_pin_label_width(graph: Rid) f32;
 /// Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color.
 pub extern fn Rnode_graph_set_node_badge_color(graph: Rid, node: c_int, r: f32, g: f32, b: f32) void;
+/// How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission).
+pub extern fn Rnode_graph_set_node_form(graph: Rid, node: c_int, form: RNodeForm) void;
+/// The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+/// the node's color (Rnode_graph_set_node_color). An active node
+/// (Rnode_graph_set_node_active) has a moon going round its ring.
+pub extern fn Rnode_graph_set_node_ring(graph: Rid, node: c_int, ring: RNodeRing, filled: c_int) void;
+/// Dashes along one link, `dash` long with `gap` between them (logical
+/// units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+pub extern fn Rnode_graph_set_link_dashed(graph: Rid, link: c_int, dash: f32, gap: f32) void;
+/// R_TRUE: pulses of light run along this link always, whatever
+/// Rnode_graph_set_flow_visible says of the others (the one step in progress).
+pub extern fn Rnode_graph_set_link_flow(graph: Rid, link: c_int, flow: c_int) void;
+/// Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
+pub extern fn Rnode_graph_set_link_color(graph: Rid, link: c_int, r: f32, g: f32, b: f32, a: f32) void;
+/// R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+pub extern fn Rnode_graph_set_starfield(graph: Rid, starfield: c_int) void;
 pub extern fn Rblock_editor_create() Rid;
 /// A kind of block, and its block in the palette. Returns its index, -1 on an error.
 pub extern fn Rblock_editor_add_kind(editor: Rid, name: ?[*:0]const u8, label: ?[*:0]const u8, shape: RBlockShape, category: ?[*:0]const u8) c_int;

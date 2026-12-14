@@ -131,6 +131,8 @@ typedef struct rvn_md_box_t {
 	float x, y, w, h;
 	uint8_t kind;
 	Rid texture;
+	/** Code: its lines in rvn_md_t::text. */
+	uint32_t start, length;
 } rvn_md_box_t;
 
 struct rvn_md_t {
@@ -1408,6 +1410,8 @@ static float rvn_md_code_block(rvn_md_layout_t* layout, const rvn_md_block_t* bl
 		uint32_t i;
 		md->boxes[box_index].w = box_width;
 		md->boxes[box_index].h = y - top;
+		md->boxes[box_index].start = block->code_start;
+		md->boxes[box_index].length = block->code_length;
 		for (i = 0; i < md->run_count; i++) {
 			if (md->runs[i].clip_right < 0.0f) md->runs[i].clip_right = x0 + box_width - pad_x * 0.5f;
 		}
@@ -1736,6 +1740,33 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 			rvn_paint_rect(painter, rvn_rect(ox + run->x, oy + run->line_y + run->line_h - floorf(run->line_h * 0.2f), run->w, 1.0f), run_color);
 		}
 	}
+}
+
+int rvn_md_code_at(const rvn_md_t* md, float x, float y) {
+	uint32_t i;
+	int index = 0;
+	for (i = 0; i < md->box_count; i++) {
+		const rvn_md_box_t* box = &md->boxes[i];
+		if (box->kind != RVN_MD_BOX_CODE) continue;
+		if (x >= box->x && x < box->x + box->w && y >= box->y && y < box->y + box->h) return index;
+		index++;
+	}
+	return -1;
+}
+
+int rvn_md_code_box(const rvn_md_t* md, int code, float* x, float* y, float* w, float* h, const char** text, int* length) {
+	uint32_t i;
+	int index = 0;
+	for (i = 0; i < md->box_count; i++) {
+		const rvn_md_box_t* box = &md->boxes[i];
+		if (box->kind != RVN_MD_BOX_CODE) continue;
+		if (index++ != code) continue;
+		*x = box->x, *y = box->y, *w = box->w, *h = box->h;
+		*text = md->text.data + box->start;
+		*length = (int)box->length;
+		return R_TRUE;
+	}
+	return R_FALSE;
 }
 
 int rvn_md_link_at(const rvn_md_t* md, float x, float y) {

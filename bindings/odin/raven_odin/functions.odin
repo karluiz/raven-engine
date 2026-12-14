@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1292 of the 1798 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 474 are raw only: call them through the package `raven`, imported as `raw`.
+// 1303 of the 1810 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 475 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (229):
@@ -78,7 +78,7 @@
 //     Rmermaid_view_save_svg Rmermaid_view_to_svg Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key
 //     Rtest_type_text Rtest_expect_golden Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
-//   a callback (121):
+//   a callback (122):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
 //     Raction_bind_with_parameters Rset_device_reset_callback Rwindow_set_keyboard_callback
 //     Rwindow_set_back_callback Rwindow_set_close_callback Rwindow_set_resize_callback
@@ -89,38 +89,38 @@
 //     Rcheckbox_set_changed_callback Rslider_set_changed_callback Rimage_set_finished_callback
 //     Rtext_input_set_changed_callback Rtext_input_set_committed_callback Rspin_box_set_changed_callback
 //     Rcombo_box_set_changed_callback Rcombo_box_set_text_changed_callback Rlist_view_set_virtual_items
-//     Rlist_view_set_item_color_callback Rlist_view_set_selection_changed_callback
-//     Rlist_view_set_activated_callback Rtree_view_set_selection_changed_callback
-//     Rtree_view_set_activated_callback Rtree_view_set_context_callback Rmenu_item_set_clicked_callback
-//     Rtile_view_set_items Rtile_view_set_sections Rtile_view_set_section_toggled_callback
-//     Rtile_view_set_drag_data_callback Rtile_view_set_drag_out_callback
-//     Rtile_view_set_selection_changed_callback Rtile_view_set_activated_callback
-//     Rtile_view_set_context_callback Rtable_set_virtual_rows Rtable_set_cell_color_callback
-//     Rtable_set_selection_changed_callback Rtable_set_activated_callback Rtable_set_sort_callback
-//     Rtable_set_cell_edited_callback Rtree_table_set_expanded_callback Rtree_table_set_virtual
-//     Rtree_table_set_icon_callback Rdate_picker_set_changed_callback Rdate_picker_set_selection_callback
-//     Rtime_picker_set_changed_callback Rtoast_set_action_callback Rbreadcrumb_set_clicked_callback
-//     Rrating_set_changed_callback Rpagination_set_changed_callback Rplot_set_view_changed_callback
-//     Rplot_set_drag_line_callback Rplot_set_series_toggled_callback Rtext_editor_set_zoom_callback
-//     Rtext_editor_set_completion_callback Rtext_editor_set_hover_callback Rtext_editor_set_changed_callback
-//     Rrich_text_editor_set_changed_callback Rrich_text_editor_set_selection_callback
-//     Rrich_text_editor_set_link_callback Rdock_area_set_close_callback Rdock_area_set_float_window
-//     Rdock_area_set_changed_callback Risland_set_changed_callback Rtray_set_clicked_callback
-//     Rcolor_picker_set_changed_callback Rtimeline_set_time_callback Rtimeline_set_changed_callback
-//     Rtimeline_set_selection_callback Rtimeline_set_activated_callback Rtimeline_set_removed_callback
-//     Rnode_graph_set_connect_callback Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback
-//     Rnode_graph_set_moved_callback Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback
-//     Rnode_graph_set_activated_callback Rnode_graph_set_context_callback
-//     Rnode_graph_set_canvas_activated_callback Rnode_graph_set_wire_dropped_callback
-//     Rnode_graph_set_pin_clicked_callback Rblock_editor_set_changed_callback
-//     Rblock_editor_set_clicked_callback Rblock_editor_set_context_callback Rdialog_open Rpopup_open
-//     Rfile_browser_set_accepted_callback Rfile_browser_set_cancelled_callback
-//     Rfile_browser_set_selection_changed_callback Rnotification_set_fallback
-//     Rnotification_set_clicked_callback Rnotification_set_callback Rpermission_request Rcamera_take_photo
-//     Rphoto_pick Rdevice_set_restored_callback Rviewport_set_draw_callback Rviewport_set_resize_callback
-//     Rcustom_set_paint_callback Rcustom_set_measure_callback Rxml_set_reload_callback Rxml_register_tag
-//     Rscript_set_log_callback Rscript_set_diagnostic_callback Rlocale_set_changed_callback
-//     Rwidget_set_accessible_action
+//     Rlist_view_set_item_color_callback Rlist_view_set_item_icon_callback
+//     Rlist_view_set_selection_changed_callback Rlist_view_set_activated_callback
+//     Rtree_view_set_selection_changed_callback Rtree_view_set_activated_callback
+//     Rtree_view_set_context_callback Rmenu_item_set_clicked_callback Rtile_view_set_items
+//     Rtile_view_set_sections Rtile_view_set_section_toggled_callback Rtile_view_set_drag_data_callback
+//     Rtile_view_set_drag_out_callback Rtile_view_set_selection_changed_callback
+//     Rtile_view_set_activated_callback Rtile_view_set_context_callback Rtable_set_virtual_rows
+//     Rtable_set_cell_color_callback Rtable_set_selection_changed_callback Rtable_set_activated_callback
+//     Rtable_set_sort_callback Rtable_set_cell_edited_callback Rtree_table_set_expanded_callback
+//     Rtree_table_set_virtual Rtree_table_set_icon_callback Rdate_picker_set_changed_callback
+//     Rdate_picker_set_selection_callback Rtime_picker_set_changed_callback Rtoast_set_action_callback
+//     Rbreadcrumb_set_clicked_callback Rrating_set_changed_callback Rpagination_set_changed_callback
+//     Rplot_set_view_changed_callback Rplot_set_drag_line_callback Rplot_set_series_toggled_callback
+//     Rtext_editor_set_zoom_callback Rtext_editor_set_completion_callback Rtext_editor_set_hover_callback
+//     Rtext_editor_set_changed_callback Rrich_text_editor_set_changed_callback
+//     Rrich_text_editor_set_selection_callback Rrich_text_editor_set_link_callback
+//     Rdock_area_set_close_callback Rdock_area_set_float_window Rdock_area_set_changed_callback
+//     Risland_set_changed_callback Rtray_set_clicked_callback Rcolor_picker_set_changed_callback
+//     Rtimeline_set_time_callback Rtimeline_set_changed_callback Rtimeline_set_selection_callback
+//     Rtimeline_set_activated_callback Rtimeline_set_removed_callback Rnode_graph_set_connect_callback
+//     Rnode_graph_set_linked_callback Rnode_graph_set_unlinked_callback Rnode_graph_set_moved_callback
+//     Rnode_graph_set_selection_callback Rnode_graph_set_removed_callback Rnode_graph_set_activated_callback
+//     Rnode_graph_set_context_callback Rnode_graph_set_canvas_activated_callback
+//     Rnode_graph_set_wire_dropped_callback Rnode_graph_set_pin_clicked_callback
+//     Rblock_editor_set_changed_callback Rblock_editor_set_clicked_callback
+//     Rblock_editor_set_context_callback Rdialog_open Rpopup_open Rfile_browser_set_accepted_callback
+//     Rfile_browser_set_cancelled_callback Rfile_browser_set_selection_changed_callback
+//     Rnotification_set_fallback Rnotification_set_clicked_callback Rnotification_set_callback
+//     Rpermission_request Rcamera_take_photo Rphoto_pick Rdevice_set_restored_callback
+//     Rviewport_set_draw_callback Rviewport_set_resize_callback Rcustom_set_paint_callback
+//     Rcustom_set_measure_callback Rxml_set_reload_callback Rxml_register_tag Rscript_set_log_callback
+//     Rscript_set_diagnostic_callback Rlocale_set_changed_callback Rwidget_set_accessible_action
 //
 //   a handle result that is not known (18):
 //     Rwindow_get_owner Rtheme_get_wallpaper Rtexture_create_from_url_async Rmenu_add_header
@@ -331,6 +331,19 @@ set_animations_enabled :: proc(enabled: bool) {
 
 get_animations_enabled :: proc() -> bool {
 	return raw.Rget_animations_enabled() != 0
+}
+
+// R_TRUE: the scrollbars of every theme show only while their content
+// moves (and while the pointer is on their thumb, to grab it), fading out a
+// moment after, drawn over the content; a scroll box then takes no room for
+// them, so its content never re-wraps when they come and go. The glass
+// themes always behave so. Default R_FALSE.
+set_overlay_scrollbars :: proc(enabled: bool) {
+	raw.Rset_overlay_scrollbars((1 if enabled else 0))
+}
+
+get_overlay_scrollbars :: proc() -> bool {
+	return raw.Rget_overlay_scrollbars() != 0
 }
 
 // Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion.
@@ -1426,6 +1439,14 @@ font_get_monospace :: proc() -> (handle: Font, ok: bool) #optional_ok {
 	return
 }
 
+// Makes `font` the fixed-width font: what Font="monospace" names, the
+// default of code editors and of code in Markdown. What already wore the
+// previous one wears this one at once. R_INVALID_ID goes back to the
+// embedded Roboto Mono. Give the font a fallback for characters it lacks.
+font_set_monospace :: proc(font: Font) {
+	raw.Rfont_set_monospace(raw.Rid(font))
+}
+
 // Font used for the characters missing from `font` (symbols, icons,
 // other scripts). Fallbacks can be chained.
 font_set_fallback :: proc(font: Font, fallback: Font) {
@@ -2369,6 +2390,14 @@ label_set_wrap :: proc(label: Widget, wrap: bool) {
 	raw.Rlabel_set_wrap(raw.Rid(label), (1 if wrap else 0))
 }
 
+// R_TRUE: one line that takes the width it is given and, when its
+// text is longer, is cut and closed with "…". It asks for no more width
+// than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+// Markdown. XML: Ellipsis="true".
+label_set_ellipsis :: proc(label: Widget, ellipsis: i32) {
+	raw.Rlabel_set_ellipsis(raw.Rid(label), ellipsis)
+}
+
 // Text color (R_COLOR_TEXT of this widget).
 label_set_color :: proc(label: Widget, r: f32, g: f32, b: f32, a: f32) {
 	raw.Rlabel_set_color(raw.Rid(label), r, g, b, a)
@@ -2413,15 +2442,14 @@ label_get_plain_text :: proc(label: Widget) -> string {
 	return string(raw.Rlabel_get_plain_text(raw.Rid(label)))
 }
 
-// R_TRUE lets the user select the text of the label with the
-// mouse, as on a web page (Selectable="true" in XML): drag to select, a
-// double click selects a word, a triple click a paragraph, Shift + click
-// extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-// everything. A click elsewhere takes the selection away. Plain and
-// Markdown labels alike: a copy of a Markdown label is its text without
-// the marks, and its links are still clicked, not selected. The label
-// takes the mouse (what holds it no longer receives the clicks on it) and
-// the keyboard after a click; Tab passes it by. Default R_FALSE.
+// R_TRUE gives each code block of a Markdown label a Copy button:
+// it shows in the block's top right corner while the pointer is over the
+// block, copies the block's code (without the fences) and says Copied for
+// a moment. Default R_FALSE.
+label_set_code_copy :: proc(label: Widget, enabled: bool) {
+	raw.Rlabel_set_code_copy(raw.Rid(label), (1 if enabled else 0))
+}
+
 label_set_selectable :: proc(label: Widget, selectable: bool) {
 	raw.Rlabel_set_selectable(raw.Rid(label), (1 if selectable else 0))
 }
@@ -6226,6 +6254,40 @@ node_graph_get_pin_label_width :: proc(graph: Widget) -> f32 {
 // Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color.
 node_graph_set_node_badge_color :: proc(graph: Widget, node: i32, r: f32, g: f32, b: f32) {
 	raw.Rnode_graph_set_node_badge_color(raw.Rid(graph), node, r, g, b)
+}
+
+// How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission).
+node_graph_set_node_form :: proc(graph: Widget, node: i32, form: Node_Form) {
+	raw.Rnode_graph_set_node_form(raw.Rid(graph), node, raw.RNodeForm(form))
+}
+
+// The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+// the node's color (Rnode_graph_set_node_color). An active node
+// (Rnode_graph_set_node_active) has a moon going round its ring.
+node_graph_set_node_ring :: proc(graph: Widget, node: i32, ring: Node_Ring, filled: i32) {
+	raw.Rnode_graph_set_node_ring(raw.Rid(graph), node, raw.RNodeRing(ring), filled)
+}
+
+// Dashes along one link, `dash` long with `gap` between them (logical
+// units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+node_graph_set_link_dashed :: proc(graph: Widget, link: i32, dash: f32, gap: f32) {
+	raw.Rnode_graph_set_link_dashed(raw.Rid(graph), link, dash, gap)
+}
+
+// R_TRUE: pulses of light run along this link always, whatever
+// Rnode_graph_set_flow_visible says of the others (the one step in progress).
+node_graph_set_link_flow :: proc(graph: Widget, link: i32, flow: i32) {
+	raw.Rnode_graph_set_link_flow(raw.Rid(graph), link, flow)
+}
+
+// Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
+node_graph_set_link_color :: proc(graph: Widget, link: i32, r: f32, g: f32, b: f32, a: f32) {
+	raw.Rnode_graph_set_link_color(raw.Rid(graph), link, r, g, b, a)
+}
+
+// R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+node_graph_set_starfield :: proc(graph: Widget, starfield: i32) {
+	raw.Rnode_graph_set_starfield(raw.Rid(graph), starfield)
 }
 
 block_editor_create :: proc() -> (handle: Widget, ok: bool) #optional_ok {

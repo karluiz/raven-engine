@@ -503,6 +503,12 @@ public:
 	/// R_TRUE wraps the text on the width given by the parent.
 	void set_wrap(int wrap) const { Rlabel_set_wrap(id_, wrap); }
 
+	/// R_TRUE: one line that takes the width it is given and, when its
+	/// text is longer, is cut and closed with "…". It asks for no more width
+	/// than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+	/// Markdown. XML: Ellipsis="true".
+	void set_ellipsis(int ellipsis) const { Rlabel_set_ellipsis(id_, ellipsis); }
+
 	/// Text color (R_COLOR_TEXT of this widget).
 	void set_color(float r, float g, float b, float a) const { Rlabel_set_color(id_, r, g, b, a); }
 
@@ -540,15 +546,12 @@ public:
 	/// The text of a Markdown label without its marks, as a reader sees it. Valid until the next call.
 	const char* get_plain_text() const { return Rlabel_get_plain_text(id_); }
 
-	/// R_TRUE lets the user select the text of the label with the
-	/// mouse, as on a web page (Selectable="true" in XML): drag to select, a
-	/// double click selects a word, a triple click a paragraph, Shift + click
-	/// extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
-	/// everything. A click elsewhere takes the selection away. Plain and
-	/// Markdown labels alike: a copy of a Markdown label is its text without
-	/// the marks, and its links are still clicked, not selected. The label
-	/// takes the mouse (what holds it no longer receives the clicks on it) and
-	/// the keyboard after a click; Tab passes it by. Default R_FALSE.
+	/// R_TRUE gives each code block of a Markdown label a Copy button:
+	/// it shows in the block's top right corner while the pointer is over the
+	/// block, copies the block's code (without the fences) and says Copied for
+	/// a moment. Default R_FALSE.
+	void set_code_copy(int enabled) const { Rlabel_set_code_copy(id_, enabled); }
+
 	void set_selectable(int selectable) const { Rlabel_set_selectable(id_, selectable); }
 
 	int get_selectable() const { return Rlabel_get_selectable(id_); }
@@ -964,6 +967,8 @@ public:
 	void set_item_color_callback(std::function<int(Rid, int, float*, float*, float*, float*)> callback) const {
 		Rlist_view_set_item_color_callback(id_, [](Rid list_view, int index, float* r, float* g, float* b, float* a, void* kept_) -> int { return (*static_cast<std::function<int(Rid, int, float*, float*, float*, float*)>*>(kept_))(list_view, index, r, g, b, a); }, detail::keep(id_, 19, std::move(callback)));
 	}
+
+	void set_item_icon_callback(RListItemIconCallback callback, float size, float opacity, void* user_data) const { Rlist_view_set_item_icon_callback(id_, callback, size, opacity, user_data); }
 
 	/// Selects a row. -1 selects nothing.
 	void set_selected(int index) const { Rlist_view_set_selected(id_, index); }
@@ -2645,6 +2650,12 @@ public:
 	/// characters), used by default by the text editors. In XML: Font="monospace".
 	static Font get_monospace() { return Font(Rfont_get_monospace()); }
 
+	/// Makes `font` the fixed-width font: what Font="monospace" names, the
+	/// default of code editors and of code in Markdown. What already wore the
+	/// previous one wears this one at once. R_INVALID_ID goes back to the
+	/// embedded Roboto Mono. Give the font a fallback for characters it lacks.
+	void set_monospace() const { Rfont_set_monospace(id_); }
+
 	/// Font used for the characters missing from `font` (symbols, icons,
 	/// other scripts). Fallbacks can be chained.
 	void set_fallback(Rid fallback) const { Rfont_set_fallback(id_, fallback); }
@@ -3092,6 +3103,15 @@ inline float get_ui_scale() { return Rget_ui_scale(); }
 inline void set_animations_enabled(int enabled) { Rset_animations_enabled(enabled); }
 
 inline int get_animations_enabled() { return Rget_animations_enabled(); }
+
+/// R_TRUE: the scrollbars of every theme show only while their content
+/// moves (and while the pointer is on their thumb, to grab it), fading out a
+/// moment after, drawn over the content; a scroll box then takes no room for
+/// them, so its content never re-wraps when they come and go. The glass
+/// themes always behave so. Default R_FALSE.
+inline void set_overlay_scrollbars(int enabled) { Rset_overlay_scrollbars(enabled); }
+
+inline int get_overlay_scrollbars() { return Rget_overlay_scrollbars(); }
 
 /// Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion.
 inline void set_animation_speed(float speed) { Rset_animation_speed(speed); }
@@ -5858,6 +5878,28 @@ inline float node_graph_get_pin_label_width(Rid graph) { return Rnode_graph_get_
 
 /// Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color.
 inline void node_graph_set_node_badge_color(Rid graph, int node, float r, float g, float b) { Rnode_graph_set_node_badge_color(graph, node, r, g, b); }
+
+/// How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission).
+inline void node_graph_set_node_form(Rid graph, int node, RNodeForm form) { Rnode_graph_set_node_form(graph, node, form); }
+
+/// The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+/// the node's color (Rnode_graph_set_node_color). An active node
+/// (Rnode_graph_set_node_active) has a moon going round its ring.
+inline void node_graph_set_node_ring(Rid graph, int node, RNodeRing ring, int filled) { Rnode_graph_set_node_ring(graph, node, ring, filled); }
+
+/// Dashes along one link, `dash` long with `gap` between them (logical
+/// units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+inline void node_graph_set_link_dashed(Rid graph, int link, float dash, float gap) { Rnode_graph_set_link_dashed(graph, link, dash, gap); }
+
+/// R_TRUE: pulses of light run along this link always, whatever
+/// Rnode_graph_set_flow_visible says of the others (the one step in progress).
+inline void node_graph_set_link_flow(Rid graph, int link, int flow) { Rnode_graph_set_link_flow(graph, link, flow); }
+
+/// Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
+inline void node_graph_set_link_color(Rid graph, int link, float r, float g, float b, float a) { Rnode_graph_set_link_color(graph, link, r, g, b, a); }
+
+/// R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+inline void node_graph_set_starfield(Rid graph, int starfield) { Rnode_graph_set_starfield(graph, starfield); }
 
 inline Rid block_editor_create() { return Rblock_editor_create(); }
 

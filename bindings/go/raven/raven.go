@@ -1194,6 +1194,24 @@ const (
 	R_TIMELINE_MARKER RTimelineItem = 0x0463
 )
 
+// RNodeForm: How a node is drawn (Rnode_graph_set_node_form).
+type RNodeForm int32
+
+const (
+	R_NODE_FORM_CARD     RNodeForm = 0
+	R_NODE_FORM_WAYPOINT RNodeForm = 1
+)
+
+// RNodeRing: The stroke of a waypoint's ring (Rnode_graph_set_node_ring).
+type RNodeRing int32
+
+const (
+	R_NODE_RING_SOLID  RNodeRing = 0
+	R_NODE_RING_DASHED RNodeRing = 1
+	R_NODE_RING_SPLIT  RNodeRing = 2
+	R_NODE_RING_BROKEN RNodeRing = 3
+)
+
 type RBlockShape int32
 
 const (
@@ -1652,6 +1670,18 @@ func SetAnimationsEnabled(enabled int) {
 
 func GetAnimationsEnabled() int {
 	return int(C.Rget_animations_enabled())
+}
+
+// SetOverlayScrollbars: R_TRUE: the scrollbars of every theme show only while their content moves (and while
+// the pointer is on their thumb, to grab it), fading out a moment after, drawn over the content; a scroll box
+// then takes no room for them, so its content never re-wraps when they come and go. The glass themes always
+// behave so. Default R_FALSE.
+func SetOverlayScrollbars(enabled int) {
+	C.Rset_overlay_scrollbars(C.int(enabled))
+}
+
+func GetOverlayScrollbars() int {
+	return int(C.Rget_overlay_scrollbars())
 }
 
 // SetAnimationSpeed: Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion.
@@ -2784,6 +2814,13 @@ func FontGetMonospace() ID {
 	return ID(C.Rfont_get_monospace())
 }
 
+// FontSetMonospace: Makes `font` the fixed-width font: what Font="monospace" names, the default of code
+// editors and of code in Markdown. What already wore the previous one wears this one at once. R_INVALID_ID
+// goes back to the embedded Roboto Mono. Give the font a fallback for characters it lacks.
+func FontSetMonospace(font ID) {
+	C.Rfont_set_monospace(C.Rid(font))
+}
+
 // FontSetFallback: Font used for the characters missing from `font` (symbols, icons, other scripts).
 // Fallbacks can be chained.
 func FontSetFallback(font ID, fallback ID) {
@@ -3739,6 +3776,13 @@ func LabelSetWrap(label ID, wrap int) {
 	C.Rlabel_set_wrap(C.Rid(label), C.int(wrap))
 }
 
+// LabelSetEllipsis: R_TRUE: one line that takes the width it is given and, when its text is longer, is cut
+// and closed with "…". It asks for no more width than the mark, so give it Slot.Fill. Ignored while it wraps
+// or shows Markdown. XML: Ellipsis="true".
+func LabelSetEllipsis(label ID, ellipsis int) {
+	C.Rlabel_set_ellipsis(C.Rid(label), C.int(ellipsis))
+}
+
 // LabelSetColor: Text color (R_COLOR_TEXT of this widget).
 func LabelSetColor(label ID, r float32, g float32, b float32, a float32) {
 	C.Rlabel_set_color(C.Rid(label), C.float(r), C.float(g), C.float(b), C.float(a))
@@ -3777,12 +3821,13 @@ func LabelGetPlainText(label ID) string {
 	return C.GoString(C.Rlabel_get_plain_text(C.Rid(label)))
 }
 
-// LabelSetSelectable: R_TRUE lets the user select the text of the label with the mouse, as on a web page
-// (Selectable="true" in XML): drag to select, a double click selects a word, a triple click a paragraph,
-// Shift + click extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects everything. A click
-// elsewhere takes the selection away. Plain and Markdown labels alike: a copy of a Markdown label is its text
-// without the marks, and its links are still clicked, not selected. The label takes the mouse (what holds it
-// no longer receives the clicks on it) and the keyboard after a click; Tab passes it by. Default R_FALSE.
+// LabelSetCodeCopy: R_TRUE gives each code block of a Markdown label a Copy button: it shows in the block's
+// top right corner while the pointer is over the block, copies the block's code (without the fences) and says
+// Copied for a moment. Default R_FALSE.
+func LabelSetCodeCopy(label ID, enabled int) {
+	C.Rlabel_set_code_copy(C.Rid(label), C.int(enabled))
+}
+
 func LabelSetSelectable(label ID, selectable int) {
 	C.Rlabel_set_selectable(C.Rid(label), C.int(selectable))
 }
@@ -8821,6 +8866,42 @@ func NodeGraphSetNodeBadgeColor(graph ID, node int, r float32, g float32, b floa
 	C.Rnode_graph_set_node_badge_color(C.Rid(graph), C.int(node), C.float(r), C.float(g), C.float(b))
 }
 
+// NodeGraphSetNodeForm: How a node is drawn: a card (default) or a waypoint (a ring, for a route or a
+// mission).
+func NodeGraphSetNodeForm(graph ID, node int, form RNodeForm) {
+	C.Rnode_graph_set_node_form(C.Rid(graph), C.int(node), C.RNodeForm(form))
+}
+
+// NodeGraphSetNodeRing: The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of the node's
+// color (Rnode_graph_set_node_color). An active node (Rnode_graph_set_node_active) has a moon going round its
+// ring.
+func NodeGraphSetNodeRing(graph ID, node int, ring RNodeRing, filled int) {
+	C.Rnode_graph_set_node_ring(C.Rid(graph), C.int(node), C.RNodeRing(ring), C.int(filled))
+}
+
+// NodeGraphSetLinkDashed: Dashes along one link, `dash` long with `gap` between them (logical units at zoom
+// 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+func NodeGraphSetLinkDashed(graph ID, link int, dash float32, gap float32) {
+	C.Rnode_graph_set_link_dashed(C.Rid(graph), C.int(link), C.float(dash), C.float(gap))
+}
+
+// NodeGraphSetLinkFlow: R_TRUE: pulses of light run along this link always, whatever
+// Rnode_graph_set_flow_visible says of the others (the one step in progress).
+func NodeGraphSetLinkFlow(graph ID, link int, flow int) {
+	C.Rnode_graph_set_link_flow(C.Rid(graph), C.int(link), C.int(flow))
+}
+
+// NodeGraphSetLinkColor: Color of one link, over its pins' colors (a step taken, a step ahead); a negative
+// component restores them.
+func NodeGraphSetLinkColor(graph ID, link int, r float32, g float32, b float32, a float32) {
+	C.Rnode_graph_set_link_color(C.Rid(graph), C.int(link), C.float(r), C.float(g), C.float(b), C.float(a))
+}
+
+// NodeGraphSetStarfield: R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+func NodeGraphSetStarfield(graph ID, starfield int) {
+	C.Rnode_graph_set_starfield(C.Rid(graph), C.int(starfield))
+}
+
 func BlockEditorCreate() ID {
 	return ID(C.Rblock_editor_create())
 }
@@ -10737,9 +10818,9 @@ func TestGetScriptError() string {
 // Rcheckbox_set_changed_callback, Rslider_set_changed_callback, Rimage_set_finished_callback
 // Rtext_input_set_changed_callback, Rtext_input_set_committed_callback, Rspin_box_set_changed_callback
 // Rcombo_box_set_changed_callback, Rcombo_box_set_text_changed_callback, Rlist_view_set_virtual_items
-// Rlist_view_set_item_color_callback, Rlist_view_set_selection_changed_callback
-// Rlist_view_set_activated_callback, Rtree_item_set_user_handle, Rtree_item_get_user_handle
-// Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
+// Rlist_view_set_item_color_callback, Rlist_view_set_item_icon_callback
+// Rlist_view_set_selection_changed_callback, Rlist_view_set_activated_callback, Rtree_item_set_user_handle
+// Rtree_item_get_user_handle, Rtree_view_set_selection_changed_callback, Rtree_view_set_activated_callback
 // Rtree_view_set_context_callback, Rmenu_item_set_clicked_callback, Rtile_view_set_items
 // Rtile_view_set_sections, Rtile_view_set_section_toggled_callback, Rtile_view_set_drag_data_callback
 // Rtile_view_set_drag_out_callback, Rtile_view_set_selection_changed_callback

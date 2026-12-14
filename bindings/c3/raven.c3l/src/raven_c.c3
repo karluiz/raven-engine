@@ -1300,6 +1300,27 @@ const RTimelineItem R_TIMELINE_CLIP = 0x0461;
 const RTimelineItem R_TIMELINE_KEY = 0x0462;
 const RTimelineItem R_TIMELINE_MARKER = 0x0463;
 
+<* How a node is drawn (Rnode_graph_set_node_form). *>
+alias RNodeForm = CInt;
+<* A card: a header with the title, rows of pins, the content below (the default). *>
+const RNodeForm R_NODE_FORM_CARD = 0;
+<*
+ A waypoint: a ring with the node's icon in it and the content under it, no
+ card, no title, no pin labels. Its first input and first output sit on the
+ left and right of the ring and show only while the pointer is on the node.
+*>
+const RNodeForm R_NODE_FORM_WAYPOINT = 1;
+
+<* The stroke of a waypoint's ring (Rnode_graph_set_node_ring). *>
+alias RNodeRing = CInt;
+const RNodeRing R_NODE_RING_SOLID = 0;
+<* Short dashes: what is ahead. *>
+const RNodeRing R_NODE_RING_DASHED = 1;
+<* Two arcs, open left and right: a docking ring. *>
+const RNodeRing R_NODE_RING_SPLIT = 2;
+<* Open at the top: something broke. *>
+const RNodeRing R_NODE_RING_BROKEN = 3;
+
 alias RBlockShape = CInt;
 <* A step: snaps under another one, others snap under it. *>
 const RBlockShape R_BLOCK_STATEMENT = 0x0700;
@@ -1859,6 +1880,14 @@ alias RListItemTextCallback = fn char*(Rid list_view, CInt index, void* user_dat
  kept on a selected or hovered row. NULL removes the callback.
 *>
 alias RListItemColorCallback = fn CInt(Rid list_view, CInt index, float* r, float* g, float* b, float* a, void* user_data);
+<*
+ Puts an icon before the text of rows (the kind of a row): the list asks
+ for the texture of each row it draws and paints it `size` units square,
+ in the color of the row's text at `opacity` (0..1; 0 means 1), so a
+ white icon follows the theme. Return R_INVALID_ID for a row without one;
+ every row keeps the room so the texts line up. NULL removes the icons.
+*>
+alias RListItemIconCallback = fn Rid(Rid list_view, CInt index, void* user_data);
 alias RListEventCallback = fn void(Rid list_view, CInt index, void* user_data);
 alias RTreeEventCallback = fn void(Rid tree_view, Rid item, void* user_data);
 <*
@@ -3305,6 +3334,17 @@ extern fn void r_set_animations_enabled(CInt enabled) @cname("Rset_animations_en
 
 extern fn CInt r_get_animations_enabled() @cname("Rget_animations_enabled");
 
+<*
+ R_TRUE: the scrollbars of every theme show only while their content
+ moves (and while the pointer is on their thumb, to grab it), fading out a
+ moment after, drawn over the content; a scroll box then takes no room for
+ them, so its content never re-wraps when they come and go. The glass
+ themes always behave so. Default R_FALSE.
+*>
+extern fn void r_set_overlay_scrollbars(CInt enabled) @cname("Rset_overlay_scrollbars");
+
+extern fn CInt r_get_overlay_scrollbars() @cname("Rget_overlay_scrollbars");
+
 <* Multiplies the speed of every animation. 1 is the default, 0.25 a slow motion. *>
 extern fn void r_set_animation_speed(float speed) @cname("Rset_animation_speed");
 
@@ -4362,6 +4402,14 @@ extern fn Rid r_font_get_default() @cname("Rfont_get_default");
 extern fn Rid r_font_get_monospace() @cname("Rfont_get_monospace");
 
 <*
+ Makes `font` the fixed-width font: what Font="monospace" names, the
+ default of code editors and of code in Markdown. What already wore the
+ previous one wears this one at once. R_INVALID_ID goes back to the
+ embedded Roboto Mono. Give the font a fallback for characters it lacks.
+*>
+extern fn void r_font_set_monospace(Rid font) @cname("Rfont_set_monospace");
+
+<*
  Font used for the characters missing from `font` (symbols, icons,
  other scripts). Fallbacks can be chained.
 *>
@@ -5090,6 +5138,14 @@ extern fn void r_label_set_text_align(Rid label, RTextAlign align) @cname("Rlabe
 <* R_TRUE wraps the text on the width given by the parent. *>
 extern fn void r_label_set_wrap(Rid label, CInt wrap) @cname("Rlabel_set_wrap");
 
+<*
+ R_TRUE: one line that takes the width it is given and, when its
+ text is longer, is cut and closed with "…". It asks for no more width
+ than the mark, so give it Slot.Fill. Ignored while it wraps or shows
+ Markdown. XML: Ellipsis="true".
+*>
+extern fn void r_label_set_ellipsis(Rid label, CInt ellipsis) @cname("Rlabel_set_ellipsis");
+
 <* Text color (R_COLOR_TEXT of this widget). *>
 extern fn void r_label_set_color(Rid label, float r, float g, float b, float a) @cname("Rlabel_set_color");
 
@@ -5129,16 +5185,13 @@ extern fn void r_label_set_link_callback(Rid label, RLabelLinkCallback callback,
 extern fn char* r_label_get_plain_text(Rid label) @cname("Rlabel_get_plain_text");
 
 <*
- R_TRUE lets the user select the text of the label with the
- mouse, as on a web page (Selectable="true" in XML): drag to select, a
- double click selects a word, a triple click a paragraph, Shift + click
- extends the selection; then Ctrl+C (Cmd+C) copies it and Ctrl+A selects
- everything. A click elsewhere takes the selection away. Plain and
- Markdown labels alike: a copy of a Markdown label is its text without
- the marks, and its links are still clicked, not selected. The label
- takes the mouse (what holds it no longer receives the clicks on it) and
- the keyboard after a click; Tab passes it by. Default R_FALSE.
+ R_TRUE gives each code block of a Markdown label a Copy button:
+ it shows in the block's top right corner while the pointer is over the
+ block, copies the block's code (without the fences) and says Copied for
+ a moment. Default R_FALSE.
 *>
+extern fn void r_label_set_code_copy(Rid label, CInt enabled) @cname("Rlabel_set_code_copy");
+
 extern fn void r_label_set_selectable(Rid label, CInt selectable) @cname("Rlabel_set_selectable");
 
 extern fn CInt r_label_get_selectable(Rid label) @cname("Rlabel_get_selectable");
@@ -5447,6 +5500,8 @@ extern fn CInt r_list_view_get_item_count(Rid list_view) @cname("Rlist_view_get_
 extern fn void r_list_view_set_virtual_items(Rid list_view, CInt count, RListItemTextCallback callback, void* user_data) @cname("Rlist_view_set_virtual_items");
 
 extern fn void r_list_view_set_item_color_callback(Rid list_view, RListItemColorCallback callback, void* user_data) @cname("Rlist_view_set_item_color_callback");
+
+extern fn void r_list_view_set_item_icon_callback(Rid list_view, RListItemIconCallback callback, float size, float opacity, void* user_data) @cname("Rlist_view_set_item_icon_callback");
 
 <* Selects a row. -1 selects nothing. *>
 extern fn void r_list_view_set_selected(Rid list_view, CInt index) @cname("Rlist_view_set_selected");
@@ -8389,6 +8444,34 @@ extern fn float r_node_graph_get_pin_label_width(Rid graph) @cname("Rnode_graph_
 
 <* Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color. *>
 extern fn void r_node_graph_set_node_badge_color(Rid graph, CInt node, float r, float g, float b) @cname("Rnode_graph_set_node_badge_color");
+
+<* How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission). *>
+extern fn void r_node_graph_set_node_form(Rid graph, CInt node, RNodeForm form) @cname("Rnode_graph_set_node_form");
+
+<*
+ The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+ the node's color (Rnode_graph_set_node_color). An active node
+ (Rnode_graph_set_node_active) has a moon going round its ring.
+*>
+extern fn void r_node_graph_set_node_ring(Rid graph, CInt node, RNodeRing ring, CInt filled) @cname("Rnode_graph_set_node_ring");
+
+<*
+ Dashes along one link, `dash` long with `gap` between them (logical
+ units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+*>
+extern fn void r_node_graph_set_link_dashed(Rid graph, CInt link, float dash, float gap) @cname("Rnode_graph_set_link_dashed");
+
+<*
+ R_TRUE: pulses of light run along this link always, whatever
+ Rnode_graph_set_flow_visible says of the others (the one step in progress).
+*>
+extern fn void r_node_graph_set_link_flow(Rid graph, CInt link, CInt flow) @cname("Rnode_graph_set_link_flow");
+
+<* Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them. *>
+extern fn void r_node_graph_set_link_color(Rid graph, CInt link, float r, float g, float b, float a) @cname("Rnode_graph_set_link_color");
+
+<* R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it). *>
+extern fn void r_node_graph_set_starfield(Rid graph, CInt starfield) @cname("Rnode_graph_set_starfield");
 
 extern fn Rid r_block_editor_create() @cname("Rblock_editor_create");
 
