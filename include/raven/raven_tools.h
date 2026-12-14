@@ -605,6 +605,50 @@ extern "C" {
 	/** @brief Color of the badge pill of one node (Rnode_graph_set_node_badge); its text turns dark or light to suit it. A negative component restores the look's color. */
 	RAVEN_API void Rnode_graph_set_node_badge_color(Rid graph, int node, float r, float g, float b);
 
+	/** How a node is drawn (Rnode_graph_set_node_form). */
+	typedef enum RNodeForm {
+		/** A card: a header with the title, rows of pins, the content below (the default). */
+		R_NODE_FORM_CARD = 0,
+		/**
+		 * A waypoint: a ring with the node's icon in it and the content under it, no
+		 * card, no title, no pin labels. Its first input and first output sit on the
+		 * left and right of the ring and show only while the pointer is on the node.
+		 */
+		R_NODE_FORM_WAYPOINT
+	} RNodeForm;
+	/** The stroke of a waypoint's ring (Rnode_graph_set_node_ring). */
+	typedef enum RNodeRing {
+		R_NODE_RING_SOLID = 0,
+		/** Short dashes: what is ahead. */
+		R_NODE_RING_DASHED,
+		/** Two arcs, open left and right: a docking ring. */
+		R_NODE_RING_SPLIT,
+		/** Open at the top: something broke. */
+		R_NODE_RING_BROKEN
+	} RNodeRing;
+	/** @brief How a node is drawn: a card (default) or a waypoint (a ring, for a route or a mission). */
+	RAVEN_API void Rnode_graph_set_node_form(Rid graph, int node, RNodeForm form);
+	/**
+	 * @brief The ring of a waypoint: its stroke, and R_TRUE to fill it with a tint of
+	 * the node's color (Rnode_graph_set_node_color). An active node
+	 * (Rnode_graph_set_node_active) has a moon going round its ring.
+	 */
+	RAVEN_API void Rnode_graph_set_node_ring(Rid graph, int node, RNodeRing ring, int filled);
+	/**
+	 * @brief Dashes along one link, `dash` long with `gap` between them (logical
+	 * units at zoom 1); 0 and 0 draw it whole again (a step ahead, not taken yet).
+	 */
+	RAVEN_API void Rnode_graph_set_link_dashed(Rid graph, int link, float dash, float gap);
+	/**
+	 * @brief R_TRUE: pulses of light run along this link always, whatever
+	 * Rnode_graph_set_flow_visible says of the others (the one step in progress).
+	 */
+	RAVEN_API void Rnode_graph_set_link_flow(Rid graph, int link, int flow);
+	/** @brief Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them. */
+	RAVEN_API void Rnode_graph_set_link_color(Rid graph, int link, float r, float g, float b, float a);
+	/** @brief R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it). */
+	RAVEN_API void Rnode_graph_set_starfield(Rid graph, int starfield);
+
 	/* ============================================================================
 	 *  Block editor
 	 *

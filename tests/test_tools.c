@@ -499,6 +499,44 @@ static void test_node_graph_editor_hooks(void) {
 		CHECK(Rnode_graph_get_link_count(graph) == 1); /* hidden, not removed */
 		Rnode_graph_set_link_hidden(graph, link, R_FALSE);
 		CHECK(Rnode_graph_get_link_at(graph, mx, my) == link);
+		/* a link in dashes, flowing, of its own color: still a link under the pointer; restored */
+		Rnode_graph_set_link_dashed(graph, link, 5.0f, 7.0f);
+		Rnode_graph_set_link_flow(graph, link, R_TRUE);
+		Rnode_graph_set_link_color(graph, link, 0.4f, 0.8f, 0.6f, 1.0f);
+		Rdraw_frame();
+		CHECK(Rnode_graph_get_link_at(graph, mx, my) == link);
+		Rnode_graph_set_link_dashed(graph, link, 0.0f, 0.0f);
+		Rnode_graph_set_link_flow(graph, link, R_FALSE);
+		Rnode_graph_set_link_color(graph, link, -1.0f, -1.0f, -1.0f, -1.0f);
+		/* a waypoint: its pins on either side of its ring, the content under it; back to a card */
+		{
+			float w0, h0, w1, h1, ix, iy, ox, oy, nx, ny;
+			Rnode_graph_get_node_size(graph, b, &w0, &h0);
+			Rnode_graph_set_node_form(graph, b, R_NODE_FORM_WAYPOINT);
+			Rnode_graph_set_node_ring(graph, b, R_NODE_RING_SPLIT, R_TRUE);
+			Rnode_graph_set_node_active(graph, b, R_TRUE);
+			Rnode_graph_set_starfield(graph, R_TRUE);
+			Rdraw_frame();
+			Rnode_graph_get_node_size(graph, b, &w1, &h1);
+			Rnode_graph_get_node_position(graph, b, &nx, &ny);
+			Rnode_graph_get_pin_position(graph, b_in, &ix, &iy);
+			CHECK(w1 >= 44.0f && h1 >= 44.0f);
+			CHECK(iy > ny + 15.0f && iy < ny + 30.0f); /* at the height of the ring's middle */
+			CHECK(ix > nx && ix < nx + w1 * 0.5f);     /* left of the middle: on the ring */
+			{
+				int b_out = Rnode_graph_add_output(graph, b, "Out", NULL);
+				Rdraw_frame();
+				Rnode_graph_get_pin_position(graph, b_out, &ox, &oy);
+				CHECK(fabsf(oy - iy) < 0.5f && ox > ix);
+				Rnode_graph_remove_pin(graph, b_out);
+			}
+			Rnode_graph_set_node_active(graph, b, R_FALSE);
+			Rnode_graph_set_starfield(graph, R_FALSE);
+			Rnode_graph_set_node_form(graph, b, R_NODE_FORM_CARD);
+			Rdraw_frame();
+			Rnode_graph_get_node_size(graph, b, &w1, &h1);
+			CHECK(fabsf(w1 - w0) < 0.5f && fabsf(h1 - h0) < 0.5f);
+		}
 		/* a tag sits left of an input, outside the node; it is the pin's under the pointer */
 		Rnode_graph_set_pin_tag(graph, b_in, "net 1");
 		Rdraw_frame();

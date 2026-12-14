@@ -38,6 +38,9 @@
 #define RVN_NG_ZOOM_MAX  2.0f
 /** Below this zoom the widgets inside the nodes are too small to be used: clicks go to the node. */
 #define RVN_NG_ZOOM_USABLE 0.45f
+/** A waypoint: the radius of its ring, and the room between the ring and its content. */
+#define RVN_NG_RING      22.0f
+#define RVN_NG_RING_GAP  8.0f
 
 typedef enum rvn_ng_drag_t {
 	RVN_NG_DRAG_NONE = 0,
@@ -138,6 +141,8 @@ typedef struct rvn_ng_node_t {
 	rvn_item_look_t style;
 	/** Image before its title (Icon), or R_INVALID_ID. */
 	Rid icon;
+	/** RNodeForm, and for a waypoint its ring (RNodeRing) and whether it is filled. */
+	int form, ring, ring_filled;
 	/** R_FALSE: the icon is the application's (Rnode_graph_set_node_icon), not deleted with the node. */
 	int icon_owned;
 } rvn_ng_node_t;
@@ -156,6 +161,12 @@ typedef struct rvn_ng_link_t {
 	int has_last;
 	/** Rnode_graph_set_link_hidden: kept (its pins are linked) but not drawn, and not under the pointer. */
 	int hidden;
+	/** Rnode_graph_set_link_dashed (0: whole), Rnode_graph_set_link_flow, Rnode_graph_set_link_color. */
+	float dash, gap;
+	int flow;
+	RSpring flow_shown;
+	rvn_color_t color;
+	int has_color;
 } rvn_ng_link_t;
 
 /**
@@ -206,6 +217,8 @@ typedef struct rvn_node_graph_t {
 	int frame_pending;
 
 	int grid_hidden;
+	/** Rnode_graph_set_starfield: stars in place of the grid. */
+	int starfield;
 	/** RVisualPreset (0: AUTO); what was given to the parts of the graph (attributes), allocated on first use. */
 	int preset;
 	rvn_look_overrides_t* over;
@@ -498,6 +511,27 @@ static void rvn_ng_geometry(rvn_node_graph_t* graph) {
 		float widest_in = 0.0f, widest_out = 0.0f, top;
 		float width = rvn_maxf(RVN_NG_MIN_WIDTH, rvn_widget_text_width(widget, graph->bold, size, node->title) + 30.0f);
 		rvn_vec2_t content = rvn_vec2(0.0f, 0.0f);
+
+		if (node->form == R_NODE_FORM_WAYPOINT) {
+			/* the ring on top, the content centered under it; the pins on either side of the ring */
+			int first_in = R_TRUE, first_out = R_TRUE;
+			if (node->content && node->content->visibility != R_COLLAPSED) content = rvn_widget_measure(node->content);
+			node->w = ceilf(rvn_maxf(RVN_NG_RING * 2.0f + 24.0f, content.x));
+			node->content_rect = rvn_rect((node->w - content.x) * 0.5f, RVN_NG_RING * 2.0f + RVN_NG_RING_GAP, content.x, content.y);
+			node->h = ceilf(RVN_NG_RING * 2.0f + (content.y > 0.0f ? RVN_NG_RING_GAP + content.y : 0.0f));
+			for (k = 0; k < graph->pin_count; k++) {
+				rvn_ng_pin_t* pin = &graph->pins[k];
+				if (pin->node != node->id) continue;
+				pin->label_width = 0.0f;
+				pin->y = RVN_NG_RING;
+				pin->x = node->w * 0.5f + (pin->output ? RVN_NG_RING : -RVN_NG_RING);
+				/* (only the first of each side is on the ring; the others wait under it) */
+				if (pin->output ? !first_out : !first_in) pin->y = RVN_NG_RING * 2.0f;
+				if (pin->output) first_out = R_FALSE;
+				else first_in = R_FALSE;
+			}
+			continue;
+		}
 
 		for (k = 0; k < graph->pin_count; k++) {
 			rvn_ng_pin_t* pin = &graph->pins[k];
@@ -1595,6 +1629,141 @@ static void rvn_ng_paint_node(rvn_node_graph_t* graph, const RPainter* canvas, c
 	}
 }
 
+/* An arc of a circle from angle a0 to a1 (radians, clockwise on screen), as cubic curves of a quarter turn at most. */
+static void rvn_ng_paint_arc(RPainter* painter, float cx, float cy, float r, float a0, float a1, float thickness, rvn_color_t color) {
+	rvn_curve_t curve;
+	int pieces = (int)ceilf(fabsf(a1 - a0) / 1.5707964f), i;
+	float step = (a1 - a0) / (float)(pieces > 0 ? pieces : 1), k;
+	if (pieces <= 0) return;
+	memset(&curve, 0, sizeof(curve));
+	curve.thickness = thickness;
+	curve.from = curve.to = color;
+	k = 4.0f / 3.0f * tanf(step / 4.0f);
+	for (i = 0; i < pieces; i++) {
+		float s = a0 + step * (float)i, e = s + step, p[8];
+		float sx = cosf(s), sy = sinf(s), ex = cosf(e), ey = sinf(e);
+		p[0] = cx + r * sx; p[1] = cy + r * sy;
+		p[2] = cx + r * (sx - k * sy); p[3] = cy + r * (sy + k * sx);
+		p[4] = cx + r * (ex + k * ey); p[5] = cy + r * (ey - k * ex);
+		p[6] = cx + r * ex; p[7] = cy + r * ey;
+		rvn_paint_curve(painter, p, &curve);
+	}
+}
+
+/*
+ * A waypoint (R_NODE_FORM_WAYPOINT): a ring on the canvas, filled with the canvas (the wires that reach it
+ * stop at its edge) or with a tint of its color, its icon inside, its content under it. Light around it while
+ * selected; a moon goes round it while it is active; its pins show while the pointer is on it.
+ */
+static void rvn_ng_paint_waypoint(rvn_node_graph_t* graph, const RPainter* canvas, const RPainter* layer, const rvn_ng_look_t* look, rvn_ng_node_t* node) {
+	RPainter painter = *canvas;
+	uint32_t first_instance = canvas->list->instance_count, first_command = canvas->list->command_count, k;
+	int held = node->selected && graph->drag == RVN_NG_DRAG_MOVE && graph->drag_moved;
+	int hot = node->id == graph->hot_node && painter.enabled && graph->drag == RVN_NG_DRAG_NONE;
+	float appear = rvn_paint_spring_from(&painter, &node->appear, 1.0f, R_MOTION_BOUNCY);
+	float lift = rvn_clampf(rvn_paint_spring(&painter, &node->lift, held ? 1.0f : (hot ? 0.3f : 0.0f), R_MOTION_SNAPPY), 0.0f, 1.3f);
+	float glow = rvn_clampf(rvn_paint_spring(&painter, &node->glow, node->selected ? 1.0f : 0.0f, R_MOTION_SNAPPY), 0.0f, 1.0f);
+	float active = rvn_clampf(rvn_paint_spring(&painter, &node->active_shown, node->active ? 1.0f : 0.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
+	rvn_color_t tone = (node->has_color ? node->color : look->accent) | 0xFF000000u;
+	rvn_color_t ground = rvn_color_a(look->body.background) ? look->body.background | 0xFF000000u : rvn_hex(0x101010, 255);
+	rvn_color_t fill = node->ring_filled ? rvn_color_mix(ground, tone, 0.2f) : ground;
+	float r = RVN_NG_RING, cx = node->x + node->w * 0.5f, cy = node->y + RVN_NG_RING, width = 2.0f + lift * 1.2f, scale;
+
+	painter.clip_depth = 0;
+	painter.opacity *= rvn_clampf(appear * 1.4f, 0.0f, 1.0f);
+	if (painter.opacity <= 0.004f) return;
+	if (glow > 0.01f) rvn_paint_shadow(&painter, rvn_rect(cx - r - 2.0f, cy - r - 2.0f, r * 2.0f + 4.0f, r * 2.0f + 4.0f), r + 2.0f, 14.0f, rvn_color_fade(tone, 0.55f * glow));
+	if (active > 0.01f) {
+		/* a running waypoint: a faint orbit breathes around it */
+		float breath = 0.5f + 0.5f * sinf(graph->active_time * 2.4f), orbit = r + 8.0f + 3.0f * breath;
+		rvn_paint_box(&painter, rvn_rect(cx - orbit, cy - orbit, orbit * 2.0f, orbit * 2.0f), orbit, 0, 1.0f, rvn_color_fade(tone, (0.16f + 0.14f * breath) * active));
+	}
+	rvn_paint_box(&painter, rvn_rect(cx - r, cy - r, r * 2.0f, r * 2.0f), r, fill, 0.0f, 0);
+	switch (node->ring) {
+		case R_NODE_RING_DASHED: {
+			int i;
+			for (i = 0; i < 16; i++) {
+				float a = (float)i * 6.2831853f / 16.0f;
+				rvn_ng_paint_arc(&painter, cx, cy, r, a, a + 6.2831853f / 16.0f * 0.5f, width * 0.75f, rvn_color_fade(tone, 0.8f));
+			}
+			break;
+		}
+		case R_NODE_RING_SPLIT:
+			/* (open left and right, a little tilted: a docking ring) */
+			rvn_ng_paint_arc(&painter, cx, cy, r, -2.62f + 0.35f, -0.52f + 0.35f, width, tone);
+			rvn_ng_paint_arc(&painter, cx, cy, r, 0.52f + 0.35f, 2.62f + 0.35f, width, tone);
+			rvn_paint_box(&painter, rvn_rect(cx - r * 0.5f, cy - r * 0.5f, r, r), r * 0.5f, tone, 0.0f, 0);
+			break;
+		case R_NODE_RING_BROKEN:
+			rvn_ng_paint_arc(&painter, cx, cy, r, -1.5707964f + 0.5f, 4.712389f - 0.5f, width, tone);
+			break;
+		default:
+			rvn_paint_box(&painter, rvn_rect(cx - r, cy - r, r * 2.0f, r * 2.0f), r, 0, width, tone);
+			break;
+	}
+	if (active > 0.01f) {
+		float a = graph->active_time * 1.6f + (float)node->id, mx = cx + cosf(a) * r, my = cy + sinf(a) * r;
+		rvn_color_t moon = rvn_color_mix(tone, rvn_hex(0xFFFFFF, 255), 0.6f);
+		rvn_paint_shadow(&painter, rvn_rect(mx - 4.0f, my - 4.0f, 8.0f, 8.0f), 4.0f, 8.0f, rvn_color_fade(tone, 0.8f * active));
+		rvn_paint_box(&painter, rvn_rect(mx - 3.5f, my - 3.5f, 7.0f, 7.0f), 3.5f, rvn_color_fade(moon, active), 0.0f, 0);
+	}
+	if (node->icon != R_INVALID_ID && Rtexture_is_valid(node->icon) && node->ring != R_NODE_RING_SPLIT) {
+		rvn_paint_image(&painter, rvn_rect(cx - 10.0f, cy - 10.0f, 20.0f, 20.0f), node->icon, NULL, node->ring == R_NODE_RING_DASHED ? rvn_color_fade(tone, 0.8f) : tone, 0.0f);
+	}
+	if (hot || graph->drag == RVN_NG_DRAG_LINK) {
+		for (k = 0; k < graph->pin_count; k++) {
+			rvn_ng_pin_t* pin = &graph->pins[k];
+			if (pin->node == node->id && pin->y == RVN_NG_RING) rvn_ng_paint_pin(graph, &painter, look, node, pin, ground);
+		}
+	}
+	if (node->content && node->content->visibility == R_VISIBLE) {
+		RPainter inner = *layer;
+		inner.opacity = painter.opacity;
+		inner.clip_depth = 0;
+		rvn_widget_paint(node->content, &inner);
+	}
+	scale = (0.86f + 0.14f * appear) * (1.0f + 0.03f * lift);
+	if (scale != 1.0f) {
+		rvn_drawlist_transform(canvas->list, first_instance, first_command, scale, scale,
+			(canvas->ox + cx) * canvas->scale, (canvas->oy + cy) * canvas->scale, 0.0f, 0.0f, canvas->clip);
+	}
+}
+
+/* The part of a cubic curve from t0 to t1. */
+static void rvn_ng_curve_part(const float p[8], float t0, float t1, float out[8]) {
+	float a[8], b[8], rev[8], s;
+	int i;
+	rvn_ng_curve_start(p, t1, a);
+	/* from a (0..t1), the end from t0/t1: the start of the reversed curve */
+	s = t1 > 0.0f ? 1.0f - t0 / t1 : 1.0f;
+	for (i = 0; i < 4; i++) { rev[i * 2] = a[6 - i * 2]; rev[i * 2 + 1] = a[7 - i * 2]; }
+	rvn_ng_curve_start(rev, s, b);
+	for (i = 0; i < 4; i++) { out[i * 2] = b[6 - i * 2]; out[i * 2 + 1] = b[7 - i * 2]; }
+}
+
+static void rvn_ng_paint_path(RPainter* painter, const rvn_ng_look_t* look, const rvn_ng_path_t* path, const rvn_part_look_t* link,
+	rvn_color_t from, rvn_color_t to, int selected, float flow, float time);
+
+/* A wire in dashes, `dash` long and `gap` apart along its length. */
+static void rvn_ng_paint_dashed(RPainter* painter, const rvn_ng_look_t* look, const rvn_ng_path_t* path, const rvn_part_look_t* link,
+	rvn_color_t from, rvn_color_t to, int selected, float dash, float gap) {
+	float lengths[RVN_NG_PATH_MAX], total = rvn_ng_path_lengths(path, lengths), s, at;
+	int i, guard = 0;
+	if (total <= 0.0f) return;
+	for (s = 0.0f; s < total && guard < 2000; s += dash + gap, guard++) {
+		float e = rvn_minf(s + dash, total);
+		rvn_ng_path_t piece;
+		piece.count = 0;
+		at = 0.0f;
+		for (i = 0; i < path->count && piece.count < RVN_NG_PATH_MAX; i++) {
+			float a = rvn_maxf(s, at), b = rvn_minf(e, at + lengths[i]);
+			if (b > a && lengths[i] > 0.0f) rvn_ng_curve_part(path->segments[i], (a - at) / lengths[i], (b - at) / lengths[i], piece.segments[piece.count++]);
+			at += lengths[i];
+		}
+		if (piece.count) rvn_ng_paint_path(painter, look, &piece, link, rvn_color_mix(from, to, s / total), rvn_color_mix(from, to, e / total), selected, 0.0f, 0.0f);
+	}
+}
+
 /* A wire along its path: shading from one color to the other, light around it, pulses running from its start. */
 static void rvn_ng_paint_path(RPainter* painter, const rvn_ng_look_t* look, const rvn_ng_path_t* path, const rvn_part_look_t* link,
 	rvn_color_t from, rvn_color_t to, int selected, float flow, float time) {
@@ -1662,6 +1831,31 @@ static void rvn_ng_paint_grid(rvn_node_graph_t* graph, RPainter* painter, const 
 	float step = rvn_clampf(grid->size > 0.0f ? grid->size : 22.0f, 4.0f, 400.0f) * graph->draw_zoom, x, y, first_x, first_y;
 	float opacity = grid->opacity > 0.0f ? grid->opacity : 0.12f;
 	rvn_color_t minor = rvn_color_fade(grid->foreground | 0xFF000000u, opacity), major = rvn_color_fade(grid->foreground | 0xFF000000u, rvn_minf(opacity * 2.0f, 1.0f));
+	if (graph->starfield) {
+		/* stars fixed to the canvas: a few in each cell of 96 units, placed and lit by a hash of the cell */
+		float zoom = rvn_maxf(graph->draw_zoom, 0.05f), cell = 96.0f;
+		int x0 = (int)floorf((-graph->pan_x / zoom) / cell) - 1, x1 = (int)floorf(((bounds.w - graph->pan_x) / zoom) / cell) + 1;
+		int y0 = (int)floorf((-graph->pan_y / zoom) / cell) - 1, y1 = (int)floorf(((bounds.h - graph->pan_y) / zoom) / cell) + 1;
+		rvn_color_t ink = (look->c.dark ? rvn_hex(0xDDE8E2, 255) : rvn_hex(0x30403A, 255));
+		int cx, cy, n;
+		if (x1 - x0 > 400 || y1 - y0 > 400) return;
+		for (cy = y0; cy <= y1; cy++) {
+			for (cx = x0; cx <= x1; cx++) {
+				uint32_t h = (uint32_t)cx * 73856093u ^ (uint32_t)cy * 19349663u;
+				for (n = 0; n < 2; n++) {
+					float sx, sy, bright, half;
+					h ^= h << 13; h ^= h >> 17; h ^= h << 5;
+					if ((h & 3u) == 0u) continue;
+					sx = graph->pan_x + ((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell * zoom;
+					sy = graph->pan_y + ((float)cy + (float)((h >> 12) & 255u) / 255.0f) * cell * zoom;
+					bright = 0.12f + 0.38f * (float)((h >> 20) & 255u) / 255.0f;
+					half = ((h >> 28) & 7u) == 0u ? 1.3f : 0.75f;
+					rvn_paint_box(painter, rvn_rect(sx - half, sy - half, half * 2.0f, half * 2.0f), half, rvn_color_fade(ink, bright * (look->c.dark ? 1.0f : 0.6f)), 0.0f, 0);
+				}
+			}
+		}
+		return;
+	}
 	if (graph->grid_hidden || shape == RVN_SHAPE_NONE) return;
 	/* when they get too close, every other one goes */
 	while (step < (shape == RVN_SHAPE_LINES ? 10.0f : 16.0f)) step *= 2.0f;
@@ -1726,10 +1920,16 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 	flow_target = flow_mode == RVN_NG_FLOW_ALWAYS || (flow_mode == RVN_NG_FLOW_AUTO && (graph->mouse_in || graph->drag != RVN_NG_DRAG_NONE)) ? 1.0f : 0.0f;
 	if (!painter->enabled || graph->link_count == 0) flow_target = 0.0f;
 	look.flow = rvn_clampf(rvn_paint_spring(painter, &graph->flow, flow_target, R_MOTION_SMOOTH), 0.0f, 1.0f);
-	if (look.flow > 0.01f) {
-		graph->flow_time += painter->dt;
-		if (graph->flow_time > 4096.0f) graph->flow_time -= 4096.0f;
-		if (flow_target > 0.0f) rvn_paint_keep_animating(painter);
+	{
+		/* a link that always flows (Rnode_graph_set_link_flow) keeps the clock going */
+		int own_flow = R_FALSE;
+		for (i = 0; i < graph->link_count; i++) own_flow = own_flow || (graph->links[i].flow && !graph->links[i].hidden);
+		own_flow = own_flow && painter->enabled;
+		if (look.flow > 0.01f || own_flow) {
+			graph->flow_time += painter->dt;
+			if (graph->flow_time > 4096.0f) graph->flow_time -= 4096.0f;
+			if (flow_target > 0.0f || own_flow) rvn_paint_keep_animating(painter);
+		}
 	}
 
 	/* ---- the canvas ---- */
@@ -1784,12 +1984,16 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 			from_color = rvn_color_mix(from_color, rvn_hex(0x9C9C9C, 255), 0.35f);
 			to_color = rvn_color_mix(to_color, rvn_hex(0x9C9C9C, 255), 0.35f);
 		}
+		if (link->has_color) from_color = to_color = link->color;
 		grow = rvn_clampf(rvn_paint_spring_from(painter, &link->grow, 1.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
 		if (grow < 0.995f) {
 			rvn_ng_path_start(&path, grow, &part);
 			rvn_ng_paint_path(&canvas, &look, &part, &ll, from_color, rvn_color_mix(from_color, to_color, grow), link->selected, 0.0f, 0.0f);
+		} else if (link->dash > 0.0f) {
+			rvn_ng_paint_dashed(&canvas, &look, &path, &ll, from_color, to_color, link->selected, link->dash, rvn_maxf(link->gap, 1.0f));
 		} else {
-			rvn_ng_paint_path(&canvas, &look, &path, &ll, from_color, to_color, link->selected, look.flow, graph->flow_time);
+			float own = rvn_clampf(rvn_paint_spring(painter, &link->flow_shown, link->flow && painter->enabled ? 1.0f : 0.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
+			rvn_ng_paint_path(&canvas, &look, &path, &ll, from_color, to_color, link->selected, rvn_maxf(look.flow, own), graph->flow_time);
 		}
 	}
 	/* wires that were let go draw back into their pin */
@@ -1814,7 +2018,8 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 			if (!node->appear.started) rvn_spring_set(&node->appear, 1.0f);
 			continue;
 		}
-		rvn_ng_paint_node(graph, &canvas, &layer, &look, node);
+		if (node->form == R_NODE_FORM_WAYPOINT) rvn_ng_paint_waypoint(graph, &canvas, &layer, &look, node);
+		else rvn_ng_paint_node(graph, &canvas, &layer, &look, node);
 	}
 
 	/* the wire being pulled goes over the nodes: its end is what is looked at */
@@ -3478,6 +3683,66 @@ void Rnode_graph_set_link_hidden(Rid id, int link_id, int hidden) {
 	if (link->hidden == (hidden != 0)) return;
 	link->hidden = hidden != 0;
 	if (link->hidden && graph->hot_link == link_id) graph->hot_link = 0;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_set_node_form(Rid id, int node_id, RNodeForm form) {
+	rvn_ng_node_t* node;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	node = rvn_ng_node_checked(graph, node_id, __func__);
+	if (!node || node->form == (int)form) return;
+	node->form = form == R_NODE_FORM_WAYPOINT ? R_NODE_FORM_WAYPOINT : R_NODE_FORM_CARD;
+	rvn_ng_changed(graph);
+}
+
+void Rnode_graph_set_node_ring(Rid id, int node_id, RNodeRing ring, int filled) {
+	rvn_ng_node_t* node;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	node = rvn_ng_node_checked(graph, node_id, __func__);
+	if (!node) return;
+	node->ring = ring >= R_NODE_RING_SOLID && ring <= R_NODE_RING_BROKEN ? (int)ring : R_NODE_RING_SOLID;
+	node->ring_filled = filled != 0;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+static rvn_ng_link_t* rvn_ng_link_checked(rvn_node_graph_t* graph, int link_id, const char* function) {
+	rvn_ng_link_t* link = rvn_ng_link(graph, link_id);
+	if (!link) rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "%s: the graph has no link %d", function, link_id);
+	return link;
+}
+
+void Rnode_graph_set_link_dashed(Rid id, int link_id, float dash, float gap) {
+	rvn_ng_link_t* link;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	link = rvn_ng_link_checked(graph, link_id, __func__);
+	if (!link) return;
+	link->dash = dash > 0.0f ? dash : 0.0f;
+	link->gap = gap > 0.0f ? gap : 0.0f;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_set_link_flow(Rid id, int link_id, int flow) {
+	rvn_ng_link_t* link;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	link = rvn_ng_link_checked(graph, link_id, __func__);
+	if (!link) return;
+	link->flow = flow != 0;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_set_link_color(Rid id, int link_id, float r, float g, float b, float a) {
+	rvn_ng_link_t* link;
+	RVN_NODE_GRAPH_VOID(graph, id);
+	link = rvn_ng_link_checked(graph, link_id, __func__);
+	if (!link) return;
+	link->has_color = r >= 0.0f && g >= 0.0f && b >= 0.0f;
+	if (link->has_color) link->color = rvn_rgba(r, g, b, a < 0.0f ? 1.0f : a);
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_set_starfield(Rid id, int starfield) {
+	RVN_NODE_GRAPH_VOID(graph, id);
+	graph->starfield = starfield != 0;
 	rvn_widget_invalidate_paint(&graph->base);
 }
 
