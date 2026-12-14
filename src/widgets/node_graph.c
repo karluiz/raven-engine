@@ -1952,6 +1952,12 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 	}
 
 	/* ---- the canvas ---- */
+	if (graph->starfield) {
+		/* a sky (or a chart) is a calm, solid ground: nothing of the window shows through it */
+		look.body.background = look.c.dark
+			? (rvn_color_a(look.body.background) ? look.body.background : look.c.input) | 0xFF000000u
+			: rvn_color_mix(look.c.window | 0xFF000000u, look.c.panel | 0xFF000000u, 0.5f) | 0xFF000000u;
+	}
 	rvn_paint_box(painter, bounds, look.body.radius, look.body.background, look.body.border_width, look.body.border);
 	rvn_paint_push_clip(painter, rvn_rect(1.0f, 1.0f, bounds.w - 2.0f, bounds.h - 2.0f));
 	rvn_ng_paint_grid(graph, painter, &look, bounds);
