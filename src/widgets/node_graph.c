@@ -1857,12 +1857,12 @@ static void rvn_ng_paint_grid(rvn_node_graph_t* graph, RPainter* painter, const 
 					if (!look->c.dark) {
 						/* a light canvas is a star chart on paper: a few small crosses, not specks that read as dust */
 						float arm;
-						if ((h & 7u) != 1u) continue;
+						if ((h & 15u) != 1u || n != 0) continue;
 						sx = graph->pan_x + ((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell * zoom;
 						sy = graph->pan_y + ((float)cy + (float)((h >> 12) & 255u) / 255.0f) * cell * zoom;
 						arm = ((h >> 28) & 3u) == 0u ? 3.5f : 2.5f;
-						rvn_paint_rect(painter, rvn_rect(floorf(sx) - arm, floorf(sy), arm * 2.0f + 1.0f, 1.0f), rvn_color_fade(ink, 0.2f));
-						rvn_paint_rect(painter, rvn_rect(floorf(sx), floorf(sy) - arm, 1.0f, arm * 2.0f + 1.0f), rvn_color_fade(ink, 0.2f));
+						rvn_paint_rect(painter, rvn_rect(floorf(sx) - arm, floorf(sy), arm * 2.0f + 1.0f, 1.0f), rvn_color_fade(ink, 0.24f));
+						rvn_paint_rect(painter, rvn_rect(floorf(sx), floorf(sy) - arm, 1.0f, arm * 2.0f + 1.0f), rvn_color_fade(ink, 0.24f));
 						continue;
 					}
 					sx = graph->pan_x + ((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell * zoom;
