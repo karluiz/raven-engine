@@ -1429,6 +1429,7 @@ static void rvn_ng_paint_pin(rvn_node_graph_t* graph, RPainter* painter, const r
 		float ring = half + 2.0f + (1.0f - pulse) * 13.0f;
 		rvn_paint_box(painter, rvn_rect(cx - ring, cy - ring, ring * 2.0f, ring * 2.0f), ring, 0, 1.6f, rvn_color_fade(color, pulse));
 	}
+	if (node->form == R_NODE_FORM_WAYPOINT) return; /* (a waypoint's pins are only its dots: no labels, no tags) */
 	if (pin->label && pin->label[0]) {
 		rvn_color_t text = rvn_color_fade(look->text, (target > 0.4f ? 1.0f : 0.78f) * rvn_minf(opacity * 1.6f, 1.0f));
 		float row = graph->header_height < 26.0f ? 21.0f : RVN_NG_ROW;
@@ -1666,7 +1667,9 @@ static void rvn_ng_paint_waypoint(rvn_node_graph_t* graph, const RPainter* canva
 	float active = rvn_clampf(rvn_paint_spring(&painter, &node->active_shown, node->active ? 1.0f : 0.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
 	rvn_color_t tone = (node->has_color ? node->color : look->accent) | 0xFF000000u;
 	rvn_color_t ground = rvn_color_a(look->body.background) ? look->body.background | 0xFF000000u : rvn_hex(0x101010, 255);
-	rvn_color_t fill = node->ring_filled ? rvn_color_mix(ground, tone, 0.2f) : ground;
+	/* (on a light canvas the rings are paper discs: lighter than the canvas, a clean tint when filled) */
+	rvn_color_t disc = look->c.dark ? ground : rvn_color_mix(ground, rvn_hex(0xFFFFFF, 255), 0.7f);
+	rvn_color_t fill = node->ring_filled ? rvn_color_mix(disc, tone, look->c.dark ? 0.2f : 0.14f) : disc;
 	float r = RVN_NG_RING, cx = node->x + node->w * 0.5f, cy = node->y + RVN_NG_RING, width = 2.0f + lift * 1.2f, scale;
 
 	painter.clip_depth = 0;
@@ -1692,7 +1695,7 @@ static void rvn_ng_paint_waypoint(rvn_node_graph_t* graph, const RPainter* canva
 			/* (open left and right, a little tilted: a docking ring) */
 			rvn_ng_paint_arc(&painter, cx, cy, r, -2.62f + 0.35f, -0.52f + 0.35f, width, tone);
 			rvn_ng_paint_arc(&painter, cx, cy, r, 0.52f + 0.35f, 2.62f + 0.35f, width, tone);
-			rvn_paint_box(&painter, rvn_rect(cx - r * 0.5f, cy - r * 0.5f, r, r), r * 0.5f, tone, 0.0f, 0);
+			rvn_paint_box(&painter, rvn_rect(cx - r * 0.36f, cy - r * 0.36f, r * 0.72f, r * 0.72f), r * 0.36f, tone, 0.0f, 0);
 			break;
 		case R_NODE_RING_BROKEN:
 			rvn_ng_paint_arc(&painter, cx, cy, r, -1.5707964f + 0.5f, 4.712389f - 0.5f, width, tone);
@@ -1703,9 +1706,14 @@ static void rvn_ng_paint_waypoint(rvn_node_graph_t* graph, const RPainter* canva
 	}
 	if (active > 0.01f) {
 		float a = graph->active_time * 1.6f + (float)node->id, mx = cx + cosf(a) * r, my = cy + sinf(a) * r;
-		rvn_color_t moon = rvn_color_mix(tone, rvn_hex(0xFFFFFF, 255), 0.6f);
-		rvn_paint_shadow(&painter, rvn_rect(mx - 4.0f, my - 4.0f, 8.0f, 8.0f), 4.0f, 8.0f, rvn_color_fade(tone, 0.8f * active));
-		rvn_paint_box(&painter, rvn_rect(mx - 3.5f, my - 3.5f, 7.0f, 7.0f), 3.5f, rvn_color_fade(moon, active), 0.0f, 0);
+		/* a bright moon on the dark canvas; on a light one, a solid moon with a rim of the disc */
+		if (look->c.dark) {
+			rvn_color_t moon = rvn_color_mix(tone, rvn_hex(0xFFFFFF, 255), 0.6f);
+			rvn_paint_shadow(&painter, rvn_rect(mx - 4.0f, my - 4.0f, 8.0f, 8.0f), 4.0f, 8.0f, rvn_color_fade(tone, 0.8f * active));
+			rvn_paint_box(&painter, rvn_rect(mx - 3.5f, my - 3.5f, 7.0f, 7.0f), 3.5f, rvn_color_fade(moon, active), 0.0f, 0);
+		} else {
+			rvn_paint_box(&painter, rvn_rect(mx - 4.5f, my - 4.5f, 9.0f, 9.0f), 4.5f, rvn_color_fade(tone, active), 1.5f, rvn_color_fade(disc, active));
+		}
 	}
 	if (node->icon != R_INVALID_ID && Rtexture_is_valid(node->icon) && node->ring != R_NODE_RING_SPLIT) {
 		rvn_paint_image(&painter, rvn_rect(cx - 10.0f, cy - 10.0f, 20.0f, 20.0f), node->icon, NULL, node->ring == R_NODE_RING_DASHED ? rvn_color_fade(tone, 0.8f) : tone, 0.0f);
@@ -1846,6 +1854,17 @@ static void rvn_ng_paint_grid(rvn_node_graph_t* graph, RPainter* painter, const 
 					float sx, sy, bright, half;
 					h ^= h << 13; h ^= h >> 17; h ^= h << 5;
 					if ((h & 3u) == 0u) continue;
+					if (!look->c.dark) {
+						/* a light canvas is a star chart on paper: a few small crosses, not specks that read as dust */
+						float arm;
+						if ((h & 7u) != 1u) continue;
+						sx = graph->pan_x + ((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell * zoom;
+						sy = graph->pan_y + ((float)cy + (float)((h >> 12) & 255u) / 255.0f) * cell * zoom;
+						arm = ((h >> 28) & 3u) == 0u ? 3.5f : 2.5f;
+						rvn_paint_rect(painter, rvn_rect(floorf(sx) - arm, floorf(sy), arm * 2.0f + 1.0f, 1.0f), rvn_color_fade(ink, 0.2f));
+						rvn_paint_rect(painter, rvn_rect(floorf(sx), floorf(sy) - arm, 1.0f, arm * 2.0f + 1.0f), rvn_color_fade(ink, 0.2f));
+						continue;
+					}
 					sx = graph->pan_x + ((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell * zoom;
 					sy = graph->pan_y + ((float)cy + (float)((h >> 12) & 255u) / 255.0f) * cell * zoom;
 					bright = 0.12f + 0.38f * (float)((h >> 20) & 255u) / 255.0f;
@@ -1993,7 +2012,7 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 			rvn_ng_paint_dashed(&canvas, &look, &path, &ll, from_color, to_color, link->selected, link->dash, rvn_maxf(link->gap, 1.0f));
 		} else {
 			float own = rvn_clampf(rvn_paint_spring(painter, &link->flow_shown, link->flow && painter->enabled ? 1.0f : 0.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
-			rvn_ng_paint_path(&canvas, &look, &path, &ll, from_color, to_color, link->selected, rvn_maxf(look.flow, own), graph->flow_time);
+			rvn_ng_paint_path(&canvas, &look, &path, &ll, from_color, to_color, link->selected, rvn_maxf(look.flow, own * (look.c.dark ? 1.0f : 0.45f)), graph->flow_time);
 		}
 	}
 	/* wires that were let go draw back into their pin */
