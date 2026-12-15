@@ -14446,6 +14446,27 @@ def Rtext_editor_clear_markers(editor):
     _lib.Rtext_editor_clear_markers(editor)
 
 
+_lib.Rtext_editor_add_chip.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint32]
+_lib.Rtext_editor_add_chip.restype = None
+
+
+def Rtext_editor_add_chip(editor, line, from_column, to_column, icon):
+    """Draws a part of a line as a chip: a pill behind it and `icon`
+    (or nothing, R_INVALID_ID) in place of its first character, as a file
+    mention "@notes.md" shows its file's icon. The text is unchanged and
+    keeps its place. An edit of the line drops its chips: give them again
+    from the changed callback."""
+    _lib.Rtext_editor_add_chip(editor, line, from_column, to_column, icon)
+
+
+_lib.Rtext_editor_clear_chips.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_clear_chips.restype = None
+
+
+def Rtext_editor_clear_chips(editor):
+    _lib.Rtext_editor_clear_chips(editor)
+
+
 _lib.Rtext_editor_get_marker_count.argtypes = [ctypes.c_uint32]
 _lib.Rtext_editor_get_marker_count.restype = ctypes.c_int
 

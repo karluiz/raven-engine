@@ -5324,6 +5324,13 @@ foreign lib {
 	// to_column -1 for the end of the line.
 	Rtext_editor_add_marker :: proc(editor: Rid, line: i32, from_column: i32, to_column: i32, kind: RMarkerKind, message: cstring) ---
 	Rtext_editor_clear_markers :: proc(editor: Rid) ---
+	// Draws a part of a line as a chip: a pill behind it and `icon`
+	// (or nothing, R_INVALID_ID) in place of its first character, as a file
+	// mention "@notes.md" shows its file's icon. The text is unchanged and
+	// keeps its place. An edit of the line drops its chips: give them again
+	// from the changed callback.
+	Rtext_editor_add_chip :: proc(editor: Rid, line: i32, from_column: i32, to_column: i32, icon: Rid) ---
+	Rtext_editor_clear_chips :: proc(editor: Rid) ---
 	Rtext_editor_get_marker_count :: proc(editor: Rid) -> i32 ---
 	Rtext_editor_set_hover_callback :: proc(editor: Rid, callback: RTextEditorHoverCallback, user_data: rawptr) ---
 	// Sets what is searched for, with RSearchFlags, and shows every

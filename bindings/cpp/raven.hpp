@@ -1655,6 +1655,15 @@ public:
 
 	void clear_markers() const { Rtext_editor_clear_markers(id_); }
 
+	/// Draws a part of a line as a chip: a pill behind it and `icon`
+	/// (or nothing, R_INVALID_ID) in place of its first character, as a file
+	/// mention "@notes.md" shows its file's icon. The text is unchanged and
+	/// keeps its place. An edit of the line drops its chips: give them again
+	/// from the changed callback.
+	void add_chip(int line, int from_column, int to_column, Rid icon) const { Rtext_editor_add_chip(id_, line, from_column, to_column, icon); }
+
+	void clear_chips() const { Rtext_editor_clear_chips(id_); }
+
 	int get_marker_count() const { return Rtext_editor_get_marker_count(id_); }
 
 	void set_hover_callback(RTextEditorHoverCallback callback, void* user_data) const { Rtext_editor_set_hover_callback(id_, callback, user_data); }

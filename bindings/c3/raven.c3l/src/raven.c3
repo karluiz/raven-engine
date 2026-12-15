@@ -5052,6 +5052,17 @@ fn void TextEditor.add_marker(self, CInt line, CInt from_column, CInt to_column,
 
 fn void TextEditor.clear_markers(self) @inline => c::r_text_editor_clear_markers((c::Rid)self);
 
+<*
+ Draws a part of a line as a chip: a pill behind it and `icon`
+ (or nothing, R_INVALID_ID) in place of its first character, as a file
+ mention "@notes.md" shows its file's icon. The text is unchanged and
+ keeps its place. An edit of the line drops its chips: give them again
+ from the changed callback.
+*>
+fn void TextEditor.add_chip(self, CInt line, CInt from_column, CInt to_column, Id icon) @inline => c::r_text_editor_add_chip((c::Rid)self, line, from_column, to_column, (c::Rid)icon);
+
+fn void TextEditor.clear_chips(self) @inline => c::r_text_editor_clear_chips((c::Rid)self);
+
 fn CInt TextEditor.get_marker_count(self) @inline => c::r_text_editor_get_marker_count((c::Rid)self);
 
 fn void TextEditor.set_hover_callback(self, TextEditorHoverCallback callback, void* user_data) @inline => c::r_text_editor_set_hover_callback((c::Rid)self, (c::RTextEditorHoverCallback)callback, user_data);

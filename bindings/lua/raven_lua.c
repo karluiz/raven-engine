@@ -1218,6 +1218,8 @@ typedef struct rl_table {
 	void (*Rtext_editor_set_auto_pairs)(Rid, int);
 	void (*Rtext_editor_add_marker)(Rid, int, int, int, RMarkerKind, const char*);
 	void (*Rtext_editor_clear_markers)(Rid);
+	void (*Rtext_editor_add_chip)(Rid, int, int, int, Rid);
+	void (*Rtext_editor_clear_chips)(Rid);
 	int (*Rtext_editor_get_marker_count)(Rid);
 	void (*Rtext_editor_set_hover_callback)(Rid, RTextEditorHoverCallback, void*);
 	void (*Rtext_editor_set_search)(Rid, const char*, Ruint);
@@ -3038,6 +3040,8 @@ static const struct {
 	{"Rtext_editor_set_auto_pairs", offsetof(rl_table, Rtext_editor_set_auto_pairs)},
 	{"Rtext_editor_add_marker", offsetof(rl_table, Rtext_editor_add_marker)},
 	{"Rtext_editor_clear_markers", offsetof(rl_table, Rtext_editor_clear_markers)},
+	{"Rtext_editor_add_chip", offsetof(rl_table, Rtext_editor_add_chip)},
+	{"Rtext_editor_clear_chips", offsetof(rl_table, Rtext_editor_clear_chips)},
 	{"Rtext_editor_get_marker_count", offsetof(rl_table, Rtext_editor_get_marker_count)},
 	{"Rtext_editor_set_hover_callback", offsetof(rl_table, Rtext_editor_set_hover_callback)},
 	{"Rtext_editor_set_search", offsetof(rl_table, Rtext_editor_set_search)},
@@ -26548,6 +26552,34 @@ static int rl_w_Rtext_editor_clear_markers(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rtext_editor_add_chip(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	uint32_t a4;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 5);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_int(L, 3, NULL);
+	a3 = rl_int(L, 4, NULL);
+	a4 = rl_u32(L, 5, NULL);
+	RL(Rtext_editor_add_chip)((Rid)a0, (int)a1, (int)a2, (int)a3, (Rid)a4);
+	return results_;
+}
+
+static int rl_w_Rtext_editor_clear_chips(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	RL(Rtext_editor_clear_chips)((Rid)a0);
+	return results_;
+}
+
 static int rl_w_Rtext_editor_get_marker_count(lua_State* L) {
 	uint32_t a0;
 	int results_ = 0;
@@ -38260,6 +38292,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_editor_set_auto_pairs", rl_w_Rtext_editor_set_auto_pairs},
 	{"Rtext_editor_add_marker", rl_w_Rtext_editor_add_marker},
 	{"Rtext_editor_clear_markers", rl_w_Rtext_editor_clear_markers},
+	{"Rtext_editor_add_chip", rl_w_Rtext_editor_add_chip},
+	{"Rtext_editor_clear_chips", rl_w_Rtext_editor_clear_chips},
 	{"Rtext_editor_get_marker_count", rl_w_Rtext_editor_get_marker_count},
 	{"Rtext_editor_set_hover_callback", rl_w_Rtext_editor_set_hover_callback},
 	{"Rtext_editor_set_search", rl_w_Rtext_editor_set_search},

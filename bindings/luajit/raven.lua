@@ -2694,6 +2694,8 @@ void Rtext_editor_set_completion_words(Rid editor, int enabled);
 void Rtext_editor_set_auto_pairs(Rid editor, int enabled);
 void Rtext_editor_add_marker(Rid editor, int line, int from_column, int to_column, RMarkerKind kind, const char* message);
 void Rtext_editor_clear_markers(Rid editor);
+void Rtext_editor_add_chip(Rid editor, int line, int from_column, int to_column, Rid icon);
+void Rtext_editor_clear_chips(Rid editor);
 int Rtext_editor_get_marker_count(Rid editor);
 void Rtext_editor_set_hover_callback(Rid editor, RTextEditorHoverCallback callback, void* user_data);
 void Rtext_editor_set_search(Rid editor, const char* query, Ruint flags);

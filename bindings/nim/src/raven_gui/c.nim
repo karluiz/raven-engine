@@ -5354,6 +5354,13 @@ proc Rtext_editor_add_marker*(editor: Rid, line: cint, from_column: cint, to_col
   ## go away when their own line is edited.
   ## to_column -1 for the end of the line.
 proc Rtext_editor_clear_markers*(editor: Rid) {.rapi.}
+proc Rtext_editor_add_chip*(editor: Rid, line: cint, from_column: cint, to_column: cint, icon: Rid) {.rapi.}
+  ## Draws a part of a line as a chip: a pill behind it and `icon`
+  ## (or nothing, R_INVALID_ID) in place of its first character, as a file
+  ## mention "@notes.md" shows its file's icon. The text is unchanged and
+  ## keeps its place. An edit of the line drops its chips: give them again
+  ## from the changed callback.
+proc Rtext_editor_clear_chips*(editor: Rid) {.rapi.}
 proc Rtext_editor_get_marker_count*(editor: Rid): cint {.rapi.}
 proc Rtext_editor_set_hover_callback*(editor: Rid, callback: RTextEditorHoverCallback, user_data: pointer) {.rapi.}
 proc Rtext_editor_set_search*(editor: Rid, query: cstring, flags: uint32) {.rapi.}

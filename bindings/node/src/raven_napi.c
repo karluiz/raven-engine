@@ -1172,6 +1172,8 @@ static struct {
 	void (*Rtext_editor_set_auto_pairs)(Rid, int);
 	void (*Rtext_editor_add_marker)(Rid, int, int, int, RMarkerKind, const char*);
 	void (*Rtext_editor_clear_markers)(Rid);
+	void (*Rtext_editor_add_chip)(Rid, int, int, int, Rid);
+	void (*Rtext_editor_clear_chips)(Rid);
 	int (*Rtext_editor_get_marker_count)(Rid);
 	void (*Rtext_editor_set_hover_callback)(Rid, RTextEditorHoverCallback, void*);
 	void (*Rtext_editor_set_search)(Rid, const char*, Ruint);
@@ -2990,6 +2992,8 @@ static const struct {
 	{"Rtext_editor_set_auto_pairs", offsetof(__typeof__(rn), Rtext_editor_set_auto_pairs)},
 	{"Rtext_editor_add_marker", offsetof(__typeof__(rn), Rtext_editor_add_marker)},
 	{"Rtext_editor_clear_markers", offsetof(__typeof__(rn), Rtext_editor_clear_markers)},
+	{"Rtext_editor_add_chip", offsetof(__typeof__(rn), Rtext_editor_add_chip)},
+	{"Rtext_editor_clear_chips", offsetof(__typeof__(rn), Rtext_editor_clear_chips)},
 	{"Rtext_editor_get_marker_count", offsetof(__typeof__(rn), Rtext_editor_get_marker_count)},
 	{"Rtext_editor_set_hover_callback", offsetof(__typeof__(rn), Rtext_editor_set_hover_callback)},
 	{"Rtext_editor_set_search", offsetof(__typeof__(rn), Rtext_editor_set_search)},
@@ -24786,6 +24790,38 @@ static napi_value rn_w_Rtext_editor_clear_markers(napi_env env, napi_callback_in
 	return result_;
 }
 
+static napi_value rn_w_Rtext_editor_add_chip(napi_env env, napi_callback_info info) {
+	size_t argc = 5;
+	napi_value argv[5];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	int a3;
+	uint32_t a4;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	if (!rn_get_uint32(env, argv[4], &a4)) return NULL;
+	rn.Rtext_editor_add_chip((Rid)a0, (int)a1, (int)a2, (int)a3, (Rid)a4);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_clear_chips(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtext_editor_clear_chips((Rid)a0);
+	return result_;
+}
+
 static napi_value rn_w_Rtext_editor_get_marker_count(napi_env env, napi_callback_info info) {
 	size_t argc = 1;
 	napi_value argv[1];
@@ -37370,6 +37406,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_set_auto_pairs", NULL, rn_w_Rtext_editor_set_auto_pairs, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_marker", NULL, rn_w_Rtext_editor_add_marker, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_clear_markers", NULL, rn_w_Rtext_editor_clear_markers, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_add_chip", NULL, rn_w_Rtext_editor_add_chip, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_clear_chips", NULL, rn_w_Rtext_editor_clear_chips, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_marker_count", NULL, rn_w_Rtext_editor_get_marker_count, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_hover_callback", NULL, rn_w_Rtext_editor_set_hover_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_search", NULL, rn_w_Rtext_editor_set_search, NULL, NULL, NULL, napi_enumerable, NULL},

@@ -482,6 +482,15 @@ extern "C" {
 	 */
 	RAVEN_API void Rtext_editor_add_marker(Rid editor, int line, int from_column, int to_column, RMarkerKind kind, const char* message);
 	RAVEN_API void Rtext_editor_clear_markers(Rid editor);
+	/**
+	 * @brief Draws a part of a line as a chip: a pill behind it and `icon`
+	 * (or nothing, R_INVALID_ID) in place of its first character, as a file
+	 * mention "@notes.md" shows its file's icon. The text is unchanged and
+	 * keeps its place. An edit of the line drops its chips: give them again
+	 * from the changed callback.
+	 */
+	RAVEN_API void Rtext_editor_add_chip(Rid editor, int line, int from_column, int to_column, Rid icon);
+	RAVEN_API void Rtext_editor_clear_chips(Rid editor);
 	RAVEN_API int Rtext_editor_get_marker_count(Rid editor);
 	/**
 	 * @brief Called while the pointer moves over the text where no marker

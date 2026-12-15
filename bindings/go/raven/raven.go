@@ -7310,6 +7310,17 @@ func TextEditorClearMarkers(editor ID) {
 	C.Rtext_editor_clear_markers(C.Rid(editor))
 }
 
+// TextEditorAddChip: Draws a part of a line as a chip: a pill behind it and `icon` (or nothing, R_INVALID_ID)
+// in place of its first character, as a file mention "@notes.md" shows its file's icon. The text is unchanged
+// and keeps its place. An edit of the line drops its chips: give them again from the changed callback.
+func TextEditorAddChip(editor ID, line int, from_column int, to_column int, icon ID) {
+	C.Rtext_editor_add_chip(C.Rid(editor), C.int(line), C.int(from_column), C.int(to_column), C.Rid(icon))
+}
+
+func TextEditorClearChips(editor ID) {
+	C.Rtext_editor_clear_chips(C.Rid(editor))
+}
+
 func TextEditorGetMarkerCount(editor ID) int {
 	return int(C.Rtext_editor_get_marker_count(C.Rid(editor)))
 }

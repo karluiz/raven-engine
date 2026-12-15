@@ -8990,6 +8990,15 @@ foreign import ccall safe "Rtext_editor_add_marker" rtext_editor_add_marker :: R
 
 foreign import ccall safe "Rtext_editor_clear_markers" rtext_editor_clear_markers :: Rid -> IO ()
 
+-- | Draws a part of a line as a chip: a pill behind it and `icon`
+-- (or nothing, R_INVALID_ID) in place of its first character, as a file
+-- mention "@notes.md" shows its file's icon. The text is unchanged and
+-- keeps its place. An edit of the line drops its chips: give them again
+-- from the changed callback.
+foreign import ccall safe "Rtext_editor_add_chip" rtext_editor_add_chip :: Rid -> CInt -> CInt -> CInt -> Rid -> IO ()
+
+foreign import ccall safe "Rtext_editor_clear_chips" rtext_editor_clear_chips :: Rid -> IO ()
+
 foreign import ccall safe "Rtext_editor_get_marker_count" rtext_editor_get_marker_count :: Rid -> IO CInt
 
 foreign import ccall safe "Rtext_editor_set_hover_callback" rtext_editor_set_hover_callback :: Rid -> RTextEditorHoverCallback -> Ptr () -> IO ()

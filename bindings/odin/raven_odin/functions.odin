@@ -14,11 +14,11 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1304 of the 1812 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 476 are raw only: call them through the package `raven`, imported as `raw`.
+// 1305 of the 1814 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 477 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
-//   a handle that is not known (230):
+//   a handle that is not known (231):
 //     Rwindow_set_owner Rmenu_add_menu Rchart_set_kind Rchart_get_kind Rchart_set_title Rchart_get_title
 //     Rchart_set_format Rchart_set_color Rchart_set_legend Rchart_clear Rchart_get_hovered Rchart_add_slice
 //     Rchart_remove_slice Rchart_get_slice_count Rchart_set_slice_value Rchart_get_slice_value
@@ -62,10 +62,10 @@
 //     Rvideo_view_load_file Rvideo_view_load_url Rvideo_view_set_autoplay Rvideo_view_get_autoplay
 //     Rvideo_view_set_stretch Rvideo_view_get_stretch Rvideo_view_set_controls Rvideo_view_get_controls
 //     Rvideo_view_are_controls_visible Rvideo_view_set_fullscreen_callback Rvideo_view_set_fullscreen
-//     Rvideo_view_is_fullscreen Rtext_editor_add_completion_icon Rdiff_view_set_texts Rdiff_view_set_names
-//     Rdiff_view_load_files Rdiff_view_set_patch Rdiff_view_set_mode Rdiff_view_get_mode
-//     Rdiff_view_set_context Rdiff_view_get_context Rdiff_view_set_flags Rdiff_view_get_flags
-//     Rdiff_view_set_word_diff Rdiff_view_set_line_numbers Rdiff_view_set_language
+//     Rvideo_view_is_fullscreen Rtext_editor_add_completion_icon Rtext_editor_add_chip Rdiff_view_set_texts
+//     Rdiff_view_set_names Rdiff_view_load_files Rdiff_view_set_patch Rdiff_view_set_mode
+//     Rdiff_view_get_mode Rdiff_view_set_context Rdiff_view_get_context Rdiff_view_set_flags
+//     Rdiff_view_get_flags Rdiff_view_set_word_diff Rdiff_view_set_line_numbers Rdiff_view_set_language
 //     Rdiff_view_get_change_count Rdiff_view_get_change Rdiff_view_go_to_change
 //     Rdiff_view_get_current_change Rdiff_view_next_change Rdiff_view_prev_change Rdiff_view_get_row_count
 //     Rdiff_view_get_row Rdiff_view_get_row_text Rdiff_view_expand Rdiff_view_get_first_visible_row
@@ -4802,6 +4802,10 @@ text_editor_add_marker :: proc(editor: Widget, line: i32, from_column: i32, to_c
 
 text_editor_clear_markers :: proc(editor: Widget) {
 	raw.Rtext_editor_clear_markers(raw.Rid(editor))
+}
+
+text_editor_clear_chips :: proc(editor: Widget) {
+	raw.Rtext_editor_clear_chips(raw.Rid(editor))
 }
 
 text_editor_get_marker_count :: proc(editor: Widget) -> i32 {

@@ -7405,6 +7405,17 @@ extern fn void r_text_editor_add_marker(Rid editor, CInt line, CInt from_column,
 
 extern fn void r_text_editor_clear_markers(Rid editor) @cname("Rtext_editor_clear_markers");
 
+<*
+ Draws a part of a line as a chip: a pill behind it and `icon`
+ (or nothing, R_INVALID_ID) in place of its first character, as a file
+ mention "@notes.md" shows its file's icon. The text is unchanged and
+ keeps its place. An edit of the line drops its chips: give them again
+ from the changed callback.
+*>
+extern fn void r_text_editor_add_chip(Rid editor, CInt line, CInt from_column, CInt to_column, Rid icon) @cname("Rtext_editor_add_chip");
+
+extern fn void r_text_editor_clear_chips(Rid editor) @cname("Rtext_editor_clear_chips");
+
 extern fn CInt r_text_editor_get_marker_count(Rid editor) @cname("Rtext_editor_get_marker_count");
 
 extern fn void r_text_editor_set_hover_callback(Rid editor, RTextEditorHoverCallback callback, void* user_data) @cname("Rtext_editor_set_hover_callback");

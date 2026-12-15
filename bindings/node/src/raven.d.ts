@@ -8608,6 +8608,17 @@ export function Rtext_editor_add_marker(editor: Rid, line: number, from_column: 
 
 export function Rtext_editor_clear_markers(editor: Rid): void;
 
+/**
+ * Draws a part of a line as a chip: a pill behind it and `icon`
+ * (or nothing, R_INVALID_ID) in place of its first character, as a file
+ * mention "@notes.md" shows its file's icon. The text is unchanged and
+ * keeps its place. An edit of the line drops its chips: give them again
+ * from the changed callback.
+ */
+export function Rtext_editor_add_chip(editor: Rid, line: number, from_column: number, to_column: number, icon: Rid): void;
+
+export function Rtext_editor_clear_chips(editor: Rid): void;
+
 export function Rtext_editor_get_marker_count(editor: Rid): number;
 
 export function Rtext_editor_set_hover_callback(editor: Rid, callback: RTextEditorHoverCallback | PointerLike | null, user_data?: RPointer): void;

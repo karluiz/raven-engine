@@ -1296,6 +1296,8 @@ const _symbols = {
 	Rtext_editor_set_auto_pairs: { args: ["u32", "i32"], returns: "void" },
 	Rtext_editor_add_marker: { args: ["u32", "i32", "i32", "i32", "i32", "ptr"], returns: "void" },
 	Rtext_editor_clear_markers: { args: ["u32"], returns: "void" },
+	Rtext_editor_add_chip: { args: ["u32", "i32", "i32", "i32", "u32"], returns: "void" },
+	Rtext_editor_clear_chips: { args: ["u32"], returns: "void" },
 	Rtext_editor_get_marker_count: { args: ["u32"], returns: "i32" },
 	Rtext_editor_set_hover_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rtext_editor_set_search: { args: ["u32", "ptr", "u32"], returns: "void" },
@@ -16333,6 +16335,21 @@ export function Rtext_editor_add_marker(editor: Rid, line: number, from_column: 
 
 export function Rtext_editor_clear_markers(editor: Rid): void {
 	_lib.Rtext_editor_clear_markers(editor);
+}
+
+/**
+ * Draws a part of a line as a chip: a pill behind it and `icon`
+ * (or nothing, R_INVALID_ID) in place of its first character, as a file
+ * mention "@notes.md" shows its file's icon. The text is unchanged and
+ * keeps its place. An edit of the line drops its chips: give them again
+ * from the changed callback.
+ */
+export function Rtext_editor_add_chip(editor: Rid, line: number, from_column: number, to_column: number, icon: Rid): void {
+	_lib.Rtext_editor_add_chip(editor, line, from_column, to_column, icon);
+}
+
+export function Rtext_editor_clear_chips(editor: Rid): void {
+	_lib.Rtext_editor_clear_chips(editor);
 }
 
 export function Rtext_editor_get_marker_count(editor: Rid): number {

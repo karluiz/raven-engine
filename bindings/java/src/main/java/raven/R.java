@@ -26065,6 +26065,37 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtext_editor_add_chip$;
+
+    /**
+     * Draws a part of a line as a chip: a pill behind it and `icon`
+     * (or nothing, R_INVALID_ID) in place of its first character, as a file
+     * mention "&#64;notes.md" shows its file's icon. The text is unchanged and
+     * keeps its place. An edit of the line drops its chips: give them again
+     * from the changed callback.
+     */
+    public static void Rtext_editor_add_chip(int editor, int line, int from_column, int to_column, int icon) {
+        MethodHandle $h = Rtext_editor_add_chip$;
+        if ($h == null) Rtext_editor_add_chip$ = $h = find("Rtext_editor_add_chip", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(editor, line, from_column, to_column, icon);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rtext_editor_clear_chips$;
+
+    public static void Rtext_editor_clear_chips(int editor) {
+        MethodHandle $h = Rtext_editor_clear_chips$;
+        if ($h == null) Rtext_editor_clear_chips$ = $h = find("Rtext_editor_clear_chips", FunctionDescriptor.ofVoid(JAVA_INT));
+        try {
+            $h.invokeExact(editor);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtext_editor_get_marker_count$;
 
     public static int Rtext_editor_get_marker_count(int editor) {

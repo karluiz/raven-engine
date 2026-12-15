@@ -5367,6 +5367,13 @@ extern "C" {
     /// to_column -1 for the end of the line.
     pub fn Rtext_editor_add_marker(editor: Rid, line: c_int, from_column: c_int, to_column: c_int, kind: RMarkerKind, message: *const c_char);
     pub fn Rtext_editor_clear_markers(editor: Rid);
+    /// Draws a part of a line as a chip: a pill behind it and `icon`
+    /// (or nothing, R_INVALID_ID) in place of its first character, as a file
+    /// mention "@notes.md" shows its file's icon. The text is unchanged and
+    /// keeps its place. An edit of the line drops its chips: give them again
+    /// from the changed callback.
+    pub fn Rtext_editor_add_chip(editor: Rid, line: c_int, from_column: c_int, to_column: c_int, icon: Rid);
+    pub fn Rtext_editor_clear_chips(editor: Rid);
     pub fn Rtext_editor_get_marker_count(editor: Rid) -> c_int;
     pub fn Rtext_editor_set_hover_callback(editor: Rid, callback: RTextEditorHoverCallback, user_data: *mut c_void);
     /// Sets what is searched for, with RSearchFlags, and shows every

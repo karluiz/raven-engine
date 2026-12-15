@@ -5671,6 +5671,13 @@ void Rtext_editor_set_auto_pairs(Rid editor, int enabled);
 /// to_column -1 for the end of the line.
 void Rtext_editor_add_marker(Rid editor, int line, int from_column, int to_column, RMarkerKind kind, const(char)* message);
 void Rtext_editor_clear_markers(Rid editor);
+/// Draws a part of a line as a chip: a pill behind it and `icon`
+/// (or nothing, R_INVALID_ID) in place of its first character, as a file
+/// mention "@notes.md" shows its file's icon. The text is unchanged and
+/// keeps its place. An edit of the line drops its chips: give them again
+/// from the changed callback.
+void Rtext_editor_add_chip(Rid editor, int line, int from_column, int to_column, Rid icon);
+void Rtext_editor_clear_chips(Rid editor);
 int Rtext_editor_get_marker_count(Rid editor);
 void Rtext_editor_set_hover_callback(Rid editor, RTextEditorHoverCallback callback, void* user_data);
 /// Sets what is searched for, with RSearchFlags, and shows every

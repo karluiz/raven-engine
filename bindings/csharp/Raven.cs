@@ -11376,6 +11376,19 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_editor_clear_markers(uint editor);
 
+        /// <summary>
+        /// Draws a part of a line as a chip: a pill behind it and `icon`
+        /// (or nothing, R_INVALID_ID) in place of its first character, as a file
+        /// mention "@notes.md" shows its file's icon. The text is unchanged and
+        /// keeps its place. An edit of the line drops its chips: give them again
+        /// from the changed callback.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_add_chip(uint editor, int line, int from_column, int to_column, uint icon);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_clear_chips(uint editor);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rtext_editor_get_marker_count(uint editor);
 
