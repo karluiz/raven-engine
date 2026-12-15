@@ -220,6 +220,35 @@ static void rvn_window_paint_tooltip_fluent(rvn_window_t* window, RPainter* pain
 	painter->opacity = opacity;
 }
 
+/* A tooltip line may end in a shortcut after a tab ("Save\tCtrl+S"): drawn on the right as
+ * keycaps, one small box per key. Returns the keys' width; paints them when `painter` is set. */
+static float rvn_tooltip_keys(RPainter* painter, const rvn_theme_t* theme, rvn_font_t* font, float size,
+	const char* keys, int length, float right, float y, float line_height) {
+	float width = 0.0f, pad = floorf(size * 0.45f), gap = 3.0f, key_size = floorf(size * 0.86f);
+	int start = 0, pass;
+	/* first measure, then draw from the left edge the width gives */
+	for (pass = 0; pass < (painter ? 2 : 1); pass++) {
+		float pen = right - width;
+		start = 0;
+		while (start < length) {
+			int end = start;
+			float w;
+			while (end < length && !(keys[end] == '+' && end > start)) end++;
+			w = rvn_text_width(font, key_size, keys + start, end - start) + pad * 2.0f;
+			if (pass == 0) width += w + gap;
+			else {
+				rvn_rect_t box = rvn_rect(pen, y + 2.0f, w, line_height - 4.0f);
+				rvn_paint_box(painter, box, 4.0f, RVN_THEME_COLOR_OF(theme, R_COLOR_CONTROL), 1.0f, RVN_THEME_COLOR_OF(theme, R_COLOR_POPUP_BORDER));
+				rvn_paint_text_in(painter, R_INVALID_ID, key_size, box, 0.5f, keys + start, end - start,
+					rvn_color_fade(RVN_THEME_COLOR_OF(theme, R_COLOR_TOOLTIP_TEXT), 0.85f));
+				pen += w + gap;
+			}
+			start = end + 1;
+		}
+	}
+	return width > 0.0f ? width - gap : 0.0f;
+}
+
 static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 	/* (the theme of the widget the tooltip is about: a part of the window may wear another one) */
 	const rvn_theme_t* theme = window->tooltip_widget ? rvn_widget_theme(window->tooltip_widget) : rvn_window_theme(window);
@@ -248,7 +277,14 @@ static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 	for (line = text;;) {
 		const char* newline = strchr(line, '\n');
 		int length = newline ? (int)(newline - line) : (int)strlen(line);
-		width = rvn_maxf(width, rvn_text_width(font, font_size, line, length));
+		const char* tab = (const char*)memchr(line, '\t', (size_t)length);
+		if (tab) {
+			int words = (int)(tab - line);
+			width = rvn_maxf(width, rvn_text_width(font, font_size, line, words) + 14.0f +
+				rvn_tooltip_keys(NULL, theme, font, font_size, tab + 1, length - words - 1, 0.0f, 0.0f, metrics.line_height));
+		} else {
+			width = rvn_maxf(width, rvn_text_width(font, font_size, line, length));
+		}
 		lines++;
 		if (!newline) break;
 		line = newline + 1;
@@ -294,7 +330,10 @@ static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 	for (line = text;;) {
 		const char* newline = strchr(line, '\n');
 		int length = newline ? (int)(newline - line) : (int)strlen(line);
-		rvn_paint_text(painter, R_INVALID_ID, font_size, x + 8.0f, y, line, length, RVN_THEME_COLOR_OF(theme, R_COLOR_TOOLTIP_TEXT));
+		const char* tab = (const char*)memchr(line, '\t', (size_t)length);
+		int words = tab ? (int)(tab - line) : length;
+		rvn_paint_text(painter, R_INVALID_ID, font_size, x + 8.0f, y, line, words, RVN_THEME_COLOR_OF(theme, R_COLOR_TOOLTIP_TEXT));
+		if (tab) rvn_tooltip_keys(painter, theme, font, font_size, tab + 1, length - words - 1, x + width - 8.0f, y, metrics.line_height);
 		y += metrics.line_height;
 		if (!newline) break;
 		line = newline + 1;

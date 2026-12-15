@@ -7082,7 +7082,8 @@ namespace Raven
         public static extern void Rwidget_set_clipping(uint widget, int clip);
 
         /// <summary>
-        /// Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise
+        /// Text shown when the cursor rests on the widget. NULL removes it. A line may end in a
+        ///  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
         ///  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

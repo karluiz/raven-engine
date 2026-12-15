@@ -4745,7 +4745,8 @@ extern fn void r_widget_set_transition_origin(Rid widget, float x, float y) @cna
 extern fn void r_widget_set_clipping(Rid widget, CInt clip) @cname("Rwidget_set_clipping");
 
 <*
- Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise
+ Text shown when the cursor rests on the widget. NULL removes it. A line may end in a
+  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
   lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 *>
 extern fn void r_widget_set_tooltip(Rid widget, char* text) @cname("Rwidget_set_tooltip");

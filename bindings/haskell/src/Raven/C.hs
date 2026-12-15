@@ -6556,7 +6556,8 @@ foreign import ccall safe "Rwidget_set_transition_origin" rwidget_set_transition
 -- | R_TRUE clips the descendants to the bounds of the widget.
 foreign import ccall safe "Rwidget_set_clipping" rwidget_set_clipping :: Rid -> CInt -> IO ()
 
--- | Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise
+-- | Text shown when the cursor rests on the widget. NULL removes it. A line may end in a
+--  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
 --  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 foreign import ccall safe "Rwidget_set_tooltip" rwidget_set_tooltip :: Rid -> CString -> IO ()
 

@@ -3653,7 +3653,8 @@ fn void Widget.set_transition_origin(self, float x, float y) @inline => c::r_wid
 fn void Widget.set_clipping(self, bool clip) @inline => c::r_widget_set_clipping((c::Rid)self, (CInt)clip);
 
 <*
- Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise
+ Text shown when the cursor rests on the widget. NULL removes it. A line may end in a
+  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
   lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 *>
 fn void Widget.set_tooltip(self, ZString text) @inline => c::r_widget_set_tooltip((c::Rid)self, (char*)text);

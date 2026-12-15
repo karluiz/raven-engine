@@ -4044,7 +4044,8 @@ void Rwidget_play_transition(Rid widget, RTransition transition, float delay_sec
 void Rwidget_set_transition_origin(Rid widget, float x, float y);
 /// R_TRUE clips the descendants to the bounds of the widget.
 void Rwidget_set_clipping(Rid widget, int clip);
-/// Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise
+/// Text shown when the cursor rests on the widget. NULL removes it. A line may end in a
+///  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
 ///  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 void Rwidget_set_tooltip(Rid widget, const(char)* text);
 /// Returns: The tooltip text of the widget, "" when it has none.
