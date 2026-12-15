@@ -4625,6 +4625,7 @@ export const Rspin_box_get_buttons = _lib.Rspin_box_get_buttons;
 export const Rspin_box_set_changed_callback = _lib.Rspin_box_set_changed_callback;
 export const Rcombo_box_add_item = _lib.Rcombo_box_add_item;
 export const Rcombo_box_clear_items = _lib.Rcombo_box_clear_items;
+export const Rcombo_box_set_item_icon = _lib.Rcombo_box_set_item_icon;
 export const Rcombo_box_get_item_count = _lib.Rcombo_box_get_item_count;
 export const Rcombo_box_get_item_text = _lib.Rcombo_box_get_item_text;
 export const Rcombo_box_set_selected = _lib.Rcombo_box_set_selected;

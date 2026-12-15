@@ -690,6 +690,7 @@ const _symbols = {
 	Rspin_box_set_changed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rcombo_box_add_item: { args: ["u32", "ptr"], returns: "i32" },
 	Rcombo_box_clear_items: { args: ["u32"], returns: "void" },
+	Rcombo_box_set_item_icon: { args: ["u32", "i32", "u32", "i32"], returns: "void" },
 	Rcombo_box_get_item_count: { args: ["u32"], returns: "i32" },
 	Rcombo_box_get_item_text: { args: ["u32", "i32"], returns: "cstring" },
 	Rcombo_box_set_selected: { args: ["u32", "i32"], returns: "void" },
@@ -13089,6 +13090,15 @@ export function Rcombo_box_add_item(combo_box: Rid, text: string | null): number
 
 export function Rcombo_box_clear_items(combo_box: Rid): void {
 	_lib.Rcombo_box_clear_items(combo_box);
+}
+
+/**
+ * Puts an icon before an item in the open list (16 units, the rows' text lining up
+ * after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+ * keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+ */
+export function Rcombo_box_set_item_icon(combo_box: Rid, index: number, texture: Rid, tinted: number): void {
+	_lib.Rcombo_box_set_item_icon(combo_box, index, texture, tinted);
 }
 
 export function Rcombo_box_get_item_count(combo_box: Rid): number {

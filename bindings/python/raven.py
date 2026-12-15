@@ -8937,6 +8937,17 @@ def Rcombo_box_clear_items(combo_box):
     _lib.Rcombo_box_clear_items(combo_box)
 
 
+_lib.Rcombo_box_set_item_icon.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32, ctypes.c_int]
+_lib.Rcombo_box_set_item_icon.restype = None
+
+
+def Rcombo_box_set_item_icon(combo_box, index, texture, tinted):
+    """Puts an icon before an item in the open list (16 units, the rows' text lining up
+    after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+    keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons."""
+    _lib.Rcombo_box_set_item_icon(combo_box, index, texture, tinted)
+
+
 _lib.Rcombo_box_get_item_count.argtypes = [ctypes.c_uint32]
 _lib.Rcombo_box_get_item_count.restype = ctypes.c_int
 

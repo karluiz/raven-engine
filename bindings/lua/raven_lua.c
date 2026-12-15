@@ -612,6 +612,7 @@ typedef struct rl_table {
 	void (*Rspin_box_set_changed_callback)(Rid, RSpinBoxChangedCallback, void*);
 	int (*Rcombo_box_add_item)(Rid, const char*);
 	void (*Rcombo_box_clear_items)(Rid);
+	void (*Rcombo_box_set_item_icon)(Rid, int, Rid, int);
 	int (*Rcombo_box_get_item_count)(Rid);
 	const char* (*Rcombo_box_get_item_text)(Rid, int);
 	void (*Rcombo_box_set_selected)(Rid, int);
@@ -2437,6 +2438,7 @@ static const struct {
 	{"Rspin_box_set_changed_callback", offsetof(rl_table, Rspin_box_set_changed_callback)},
 	{"Rcombo_box_add_item", offsetof(rl_table, Rcombo_box_add_item)},
 	{"Rcombo_box_clear_items", offsetof(rl_table, Rcombo_box_clear_items)},
+	{"Rcombo_box_set_item_icon", offsetof(rl_table, Rcombo_box_set_item_icon)},
 	{"Rcombo_box_get_item_count", offsetof(rl_table, Rcombo_box_get_item_count)},
 	{"Rcombo_box_get_item_text", offsetof(rl_table, Rcombo_box_get_item_text)},
 	{"Rcombo_box_set_selected", offsetof(rl_table, Rcombo_box_set_selected)},
@@ -17533,6 +17535,22 @@ static int rl_w_Rcombo_box_clear_items(lua_State* L) {
 	lua_settop(L, 1);
 	a0 = rl_u32(L, 1, NULL);
 	RL(Rcombo_box_clear_items)((Rid)a0);
+	return results_;
+}
+
+static int rl_w_Rcombo_box_set_item_icon(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	uint32_t a2;
+	int a3;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 4);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_u32(L, 3, NULL);
+	a3 = rl_int(L, 4, NULL);
+	RL(Rcombo_box_set_item_icon)((Rid)a0, (int)a1, (Rid)a2, (int)a3);
 	return results_;
 }
 
@@ -37787,6 +37805,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rspin_box_set_changed_callback", rl_w_Rspin_box_set_changed_callback},
 	{"Rcombo_box_add_item", rl_w_Rcombo_box_add_item},
 	{"Rcombo_box_clear_items", rl_w_Rcombo_box_clear_items},
+	{"Rcombo_box_set_item_icon", rl_w_Rcombo_box_set_item_icon},
 	{"Rcombo_box_get_item_count", rl_w_Rcombo_box_get_item_count},
 	{"Rcombo_box_get_item_text", rl_w_Rcombo_box_get_item_text},
 	{"Rcombo_box_set_selected", rl_w_Rcombo_box_set_selected},

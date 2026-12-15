@@ -893,6 +893,11 @@ public:
 
 	void clear_items() const { Rcombo_box_clear_items(id_); }
 
+	/// Puts an icon before an item in the open list (16 units, the rows' text lining up
+	/// after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+	/// keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+	void set_item_icon(int index, Rid texture, int tinted) const { Rcombo_box_set_item_icon(id_, index, texture, tinted); }
+
 	int get_item_count() const { return Rcombo_box_get_item_count(id_); }
 
 	const char* get_item_text(int index) const { return Rcombo_box_get_item_text(id_, index); }

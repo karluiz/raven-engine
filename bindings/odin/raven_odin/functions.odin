@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1307 of the 1817 functions of the C API are here, 32 are written by hand (the other files of this
+// 1308 of the 1818 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 478 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -2847,6 +2847,13 @@ combo_box_add_item :: proc(combo_box: Widget, text: string) -> i32 {
 
 combo_box_clear_items :: proc(combo_box: Widget) {
 	raw.Rcombo_box_clear_items(raw.Rid(combo_box))
+}
+
+// Puts an icon before an item in the open list (16 units, the rows' text lining up
+// after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+// keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+combo_box_set_item_icon :: proc(combo_box: Widget, index: i32, texture: Texture, tinted: i32) {
+	raw.Rcombo_box_set_item_icon(raw.Rid(combo_box), index, raw.Rid(texture), tinted)
 }
 
 combo_box_get_item_count :: proc(combo_box: Widget) -> i32 {

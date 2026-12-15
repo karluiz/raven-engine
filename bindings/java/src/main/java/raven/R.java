@@ -16763,6 +16763,23 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rcombo_box_set_item_icon$;
+
+    /**
+     * Puts an icon before an item in the open list (16 units, the rows' text lining up
+     * after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+     * keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+     */
+    public static void Rcombo_box_set_item_icon(int combo_box, int index, int texture, int tinted) {
+        MethodHandle $h = Rcombo_box_set_item_icon$;
+        if ($h == null) Rcombo_box_set_item_icon$ = $h = find("Rcombo_box_set_item_icon", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(combo_box, index, texture, tinted);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rcombo_box_get_item_count$;
 
     public static int Rcombo_box_get_item_count(int combo_box) {

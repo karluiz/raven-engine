@@ -4121,6 +4121,10 @@ pub extern fn Rspin_box_set_changed_callback(spin_box: Rid, callback: RSpinBoxCh
 /// Returns: The index of the new item.
 pub extern fn Rcombo_box_add_item(combo_box: Rid, text: ?[*:0]const u8) c_int;
 pub extern fn Rcombo_box_clear_items(combo_box: Rid) void;
+/// Puts an icon before an item in the open list (16 units, the rows' text lining up
+/// after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+/// keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+pub extern fn Rcombo_box_set_item_icon(combo_box: Rid, index: c_int, texture: Rid, tinted: c_int) void;
 pub extern fn Rcombo_box_get_item_count(combo_box: Rid) c_int;
 pub extern fn Rcombo_box_get_item_text(combo_box: Rid, index: c_int) ?[*:0]const u8;
 /// Selects an item. -1 selects nothing.

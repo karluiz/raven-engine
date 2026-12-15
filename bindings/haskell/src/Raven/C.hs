@@ -7198,6 +7198,11 @@ foreign import ccall safe "Rcombo_box_add_item" rcombo_box_add_item :: Rid -> CS
 
 foreign import ccall safe "Rcombo_box_clear_items" rcombo_box_clear_items :: Rid -> IO ()
 
+-- | Puts an icon before an item in the open list (16 units, the rows' text lining up
+-- after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+-- keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+foreign import ccall safe "Rcombo_box_set_item_icon" rcombo_box_set_item_icon :: Rid -> CInt -> Rid -> CInt -> IO ()
+
 foreign import ccall safe "Rcombo_box_get_item_count" rcombo_box_get_item_count :: Rid -> IO CInt
 
 foreign import ccall safe "Rcombo_box_get_item_text" rcombo_box_get_item_text :: Rid -> CInt -> IO CString

@@ -5461,6 +5461,13 @@ extern fn CInt r_combo_box_add_item(Rid combo_box, char* text) @cname("Rcombo_bo
 
 extern fn void r_combo_box_clear_items(Rid combo_box) @cname("Rcombo_box_clear_items");
 
+<*
+ Puts an icon before an item in the open list (16 units, the rows' text lining up
+ after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+ keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+*>
+extern fn void r_combo_box_set_item_icon(Rid combo_box, CInt index, Rid texture, CInt tinted) @cname("Rcombo_box_set_item_icon");
+
 extern fn CInt r_combo_box_get_item_count(Rid combo_box) @cname("Rcombo_box_get_item_count");
 
 extern fn char* r_combo_box_get_item_text(Rid combo_box, CInt index) @cname("Rcombo_box_get_item_text");

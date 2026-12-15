@@ -4133,6 +4133,10 @@ foreign lib {
 	// Returns: The index of the new item.
 	Rcombo_box_add_item :: proc(combo_box: Rid, text: cstring) -> i32 ---
 	Rcombo_box_clear_items :: proc(combo_box: Rid) ---
+	// Puts an icon before an item in the open list (16 units, the rows' text lining up
+	// after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+	// keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+	Rcombo_box_set_item_icon :: proc(combo_box: Rid, index: i32, texture: Rid, tinted: i32) ---
 	Rcombo_box_get_item_count :: proc(combo_box: Rid) -> i32 ---
 	Rcombo_box_get_item_text :: proc(combo_box: Rid, index: i32) -> cstring ---
 	// Selects an item. -1 selects nothing.

@@ -566,6 +566,7 @@ static struct {
 	void (*Rspin_box_set_changed_callback)(Rid, RSpinBoxChangedCallback, void*);
 	int (*Rcombo_box_add_item)(Rid, const char*);
 	void (*Rcombo_box_clear_items)(Rid);
+	void (*Rcombo_box_set_item_icon)(Rid, int, Rid, int);
 	int (*Rcombo_box_get_item_count)(Rid);
 	const char* (*Rcombo_box_get_item_text)(Rid, int);
 	void (*Rcombo_box_set_selected)(Rid, int);
@@ -2389,6 +2390,7 @@ static const struct {
 	{"Rspin_box_set_changed_callback", offsetof(__typeof__(rn), Rspin_box_set_changed_callback)},
 	{"Rcombo_box_add_item", offsetof(__typeof__(rn), Rcombo_box_add_item)},
 	{"Rcombo_box_clear_items", offsetof(__typeof__(rn), Rcombo_box_clear_items)},
+	{"Rcombo_box_set_item_icon", offsetof(__typeof__(rn), Rcombo_box_set_item_icon)},
 	{"Rcombo_box_get_item_count", offsetof(__typeof__(rn), Rcombo_box_get_item_count)},
 	{"Rcombo_box_get_item_text", offsetof(__typeof__(rn), Rcombo_box_get_item_text)},
 	{"Rcombo_box_set_selected", offsetof(__typeof__(rn), Rcombo_box_set_selected)},
@@ -14876,6 +14878,24 @@ static napi_value rn_w_Rcombo_box_clear_items(napi_env env, napi_callback_info i
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	rn.Rcombo_box_clear_items((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rcombo_box_set_item_icon(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	uint32_t a2;
+	int a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_uint32(env, argv[2], &a2)) return NULL;
+	if (!rn_get_int(env, argv[3], &a3)) return NULL;
+	rn.Rcombo_box_set_item_icon((Rid)a0, (int)a1, (Rid)a2, (int)a3);
 	return result_;
 }
 
@@ -36897,6 +36917,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rspin_box_set_changed_callback", NULL, rn_w_Rspin_box_set_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rcombo_box_add_item", NULL, rn_w_Rcombo_box_add_item, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rcombo_box_clear_items", NULL, rn_w_Rcombo_box_clear_items, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rcombo_box_set_item_icon", NULL, rn_w_Rcombo_box_set_item_icon, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rcombo_box_get_item_count", NULL, rn_w_Rcombo_box_get_item_count, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rcombo_box_get_item_text", NULL, rn_w_Rcombo_box_get_item_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rcombo_box_set_selected", NULL, rn_w_Rcombo_box_set_selected, NULL, NULL, NULL, napi_enumerable, NULL},

@@ -2089,6 +2089,7 @@ int Rspin_box_get_buttons(Rid spin_box);
 void Rspin_box_set_changed_callback(Rid spin_box, RSpinBoxChangedCallback callback, void* user_data);
 int Rcombo_box_add_item(Rid combo_box, const char* text);
 void Rcombo_box_clear_items(Rid combo_box);
+void Rcombo_box_set_item_icon(Rid combo_box, int index, Rid texture, int tinted);
 int Rcombo_box_get_item_count(Rid combo_box);
 const char* Rcombo_box_get_item_text(Rid combo_box, int index);
 void Rcombo_box_set_selected(Rid combo_box, int index);

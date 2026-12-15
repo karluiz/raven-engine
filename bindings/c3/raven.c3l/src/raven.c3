@@ -4353,6 +4353,13 @@ fn CInt ComboBox.add_item(self, ZString text) @inline => c::r_combo_box_add_item
 
 fn void ComboBox.clear_items(self) @inline => c::r_combo_box_clear_items((c::Rid)self);
 
+<*
+ Puts an icon before an item in the open list (16 units, the rows' text lining up
+ after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+ keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+*>
+fn void ComboBox.set_item_icon(self, CInt index, Id texture, CInt tinted) @inline => c::r_combo_box_set_item_icon((c::Rid)self, index, (c::Rid)texture, tinted);
+
 fn CInt ComboBox.get_item_count(self) @inline => c::r_combo_box_get_item_count((c::Rid)self);
 
 fn ZString ComboBox.get_item_text(self, CInt index) @inline => (ZString)c::r_combo_box_get_item_text((c::Rid)self, index);

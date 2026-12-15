@@ -36,6 +36,11 @@ typedef struct rvn_combo_box_t {
 	int filtering;
 	int* shown;
 	uint32_t shown_count, shown_cap;
+	/** An icon before each item in the list (Rcombo_box_set_item_icon), R_INVALID_ID for none. */
+	Rid* icons;
+	int* icon_tints;
+	uint32_t icon_cap;
+	int has_icons;
 } rvn_combo_box_t;
 
 typedef struct rvn_combo_list_t {
@@ -50,6 +55,28 @@ typedef struct rvn_combo_list_t {
 } rvn_combo_list_t;
 
 static const rvn_widget_class_t rvn_class_combo_list;
+
+#define RVN_COMBO_ICON 16.0f
+#define RVN_COMBO_ICON_GAP 9.0f
+
+/* The icon of an item, R_INVALID_ID when it has none. */
+static Rid rvn_combo_item_icon(const rvn_combo_box_t* combo, int item) {
+	if (!combo->has_icons || item < 0 || (uint32_t)item >= combo->count || (uint32_t)item >= combo->icon_cap) return R_INVALID_ID;
+	return combo->icons[item];
+}
+
+/* Room taken before the text of every row when any item has an icon: they line up. */
+static float rvn_combo_icon_lead(const rvn_combo_box_t* combo) {
+	return combo->has_icons ? RVN_COMBO_ICON + RVN_COMBO_ICON_GAP : 0.0f;
+}
+
+/* An item's icon at the start of its row: monochrome ones take the row's text colour. */
+static void rvn_combo_paint_item_icon(RPainter* painter, const rvn_combo_box_t* combo, int item, float x, float y, float row, rvn_color_t text) {
+	Rid texture = rvn_combo_item_icon(combo, item);
+	if (!Rtexture_is_valid(texture)) return;
+	rvn_paint_image(painter, rvn_rect(x, y + floorf((row - RVN_COMBO_ICON) * 0.5f), RVN_COMBO_ICON, RVN_COMBO_ICON), texture, NULL,
+		combo->icon_tints[item] ? text : rvn_hex(0xFFFFFF, 255), 0.0f);
+}
 
 /* A text field shows instead of the button. */
 static int rvn_combo_box_has_field(const rvn_combo_box_t* combo) {
@@ -137,7 +164,7 @@ static rvn_vec2_t rvn_combo_list_measure(rvn_widget_t* widget) {
 		width = rvn_maxf(width, rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, combo->items[i]));
 	}
 	if (combo->searchable) width = rvn_maxf(width, rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, rvn_combo_no_match_text()));
-	width += rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f;
+	width += rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f + rvn_combo_icon_lead(combo);
 	if (combo->count > RVN_COMBO_MAX_ROWS) width += rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE);
 	return rvn_vec2(ceilf(width), row * (float)rvn_maxu(rows, 1) + rvn_combo_list_pad(widget) * 2.0f);
 }
@@ -207,8 +234,10 @@ static void rvn_combo_list_paint(rvn_widget_t* widget, RPainter* painter) {
 			rvn_color_t color = rvn_platform_item_foreground(widget, states, kind);
 			rvn_platform_paint_item(painter, widget, rvn_rect(line.x, line.y + 1.0f, line.w, line.h - 2.0f), states, kind, 1.0f);
 			if (!rvn_color_a(color)) color = text;
+			rvn_combo_paint_item_icon(painter, combo, rvn_combo_row_item(combo, i), line.x + padding + lead, line.y, row, color);
 			rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-				rvn_rect(line.x + padding + lead, line.y, line.w - padding * 2.0f - lead, row), 0.0f, combo->items[rvn_combo_row_item(combo, i)], -1, color);
+				rvn_rect(line.x + padding + lead + rvn_combo_icon_lead(combo), line.y, line.w - padding * 2.0f - lead - rvn_combo_icon_lead(combo), row), 0.0f,
+				combo->items[rvn_combo_row_item(combo, i)], -1, color);
 			if (i == selected && family != RVN_FAMILY_WINDOWS) {
 				float cx = family == RVN_FAMILY_MACOS ? line.x + 12.0f : line.x + line.w - 16.0f;
 				rvn_paint_icon(painter, RVN_ICON_CHECK, cx, line.y + row * 0.5f, 9.0f, color);
@@ -234,9 +263,11 @@ static void rvn_combo_list_paint(rvn_widget_t* widget, RPainter* painter) {
 	}
 	for (i = rvn_maxi(first, 0); i < last; i++) {
 		rvn_rect_t line = rvn_rect(1.0f, pad + row * (float)i - offset, rect.w - 2.0f, row);
+		rvn_color_t ink = i == selected ? rvn_widget_color(widget, R_COLOR_ACCENT_HOVERED) : text;
+		float lead = rvn_combo_icon_lead(combo);
+		rvn_combo_paint_item_icon(painter, combo, rvn_combo_row_item(combo, i), padding, line.y, row, ink);
 		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-			rvn_rect(padding, line.y, rect.w - padding * 2.0f, row), 0.0f, combo->items[rvn_combo_row_item(combo, i)], -1,
-			i == selected ? rvn_widget_color(widget, R_COLOR_ACCENT_HOVERED) : text);
+			rvn_rect(padding + lead, line.y, rect.w - padding * 2.0f - lead, row), 0.0f, combo->items[rvn_combo_row_item(combo, i)], -1, ink);
 	}
 	rvn_paint_pop_clip(painter);
 	rvn_scrollbar_paint(&list->bar, widget, painter, rvn_combo_list_track(widget), R_TRUE,
@@ -389,6 +420,8 @@ static void rvn_combo_box_destroy(rvn_widget_t* widget) {
 	for (i = 0; i < combo->count; i++) rvn_free(combo->items[i]);
 	rvn_free(combo->items);
 	rvn_free(combo->shown);
+	rvn_free(combo->icons);
+	rvn_free(combo->icon_tints);
 }
 
 static int rvn_combo_box_is_open(const rvn_widget_t* widget) {
@@ -702,6 +735,7 @@ static int rvn_combo_box_add(rvn_widget_t* widget, const char* text) {
 	rvn_combo_box_t* combo = (rvn_combo_box_t*)widget;
 	RVN_ARRAY_RESERVE(combo->items, combo->cap, combo->count + 1);
 	combo->items[combo->count++] = rvn_strdup(text ? text : "");
+	if (combo->icon_cap >= combo->count) combo->icons[combo->count - 1] = R_INVALID_ID;
 	if (combo->filtering) rvn_combo_box_filter(combo);
 	rvn_widget_invalidate_layout(widget);
 	if (combo->list) rvn_widget_invalidate_layout(combo->list);
@@ -714,6 +748,8 @@ static void rvn_combo_box_clear(rvn_widget_t* widget) {
 	if (widget->window && combo->list) rvn_window_close_popup(widget->window, combo->list);
 	for (i = 0; i < combo->count; i++) rvn_free(combo->items[i]);
 	combo->count = 0;
+	combo->has_icons = R_FALSE;
+	for (i = 0; i < combo->icon_cap; i++) combo->icons[i] = R_INVALID_ID;
 	combo->shown_count = 0;
 	combo->filtering = R_FALSE;
 	combo->selected = -1;
@@ -838,6 +874,29 @@ void rvn_combo_list_choose(rvn_widget_t* list, int row) {
 int Rcombo_box_add_item(Rid id, const char* text) {
 	RVN_WIDGET(widget, id, R_WIDGET_COMBO_BOX, -1);
 	return rvn_combo_box_add(widget, text);
+}
+
+void Rcombo_box_set_item_icon(Rid id, int index, Rid texture, int tinted) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_COMBO_BOX);
+	rvn_combo_box_t* combo = (rvn_combo_box_t*)widget;
+	uint32_t i, old = combo->icon_cap;
+	if (index < 0 || (uint32_t)index >= combo->count) return;
+	if (combo->icon_cap < combo->count) {
+		/* the two arrays grow together, to the same capacity */
+		uint32_t icons_cap = combo->icon_cap, tints_cap = combo->icon_cap;
+		RVN_ARRAY_RESERVE(combo->icons, icons_cap, combo->count);
+		RVN_ARRAY_RESERVE(combo->icon_tints, tints_cap, combo->count);
+		combo->icon_cap = rvn_minu(icons_cap, tints_cap);
+		for (i = old; i < combo->icon_cap; i++) {
+			combo->icons[i] = R_INVALID_ID;
+			combo->icon_tints[i] = R_FALSE;
+		}
+	}
+	combo->icons[index] = texture;
+	combo->icon_tints[index] = tinted ? R_TRUE : R_FALSE;
+	combo->has_icons = R_TRUE;
+	if (combo->list) rvn_widget_invalidate_layout(combo->list);
+	rvn_widget_invalidate_paint(widget);
 }
 
 void Rcombo_box_clear_items(Rid id) {

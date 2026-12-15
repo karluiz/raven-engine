@@ -8168,6 +8168,14 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rcombo_box_clear_items(uint combo_box);
 
+        /// <summary>
+        /// Puts an icon before an item in the open list (16 units, the rows' text lining up
+        /// after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+        /// keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rcombo_box_set_item_icon(uint combo_box, int index, uint texture, int tinted);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rcombo_box_get_item_count(uint combo_box);
 

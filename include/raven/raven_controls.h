@@ -631,6 +631,12 @@ extern "C" {
 	/** @return The index of the new item. */
 	RAVEN_API int Rcombo_box_add_item(Rid combo_box, const char* text);
 	RAVEN_API void Rcombo_box_clear_items(Rid combo_box);
+	/**
+	 * @brief Puts an icon before an item in the open list (16 units, the rows' text lining up
+	 * after it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture
+	 * keeps its own colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+	 */
+	RAVEN_API void Rcombo_box_set_item_icon(Rid combo_box, int index, Rid texture, int tinted);
 	RAVEN_API int Rcombo_box_get_item_count(Rid combo_box);
 	RAVEN_API const char* Rcombo_box_get_item_text(Rid combo_box, int index);
 	/** @brief Selects an item. -1 selects nothing. */

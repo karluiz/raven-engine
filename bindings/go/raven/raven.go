@@ -4272,6 +4272,13 @@ func ComboBoxClearItems(combo_box ID) {
 	C.Rcombo_box_clear_items(C.Rid(combo_box))
 }
 
+// ComboBoxSetItemIcon: Puts an icon before an item in the open list (16 units, the rows' text lining up after
+// it). `tinted` draws a monochrome icon in the row's text colour; otherwise the texture keeps its own
+// colours. R_INVALID_ID removes it. Clearing the items clears their icons.
+func ComboBoxSetItemIcon(combo_box ID, index int, texture ID, tinted int) {
+	C.Rcombo_box_set_item_icon(C.Rid(combo_box), C.int(index), C.Rid(texture), C.int(tinted))
+}
+
 func ComboBoxGetItemCount(combo_box ID) int {
 	return int(C.Rcombo_box_get_item_count(C.Rid(combo_box)))
 }
