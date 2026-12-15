@@ -1309,6 +1309,31 @@ static float rvn_md_end_line(rvn_md_layout_t* layout, uint32_t first, float x0, 
 #define RVN_MD_LINE_RUNS 256
 
 /*
+ * Width of what follows a span without a space: the rest of the word it ends
+ * in ("**bold**," or a raised note after a word). A line is not cut there.
+ */
+static float rvn_md_tail_width(rvn_md_layout_t* layout, uint32_t span_index, uint32_t span_end, float size, uint32_t forced) {
+	rvn_md_t* md = layout->md;
+	const char* text = md->text.data;
+	float width = 0.0f;
+	for (; span_index < span_end; span_index++) {
+		const rvn_md_span_t* span = &md->spans[span_index];
+		uint32_t at = span->start, stop = span->start + span->length;
+		rvn_md_font_t font;
+		if (span->flags & RVN_MD_CODE) {
+			rvn_md_font(&font, layout->mono, size * 0.94f);
+		} else {
+			uint32_t style = ((span->flags & RVN_MD_BOLD) ? RVN_FONT_BOLD : 0u) | ((span->flags & RVN_MD_ITALIC) ? RVN_FONT_ITALIC : 0u) | forced;
+			rvn_md_font(&font, rvn_font_variant(layout->font, style), size);
+		}
+		while (at < stop && text[at] != ' ') at++;
+		width += rvn_text_width(font.font, font.size, text + span->start, (int)(at - span->start));
+		if (at < stop || (span->flags & RVN_MD_BREAK)) break;
+	}
+	return width;
+}
+
+/*
  * Lays spans out from (x0, y), wrapped on `width` (0: on one line). Returns
  * the height it took.
  */
@@ -1353,6 +1378,12 @@ static float rvn_md_flow(rvn_md_layout_t* layout, uint32_t first_span, uint32_t 
 			word_width = rvn_text_width(font->font, font->size, text + at, (int)(word_end - at));
 			full_width = word_width + rvn_text_width(font->font, font->size, text + word_end, (int)(next - word_end));
 
+			/* the word goes on in the next spans: it is cut as a whole, when a line can hold it */
+			if (width > 0.0f && pen > 0.0f && next == stop && word_end == stop && word_end > at && !(span->flags & RVN_MD_BREAK) &&
+				s + 1 < span_count) {
+				float tail = rvn_md_tail_width(layout, first_span + s + 1, first_span + span_count, size, forced);
+				if (word_width + tail <= width) word_width += tail;
+			}
 			if (width > 0.0f && pen > 0.0f && pen + word_width > width + 0.5f) {
 				y += rvn_md_end_line(layout, line_first, x0, y, width, pen, align, plain.height, plain.base, bases, heights);
 				line_first = md->run_count;

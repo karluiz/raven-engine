@@ -178,6 +178,30 @@ static void test_blocks(void) {
 	}
 }
 
+/* A word made of several pieces ("wording[note](url).") is never cut between them: the link cannot start a line. */
+static void test_words_in_pieces(void) {
+	char text[160];
+	int fill, wrapped = 0;
+	float one = height_of(markdown_label("one line"));
+	for (fill = 20; fill < 80; fill++) {
+		Rid label;
+		float x, y, w, h;
+		memset(text, 0, sizeof(text));
+		memset(text, 'n', (size_t)fill);
+		text[fill / 2] = ' ';
+		strcat(text, " wording[note](https://raven.dev).");
+		label = markdown_label(text);
+		Rwidget_get_rect(label, &x, &y, &w, &h);
+		if (h < one + 1.0f) continue;
+		wrapped++;
+		Rlabel_set_link_callback(label, on_link, NULL);
+		g_links = 0;
+		test_click_at(g_window, x + 3.0f, y + h - one * 0.5f);
+		CHECK(g_links == 0);
+	}
+	CHECK(wrapped > 0);
+}
+
 static void test_links(void) {
 	Rid label = markdown_label("Go to [the site](https://example.com/page) or [save](action:file.save), or stay.");
 	float x, y, w, h;
@@ -407,6 +431,7 @@ int main(void) {
 	g_window = Rwindow_create("Markdown", 400, 300, R_WINDOW_DEFAULT);
 	RUN(test_inline);
 	RUN(test_blocks);
+	RUN(test_words_in_pieces);
 	RUN(test_links);
 	RUN(test_fonts);
 	RUN(test_editor);
