@@ -1161,6 +1161,7 @@ typedef struct rl_table {
 	void (*Rtext_editor_select_all)(Rid);
 	int (*Rtext_editor_get_selection)(Rid, int*, int*, int*, int*);
 	const char* (*Rtext_editor_get_selected_text)(Rid);
+	int (*Rtext_editor_get_position_rect)(Rid, int, int, float*, float*, float*, float*);
 	void (*Rtext_editor_scroll_to_line)(Rid, int);
 	void (*Rtext_editor_add_cursor)(Rid, int, int);
 	void (*Rtext_editor_add_selection)(Rid, int, int, int, int);
@@ -2987,6 +2988,7 @@ static const struct {
 	{"Rtext_editor_select_all", offsetof(rl_table, Rtext_editor_select_all)},
 	{"Rtext_editor_get_selection", offsetof(rl_table, Rtext_editor_get_selection)},
 	{"Rtext_editor_get_selected_text", offsetof(rl_table, Rtext_editor_get_selected_text)},
+	{"Rtext_editor_get_position_rect", offsetof(rl_table, Rtext_editor_get_position_rect)},
 	{"Rtext_editor_scroll_to_line", offsetof(rl_table, Rtext_editor_scroll_to_line)},
 	{"Rtext_editor_add_cursor", offsetof(rl_table, Rtext_editor_add_cursor)},
 	{"Rtext_editor_add_selection", offsetof(rl_table, Rtext_editor_add_selection)},
@@ -25809,6 +25811,41 @@ static int rl_w_Rtext_editor_get_selected_text(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rtext_editor_get_position_rect(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3;
+	float a4;
+	float a5;
+	float a6;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_int(L, 3, NULL);
+	memset(&a3, 0, sizeof(a3));
+	memset(&a4, 0, sizeof(a4));
+	memset(&a5, 0, sizeof(a5));
+	memset(&a6, 0, sizeof(a6));
+	{
+		int value_ = RL(Rtext_editor_get_position_rect)((Rid)a0, (int)a1, (int)a2, &a3, &a4, &a5, &a6);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 6, "raven");
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a5);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a6);
+	results_++;
+	return results_;
+}
+
 static int rl_w_Rtext_editor_scroll_to_line(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -38354,6 +38391,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_editor_select_all", rl_w_Rtext_editor_select_all},
 	{"Rtext_editor_get_selection", rl_w_Rtext_editor_get_selection},
 	{"Rtext_editor_get_selected_text", rl_w_Rtext_editor_get_selected_text},
+	{"Rtext_editor_get_position_rect", rl_w_Rtext_editor_get_position_rect},
 	{"Rtext_editor_scroll_to_line", rl_w_Rtext_editor_scroll_to_line},
 	{"Rtext_editor_add_cursor", rl_w_Rtext_editor_add_cursor},
 	{"Rtext_editor_add_selection", rl_w_Rtext_editor_add_selection},

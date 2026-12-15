@@ -5208,6 +5208,11 @@ proc Rtext_editor_get_selection*(editor: Rid, from_line: ptr cint, from_column: 
   ## Start and end of the selection, in the order of the text. Returns R_FALSE when nothing is selected.
 proc Rtext_editor_get_selected_text*(editor: Rid): cstring {.rapi.}
   ## Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
+proc Rtext_editor_get_position_rect*(editor: Rid, line: cint, column: cint, x: ptr cfloat, y: ptr cfloat, width: ptr cfloat, height: ptr cfloat): cint {.rapi.}
+  ## Where the caret would be drawn at a position: a bar without width, as tall as a row,
+  ## in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+  ## text, such as actions over the selection. Follows the scrolling, also out of view.
+  ## Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
 proc Rtext_editor_scroll_to_line*(editor: Rid, line: cint) {.rapi.}
   ## Scrolls so that a line is visible.
 proc Rtext_editor_add_cursor*(editor: Rid, line: cint, column: cint) {.rapi.}

@@ -243,6 +243,13 @@ extern "C" {
 	RAVEN_API int Rtext_editor_get_selection(Rid editor, int* from_line, int* from_column, int* to_line, int* to_column);
 	/** @return The selected text, "" when there is none. Valid until the next call or the next edit. */
 	RAVEN_API const char* Rtext_editor_get_selected_text(Rid editor);
+	/**
+	 * @brief Where the caret would be drawn at a position: a bar without width, as tall as a row,
+	 * in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+	 * text, such as actions over the selection. Follows the scrolling, also out of view.
+	 * @return R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+	 */
+	RAVEN_API int Rtext_editor_get_position_rect(Rid editor, int line, int column, float* x, float* y, float* width, float* height);
 
 	/** @brief Scrolls so that a line is visible. */
 	RAVEN_API void Rtext_editor_scroll_to_line(Rid editor, int line);

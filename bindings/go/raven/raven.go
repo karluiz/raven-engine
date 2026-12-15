@@ -6990,6 +6990,23 @@ func TextEditorGetSelectedText(editor ID) string {
 	return C.GoString(C.Rtext_editor_get_selected_text(C.Rid(editor)))
 }
 
+// TextEditorGetPositionRect: Where the caret would be drawn at a position: a bar without width, as tall as a
+// row, in the coordinates of the window (as Rwidget_get_rect). It places something beside the text, such as
+// actions over the selection. Follows the scrolling, also out of view. Returns: R_TRUE when the whole row is
+// in view; R_FALSE when it is scrolled out, even partly.
+func TextEditorGetPositionRect(editor ID, line int, column int) (result int, x float32, y float32, width float32, height float32) {
+	var x_ C.float
+	var y_ C.float
+	var width_ C.float
+	var height_ C.float
+	result = int(C.Rtext_editor_get_position_rect(C.Rid(editor), C.int(line), C.int(column), &x_, &y_, &width_, &height_))
+	x = float32(x_)
+	y = float32(y_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
 // TextEditorScrollToLine: Scrolls so that a line is visible.
 func TextEditorScrollToLine(editor ID, line int) {
 	C.Rtext_editor_scroll_to_line(C.Rid(editor), C.int(line))

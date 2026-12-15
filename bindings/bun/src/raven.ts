@@ -1239,6 +1239,7 @@ const _symbols = {
 	Rtext_editor_select_all: { args: ["u32"], returns: "void" },
 	Rtext_editor_get_selection: { args: ["u32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rtext_editor_get_selected_text: { args: ["u32"], returns: "cstring" },
+	Rtext_editor_get_position_rect: { args: ["u32", "i32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rtext_editor_scroll_to_line: { args: ["u32", "i32"], returns: "void" },
 	Rtext_editor_add_cursor: { args: ["u32", "i32", "i32"], returns: "void" },
 	Rtext_editor_add_selection: { args: ["u32", "i32", "i32", "i32", "i32"], returns: "void" },
@@ -16006,6 +16007,21 @@ export function Rtext_editor_get_selection(editor: Rid): [result: number, from_l
 /** Returns: The selected text, "" when there is none. Valid until the next call or the next edit. */
 export function Rtext_editor_get_selected_text(editor: Rid): string | null {
 	return _lib.Rtext_editor_get_selected_text(editor);
+}
+
+/**
+ * Where the caret would be drawn at a position: a bar without width, as tall as a row,
+ * in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+ * text, such as actions over the selection. Follows the scrolling, also out of view.
+ * Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+ */
+export function Rtext_editor_get_position_rect(editor: Rid, line: number, column: number): [result: number, x: number, y: number, width: number, height: number] {
+	const x_ = new Float32Array(1);
+	const y_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	const result_ = _lib.Rtext_editor_get_position_rect(editor, line, column, x_, y_, width_, height_);
+	return [result_, x_[0]!, y_[0]!, width_[0]!, height_[0]!];
 }
 
 /** Scrolls so that a line is visible. */

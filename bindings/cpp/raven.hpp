@@ -1460,6 +1460,12 @@ public:
 	/// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 	const char* get_selected_text() const { return Rtext_editor_get_selected_text(id_); }
 
+	/// Where the caret would be drawn at a position: a bar without width, as tall as a row,
+	/// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+	/// text, such as actions over the selection. Follows the scrolling, also out of view.
+	/// Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+	int get_position_rect(int line, int column, float* x, float* y, float* width, float* height) const { return Rtext_editor_get_position_rect(id_, line, column, x, y, width, height); }
+
 	/// Scrolls so that a line is visible.
 	void scroll_to_line(int line) const { Rtext_editor_scroll_to_line(id_, line); }
 

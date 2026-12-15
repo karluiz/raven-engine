@@ -1115,6 +1115,7 @@ static struct {
 	void (*Rtext_editor_select_all)(Rid);
 	int (*Rtext_editor_get_selection)(Rid, int*, int*, int*, int*);
 	const char* (*Rtext_editor_get_selected_text)(Rid);
+	int (*Rtext_editor_get_position_rect)(Rid, int, int, float*, float*, float*, float*);
 	void (*Rtext_editor_scroll_to_line)(Rid, int);
 	void (*Rtext_editor_add_cursor)(Rid, int, int);
 	void (*Rtext_editor_add_selection)(Rid, int, int, int, int);
@@ -2939,6 +2940,7 @@ static const struct {
 	{"Rtext_editor_select_all", offsetof(__typeof__(rn), Rtext_editor_select_all)},
 	{"Rtext_editor_get_selection", offsetof(__typeof__(rn), Rtext_editor_get_selection)},
 	{"Rtext_editor_get_selected_text", offsetof(__typeof__(rn), Rtext_editor_get_selected_text)},
+	{"Rtext_editor_get_position_rect", offsetof(__typeof__(rn), Rtext_editor_get_position_rect)},
 	{"Rtext_editor_scroll_to_line", offsetof(__typeof__(rn), Rtext_editor_scroll_to_line)},
 	{"Rtext_editor_add_cursor", offsetof(__typeof__(rn), Rtext_editor_add_cursor)},
 	{"Rtext_editor_add_selection", offsetof(__typeof__(rn), Rtext_editor_add_selection)},
@@ -23972,6 +23974,41 @@ static napi_value rn_w_Rtext_editor_get_selected_text(napi_env env, napi_callbac
 	return result_;
 }
 
+static napi_value rn_w_Rtext_editor_get_position_rect(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3 = 0;
+	float a4 = 0;
+	float a5 = 0;
+	float a6 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	int value_ = rn.Rtext_editor_get_position_rect((Rid)a0, (int)a1, (int)a2, &a3, &a4, &a5, &a6);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a3, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a4, &o1_);
+		napi_value o2_;
+		napi_create_double(env, (double)a5, &o2_);
+		napi_value o3_;
+		napi_create_double(env, (double)a6, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
+	return result_;
+}
+
 static napi_value rn_w_Rtext_editor_scroll_to_line(napi_env env, napi_callback_info info) {
 	size_t argc = 2;
 	napi_value argv[2];
@@ -37466,6 +37503,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_select_all", NULL, rn_w_Rtext_editor_select_all, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_selection", NULL, rn_w_Rtext_editor_get_selection, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_selected_text", NULL, rn_w_Rtext_editor_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_position_rect", NULL, rn_w_Rtext_editor_get_position_rect, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_scroll_to_line", NULL, rn_w_Rtext_editor_scroll_to_line, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_cursor", NULL, rn_w_Rtext_editor_add_cursor, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_selection", NULL, rn_w_Rtext_editor_add_selection, NULL, NULL, NULL, napi_enumerable, NULL},

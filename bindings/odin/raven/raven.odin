@@ -5178,6 +5178,11 @@ foreign lib {
 	Rtext_editor_get_selection :: proc(editor: Rid, from_line: ^i32, from_column: ^i32, to_line: ^i32, to_column: ^i32) -> i32 ---
 	// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 	Rtext_editor_get_selected_text :: proc(editor: Rid) -> cstring ---
+	// Where the caret would be drawn at a position: a bar without width, as tall as a row,
+	// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+	// text, such as actions over the selection. Follows the scrolling, also out of view.
+	// Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+	Rtext_editor_get_position_rect :: proc(editor: Rid, line: i32, column: i32, x: ^f32, y: ^f32, width: ^f32, height: ^f32) -> i32 ---
 	// Scrolls so that a line is visible.
 	Rtext_editor_scroll_to_line :: proc(editor: Rid, line: i32) ---
 	// Adds a cursor (a caret) to the editor; the main cursor stays

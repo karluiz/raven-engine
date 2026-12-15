@@ -5190,6 +5190,7 @@ export const Rtext_editor_select = _lib.Rtext_editor_select;
 export const Rtext_editor_select_all = _lib.Rtext_editor_select_all;
 export const Rtext_editor_get_selection = _lib.Rtext_editor_get_selection;
 export const Rtext_editor_get_selected_text = _lib.Rtext_editor_get_selected_text;
+export const Rtext_editor_get_position_rect = _lib.Rtext_editor_get_position_rect;
 export const Rtext_editor_scroll_to_line = _lib.Rtext_editor_scroll_to_line;
 export const Rtext_editor_add_cursor = _lib.Rtext_editor_add_cursor;
 export const Rtext_editor_add_selection = _lib.Rtext_editor_add_selection;

@@ -13904,6 +13904,23 @@ def Rtext_editor_get_selected_text(editor):
     return _r(_lib.Rtext_editor_get_selected_text(editor))
 
 
+_lib.Rtext_editor_get_position_rect.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rtext_editor_get_position_rect.restype = ctypes.c_int
+
+
+def Rtext_editor_get_position_rect(editor, line, column):
+    """Where the caret would be drawn at a position: a bar without width, as tall as a row,
+    in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+    text, such as actions over the selection. Follows the scrolling, also out of view.
+    Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly."""
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    result = _lib.Rtext_editor_get_position_rect(editor, line, column, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
+    return (result, x_.value, y_.value, width_.value, height_.value)
+
+
 _lib.Rtext_editor_scroll_to_line.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rtext_editor_scroll_to_line.restype = None
 

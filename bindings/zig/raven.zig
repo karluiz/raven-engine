@@ -5166,6 +5166,11 @@ pub extern fn Rtext_editor_select_all(editor: Rid) void;
 pub extern fn Rtext_editor_get_selection(editor: Rid, from_line: ?*c_int, from_column: ?*c_int, to_line: ?*c_int, to_column: ?*c_int) c_int;
 /// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 pub extern fn Rtext_editor_get_selected_text(editor: Rid) ?[*:0]const u8;
+/// Where the caret would be drawn at a position: a bar without width, as tall as a row,
+/// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+/// text, such as actions over the selection. Follows the scrolling, also out of view.
+/// Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+pub extern fn Rtext_editor_get_position_rect(editor: Rid, line: c_int, column: c_int, x: ?*f32, y: ?*f32, width: ?*f32, height: ?*f32) c_int;
 /// Scrolls so that a line is visible.
 pub extern fn Rtext_editor_scroll_to_line(editor: Rid, line: c_int) void;
 /// Adds a cursor (a caret) to the editor; the main cursor stays

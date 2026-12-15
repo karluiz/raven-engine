@@ -2638,6 +2638,7 @@ void Rtext_editor_select(Rid editor, int from_line, int from_column, int to_line
 void Rtext_editor_select_all(Rid editor);
 int Rtext_editor_get_selection(Rid editor, int* from_line, int* from_column, int* to_line, int* to_column);
 const char* Rtext_editor_get_selected_text(Rid editor);
+int Rtext_editor_get_position_rect(Rid editor, int line, int column, float* x, float* y, float* width, float* height);
 void Rtext_editor_scroll_to_line(Rid editor, int line);
 void Rtext_editor_add_cursor(Rid editor, int line, int column);
 void Rtext_editor_add_selection(Rid editor, int from_line, int from_column, int to_line, int to_column);

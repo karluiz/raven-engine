@@ -5525,6 +5525,11 @@ void Rtext_editor_select_all(Rid editor);
 int Rtext_editor_get_selection(Rid editor, int* from_line, int* from_column, int* to_line, int* to_column);
 /// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 const(char)* Rtext_editor_get_selected_text(Rid editor);
+/// Where the caret would be drawn at a position: a bar without width, as tall as a row,
+/// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+/// text, such as actions over the selection. Follows the scrolling, also out of view.
+/// Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+int Rtext_editor_get_position_rect(Rid editor, int line, int column, float* x, float* y, float* width, float* height);
 /// Scrolls so that a line is visible.
 void Rtext_editor_scroll_to_line(Rid editor, int line);
 /// Adds a cursor (a caret) to the editor; the main cursor stays

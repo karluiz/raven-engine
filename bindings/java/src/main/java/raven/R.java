@@ -25184,6 +25184,33 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtext_editor_get_position_rect$;
+
+    /**
+     * Where the caret would be drawn at a position: a bar without width, as tall as a row,
+     * in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+     * text, such as actions over the selection. Follows the scrolling, also out of view.
+     * Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+     */
+    public static int Rtext_editor_get_position_rect(int editor, int line, int column, float[] x, float[] y, float[] width, float[] height) {
+        MethodHandle $h = Rtext_editor_get_position_rect$;
+        if ($h == null) Rtext_editor_get_position_rect$ = $h = find("Rtext_editor_get_position_rect", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment y$ = y == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment width$ = width == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment height$ = height == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            int $r = (int) $h.invokeExact(editor, line, column, x$, y$, width$, height$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
+            if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
+            if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtext_editor_scroll_to_line$;
 
     /**

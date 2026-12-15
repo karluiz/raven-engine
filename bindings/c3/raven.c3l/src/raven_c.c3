@@ -7180,6 +7180,14 @@ extern fn CInt r_text_editor_get_selection(Rid editor, CInt* from_line, CInt* fr
 <* Returns The selected text, "" when there is none. Valid until the next call or the next edit. *>
 extern fn char* r_text_editor_get_selected_text(Rid editor) @cname("Rtext_editor_get_selected_text");
 
+<*
+ Where the caret would be drawn at a position: a bar without width, as tall as a row,
+ in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+ text, such as actions over the selection. Follows the scrolling, also out of view.
+ Returns R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+*>
+extern fn CInt r_text_editor_get_position_rect(Rid editor, CInt line, CInt column, float* x, float* y, float* width, float* height) @cname("Rtext_editor_get_position_rect");
+
 <* Scrolls so that a line is visible. *>
 extern fn void r_text_editor_scroll_to_line(Rid editor, CInt line) @cname("Rtext_editor_scroll_to_line");
 

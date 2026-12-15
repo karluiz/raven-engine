@@ -535,6 +535,28 @@ static void test_memory_files(void) {
 	CHECK(!Rfile_is_memory("ui/panel.xml"));
 }
 
+/* Where a position of a text editor is drawn: rows below one another, following the scrolling. */
+static void test_editor_position_rect(void) {
+	Rid window = window_from("<Window Width=\"400\" Height=\"200\"><TextEditor Name=\"e\"/></Window>");
+	Rid editor = Rwidget_find(window, "e");
+	char text[2048] = "";
+	float x0, y0, w, h, x1, y1, x2, y2, ex, ey, ew, eh;
+	int i;
+	for (i = 0; i < 100; i++) strcat(text, "some words\n");
+	Rtext_editor_set_text(editor, text);
+	Rwidget_get_rect(editor, &ex, &ey, &ew, &eh);
+	CHECK(Rtext_editor_get_position_rect(editor, 0, 0, &x0, &y0, &w, &h));
+	CHECK(x0 >= ex && y0 >= ey && w == 0.0f && h > 0.0f);
+	CHECK(Rtext_editor_get_position_rect(editor, 1, 4, &x1, &y1, NULL, NULL));
+	CHECK(x1 > x0 && fabsf(y1 - y0 - h) < 0.01f);
+	CHECK(!Rtext_editor_get_position_rect(editor, 80, 0, NULL, &y1, NULL, NULL) && y1 > ey + eh);
+	Rtext_editor_scroll_to_line(editor, 80);
+	CHECK(Rtext_editor_get_position_rect(editor, 80, 0, &x2, &y2, NULL, NULL));
+	CHECK(x2 == x0 && y2 < y1);
+	CHECK(!Rtext_editor_get_position_rect(editor, 0, 0, NULL, &y2, NULL, NULL) && y2 < ey);
+	Rwindow_destroy(window);
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("test_editor_features: cannot initialize Raven\n");
@@ -549,6 +571,7 @@ int main(void) {
 	RUN(test_dock_hidden);
 	RUN(test_dock_rtl);
 	RUN(test_memory_files);
+	RUN(test_editor_position_rect);
 	Rshutdown();
 	return test_report("test_editor_features");
 }

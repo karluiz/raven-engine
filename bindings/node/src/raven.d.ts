@@ -8376,6 +8376,14 @@ export function Rtext_editor_get_selection(editor: Rid): [result: number, from_l
 /** Returns: The selected text, "" when there is none. Valid until the next call or the next edit. */
 export function Rtext_editor_get_selected_text(editor: Rid): string | null;
 
+/**
+ * Where the caret would be drawn at a position: a bar without width, as tall as a row,
+ * in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+ * text, such as actions over the selection. Follows the scrolling, also out of view.
+ * Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+ */
+export function Rtext_editor_get_position_rect(editor: Rid, line: number, column: number): [result: number, x: number, y: number, width: number, height: number];
+
 /** Scrolls so that a line is visible. */
 export function Rtext_editor_scroll_to_line(editor: Rid, line: number): void;
 

@@ -11020,6 +11020,15 @@ namespace Raven
         public static string Rtext_editor_get_selected_text(uint editor) { return Text(Rtext_editor_get_selected_text_(editor)); }
 
         /// <summary>
+        /// Where the caret would be drawn at a position: a bar without width, as tall as a row,
+        /// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+        /// text, such as actions over the selection. Follows the scrolling, also out of view.
+        /// Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_position_rect(uint editor, int line, int column, out float x, out float y, out float width, out float height);
+
+        /// <summary>
         /// Scrolls so that a line is visible.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1308 of the 1818 functions of the C API are here, 32 are written by hand (the other files of this
+// 1309 of the 1819 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 478 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -4501,6 +4501,15 @@ text_editor_get_selection :: proc(editor: Widget) -> (result: i32, from_line: i3
 // Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 text_editor_get_selected_text :: proc(editor: Widget) -> string {
 	return string(raw.Rtext_editor_get_selected_text(raw.Rid(editor)))
+}
+
+// Where the caret would be drawn at a position: a bar without width, as tall as a row,
+// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
+// text, such as actions over the selection. Follows the scrolling, also out of view.
+// Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
+text_editor_get_position_rect :: proc(editor: Widget, line: i32, column: i32) -> (ok: bool, x: f32, y: f32, width: f32, height: f32) {
+	ok = raw.Rtext_editor_get_position_rect(raw.Rid(editor), line, column, &x, &y, &width, &height) != 0
+	return
 }
 
 // Scrolls so that a line is visible.

@@ -5654,6 +5654,24 @@ const char* Rtext_editor_get_selected_text(Rid id) {
 	return ed->selection_cache;
 }
 
+int Rtext_editor_get_position_rect(Rid id, int line, int column, float* x, float* y, float* width, float* height) {
+	rvn_ed_metrics_t m;
+	rvn_vec2_t point, origin;
+	RVN_EDITOR(ed, id, R_FALSE);
+	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
+	rvn_ed_metrics(ed, &m);
+	rvn_ed_update_rows(ed, &m);
+	rvn_ed_update_bars(ed, &m);
+	point = rvn_ed_pos_point(ed, &m, rvn_ed_clamp(ed, rvn_ed_pos(line, column)));
+	point.y -= ed->vbar.offset;
+	origin = rvn_widget_origin(widget);
+	if (x) *x = origin.x + m.area.x + point.x - ed->hbar.offset;
+	if (y) *y = origin.y + m.area.y + point.y;
+	if (width) *width = 0.0f;
+	if (height) *height = m.line_height;
+	return point.y >= -0.5f && point.y + m.line_height <= m.area.h + 0.5f;
+}
+
 void Rtext_editor_scroll_to_line(Rid id, int line) {
 	rvn_ed_metrics_t m;
 	rvn_vec2_t point;
