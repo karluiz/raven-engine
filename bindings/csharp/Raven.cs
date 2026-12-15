@@ -7730,7 +7730,9 @@ namespace Raven
         /// R_TRUE gives each code block of a Markdown label a Copy button:
         /// it shows in the block's top right corner while the pointer is over the
         /// block, copies the block's code (without the fences) and says Copied for
-        /// a moment. Default R_FALSE.
+        /// a moment. Inline code is copied by a click too: outlined under the
+        /// pointer, it copies its whole span and "Copied" shows over it. Default
+        /// R_FALSE.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_code_copy(uint label, int enabled);
@@ -7948,6 +7950,9 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_input_set_placeholder(uint text_input, [MarshalAs(Utf8.Str)] string text);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_input_set_leading_inset(uint text_input, float width);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rtext_input_set_password(uint text_input, int password);

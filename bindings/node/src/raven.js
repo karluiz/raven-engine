@@ -4584,6 +4584,7 @@ export const Rimage_set_finished_callback = _lib.Rimage_set_finished_callback;
 export const Rtext_input_set_text = _lib.Rtext_input_set_text;
 export const Rtext_input_get_text = _lib.Rtext_input_get_text;
 export const Rtext_input_set_placeholder = _lib.Rtext_input_set_placeholder;
+export const Rtext_input_set_leading_inset = _lib.Rtext_input_set_leading_inset;
 export const Rtext_input_set_password = _lib.Rtext_input_set_password;
 export const Rtext_input_is_password = _lib.Rtext_input_is_password;
 export const Rtext_input_is_read_only = _lib.Rtext_input_is_read_only;

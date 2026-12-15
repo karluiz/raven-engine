@@ -4028,7 +4028,9 @@ fn ZString Label.get_plain_text(self) @inline => (ZString)c::r_label_get_plain_t
  R_TRUE gives each code block of a Markdown label a Copy button:
  it shows in the block's top right corner while the pointer is over the
  block, copies the block's code (without the fences) and says Copied for
- a moment. Default R_FALSE.
+ a moment. Inline code is copied by a click too: outlined under the
+ pointer, it copies its whole span and "Copied" shows over it. Default
+ R_FALSE.
 *>
 fn void Label.set_code_copy(self, bool enabled) @inline => c::r_label_set_code_copy((c::Rid)self, (CInt)enabled);
 
@@ -4239,6 +4241,8 @@ fn ZString TextInput.get_text(self) @inline => (ZString)c::r_text_input_get_text
 
 <* Dimmed text shown while the input is empty. *>
 fn void TextInput.set_placeholder(self, ZString text) @inline => c::r_text_input_set_placeholder((c::Rid)self, (char*)text);
+
+fn void TextInput.set_leading_inset(self, float width) @inline => c::r_text_input_set_leading_inset((c::Rid)self, width);
 
 fn void TextInput.set_password(self, bool password) @inline => c::r_text_input_set_password((c::Rid)self, (CInt)password);
 

@@ -525,6 +525,7 @@ static struct {
 	void (*Rtext_input_set_text)(Rid, const char*);
 	const char* (*Rtext_input_get_text)(Rid);
 	void (*Rtext_input_set_placeholder)(Rid, const char*);
+	void (*Rtext_input_set_leading_inset)(Rid, float);
 	void (*Rtext_input_set_password)(Rid, int);
 	int (*Rtext_input_is_password)(Rid);
 	int (*Rtext_input_is_read_only)(Rid);
@@ -2341,6 +2342,7 @@ static const struct {
 	{"Rtext_input_set_text", offsetof(__typeof__(rn), Rtext_input_set_text)},
 	{"Rtext_input_get_text", offsetof(__typeof__(rn), Rtext_input_get_text)},
 	{"Rtext_input_set_placeholder", offsetof(__typeof__(rn), Rtext_input_set_placeholder)},
+	{"Rtext_input_set_leading_inset", offsetof(__typeof__(rn), Rtext_input_set_leading_inset)},
 	{"Rtext_input_set_password", offsetof(__typeof__(rn), Rtext_input_set_password)},
 	{"Rtext_input_is_password", offsetof(__typeof__(rn), Rtext_input_is_password)},
 	{"Rtext_input_is_read_only", offsetof(__typeof__(rn), Rtext_input_is_read_only)},
@@ -14180,6 +14182,20 @@ static napi_value rn_w_Rtext_input_set_placeholder(napi_env env, napi_callback_i
 	rn.Rtext_input_set_placeholder((Rid)a0, a1.p);
 done:
 	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_input_set_leading_inset(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	rn.Rtext_input_set_leading_inset((Rid)a0, (float)a1);
 	return result_;
 }
 
@@ -36678,6 +36694,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_input_set_text", NULL, rn_w_Rtext_input_set_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_get_text", NULL, rn_w_Rtext_input_get_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_placeholder", NULL, rn_w_Rtext_input_set_placeholder, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_input_set_leading_inset", NULL, rn_w_Rtext_input_set_leading_inset, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_password", NULL, rn_w_Rtext_input_set_password, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_is_password", NULL, rn_w_Rtext_input_is_password, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_is_read_only", NULL, rn_w_Rtext_input_is_read_only, NULL, NULL, NULL, napi_enumerable, NULL},

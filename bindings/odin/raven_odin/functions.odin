@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1303 of the 1810 functions of the C API are here, 32 are written by hand (the other files of this
+// 1304 of the 1811 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 475 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -2445,7 +2445,9 @@ label_get_plain_text :: proc(label: Widget) -> string {
 // R_TRUE gives each code block of a Markdown label a Copy button:
 // it shows in the block's top right corner while the pointer is over the
 // block, copies the block's code (without the fences) and says Copied for
-// a moment. Default R_FALSE.
+// a moment. Inline code is copied by a click too: outlined under the
+// pointer, it copies its whole span and "Copied" shows over it. Default
+// R_FALSE.
 label_set_code_copy :: proc(label: Widget, enabled: bool) {
 	raw.Rlabel_set_code_copy(raw.Rid(label), (1 if enabled else 0))
 }
@@ -2652,6 +2654,10 @@ image_get_loop_count :: proc(image: Widget) -> i32 {
 text_input_set_placeholder :: proc(text_input: Widget, text: string) {
 	buffer_text: [cstring_buffer_size]u8
 	raw.Rtext_input_set_placeholder(raw.Rid(text_input), to_cstring(text, &buffer_text))
+}
+
+text_input_set_leading_inset :: proc(text_input: Widget, width: f32) {
+	raw.Rtext_input_set_leading_inset(raw.Rid(text_input), width)
 }
 
 text_input_set_password :: proc(text_input: Widget, password: bool) {

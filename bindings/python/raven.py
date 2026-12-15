@@ -8139,7 +8139,9 @@ def Rlabel_set_code_copy(label, enabled):
     """R_TRUE gives each code block of a Markdown label a Copy button:
     it shows in the block's top right corner while the pointer is over the
     block, copies the block's code (without the fences) and says Copied for
-    a moment. Default R_FALSE."""
+    a moment. Inline code is copied by a click too: outlined under the
+    pointer, it copies its whole span and "Copied" shows over it. Default
+    R_FALSE."""
     _lib.Rlabel_set_code_copy(label, enabled)
 
 
@@ -8549,6 +8551,14 @@ _lib.Rtext_input_set_placeholder.restype = None
 def Rtext_input_set_placeholder(text_input, text):
     """Dimmed text shown while the input is empty."""
     _lib.Rtext_input_set_placeholder(text_input, _s(text))
+
+
+_lib.Rtext_input_set_leading_inset.argtypes = [ctypes.c_uint32, ctypes.c_float]
+_lib.Rtext_input_set_leading_inset.restype = None
+
+
+def Rtext_input_set_leading_inset(text_input, width):
+    _lib.Rtext_input_set_leading_inset(text_input, width)
 
 
 _lib.Rtext_input_set_password.argtypes = [ctypes.c_uint32, ctypes.c_int]

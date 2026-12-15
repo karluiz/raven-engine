@@ -3823,7 +3823,8 @@ func LabelGetPlainText(label ID) string {
 
 // LabelSetCodeCopy: R_TRUE gives each code block of a Markdown label a Copy button: it shows in the block's
 // top right corner while the pointer is over the block, copies the block's code (without the fences) and says
-// Copied for a moment. Default R_FALSE.
+// Copied for a moment. Inline code is copied by a click too: outlined under the pointer, it copies its whole
+// span and "Copied" shows over it. Default R_FALSE.
 func LabelSetCodeCopy(label ID, enabled int) {
 	C.Rlabel_set_code_copy(C.Rid(label), C.int(enabled))
 }
@@ -4046,6 +4047,10 @@ func TextInputSetPlaceholder(text_input ID, text string) {
 	text_ := C.CString(text)
 	defer C.free(unsafe.Pointer(text_))
 	C.Rtext_input_set_placeholder(C.Rid(text_input), text_)
+}
+
+func TextInputSetLeadingInset(text_input ID, width float32) {
+	C.Rtext_input_set_leading_inset(C.Rid(text_input), C.float(width))
 }
 
 func TextInputSetPassword(text_input ID, password int) {

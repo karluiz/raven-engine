@@ -18,6 +18,8 @@ typedef struct rvn_text_input_t {
 	RReturnKey return_key;
 	/** Room kept free at the right of the text (rvn_text_input_set_inset). */
 	float inset;
+	/** Room kept free at the left of the text, for a glyph drawn over the field (Rtext_input_set_leading_inset). */
+	float lead;
 	/** Spell checking (off by default) and the misspelled words of the text. */
 	rvn_spelling_t spelling;
 	rvn_spell_line_t spell_line;
@@ -47,7 +49,8 @@ static rvn_rect_t rvn_text_input_area(const rvn_widget_t* widget) {
 		rvn_widget_family(widget) == RVN_FAMILY_MACOS ? 5.0f : rvn_widget_family(widget) == RVN_FAMILY_GNOME ? 9.0f :
 		rvn_widget_metric(widget, R_METRIC_PADDING_X) * 0.7f;
 	float inset = ((const rvn_text_input_t*)widget)->inset;
-	return rvn_rect(px, 0.0f, rvn_maxf(0.0f, widget->rect.w - px * 2.0f - inset), widget->rect.h);
+	float lead = ((const rvn_text_input_t*)widget)->lead;
+	return rvn_rect(px + lead, 0.0f, rvn_maxf(0.0f, widget->rect.w - px * 2.0f - inset - lead), widget->rect.h);
 }
 
 static rvn_vec2_t rvn_text_input_measure(rvn_widget_t* widget) {
@@ -335,6 +338,12 @@ const char* Rtext_input_get_text(Rid id) {
 void Rtext_input_set_placeholder(Rid id, const char* text) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_TEXT_INPUT);
 	if (rvn_str_set(&((rvn_text_input_t*)widget)->placeholder, text)) rvn_widget_invalidate_paint(widget);
+}
+
+void Rtext_input_set_leading_inset(Rid id, float width) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_TEXT_INPUT);
+	((rvn_text_input_t*)widget)->lead = rvn_maxf(0.0f, width);
+	rvn_widget_invalidate_layout(widget);
 }
 
 void Rtext_input_set_password(Rid id, int password) {

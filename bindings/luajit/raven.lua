@@ -2047,6 +2047,7 @@ void Rimage_set_finished_callback(Rid image, RImageFinishedCallback callback, vo
 void Rtext_input_set_text(Rid text_input, const char* text);
 const char* Rtext_input_get_text(Rid text_input);
 void Rtext_input_set_placeholder(Rid text_input, const char* text);
+void Rtext_input_set_leading_inset(Rid text_input, float width);
 void Rtext_input_set_password(Rid text_input, int password);
 int Rtext_input_is_password(Rid text_input);
 int Rtext_input_is_read_only(Rid text_input);

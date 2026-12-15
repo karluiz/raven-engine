@@ -571,6 +571,7 @@ typedef struct rl_table {
 	void (*Rtext_input_set_text)(Rid, const char*);
 	const char* (*Rtext_input_get_text)(Rid);
 	void (*Rtext_input_set_placeholder)(Rid, const char*);
+	void (*Rtext_input_set_leading_inset)(Rid, float);
 	void (*Rtext_input_set_password)(Rid, int);
 	int (*Rtext_input_is_password)(Rid);
 	int (*Rtext_input_is_read_only)(Rid);
@@ -2389,6 +2390,7 @@ static const struct {
 	{"Rtext_input_set_text", offsetof(rl_table, Rtext_input_set_text)},
 	{"Rtext_input_get_text", offsetof(rl_table, Rtext_input_get_text)},
 	{"Rtext_input_set_placeholder", offsetof(rl_table, Rtext_input_set_placeholder)},
+	{"Rtext_input_set_leading_inset", offsetof(rl_table, Rtext_input_set_leading_inset)},
 	{"Rtext_input_set_password", offsetof(rl_table, Rtext_input_set_password)},
 	{"Rtext_input_is_password", offsetof(rl_table, Rtext_input_is_password)},
 	{"Rtext_input_is_read_only", offsetof(rl_table, Rtext_input_is_read_only)},
@@ -16897,6 +16899,18 @@ static int rl_w_Rtext_input_set_placeholder(lua_State* L) {
 	a0 = rl_u32(L, 1, NULL);
 	a1 = rl_str(L, 2, NULL);
 	RL(Rtext_input_set_placeholder)((Rid)a0, a1);
+	return results_;
+}
+
+static int rl_w_Rtext_input_set_leading_inset(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	RL(Rtext_input_set_leading_inset)((Rid)a0, (float)a1);
 	return results_;
 }
 
@@ -37579,6 +37593,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_input_set_text", rl_w_Rtext_input_set_text},
 	{"Rtext_input_get_text", rl_w_Rtext_input_get_text},
 	{"Rtext_input_set_placeholder", rl_w_Rtext_input_set_placeholder},
+	{"Rtext_input_set_leading_inset", rl_w_Rtext_input_set_leading_inset},
 	{"Rtext_input_set_password", rl_w_Rtext_input_set_password},
 	{"Rtext_input_is_password", rl_w_Rtext_input_is_password},
 	{"Rtext_input_is_read_only", rl_w_Rtext_input_is_read_only},

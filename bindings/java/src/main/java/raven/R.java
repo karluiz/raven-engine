@@ -15406,7 +15406,9 @@ public final class R {
      * R_TRUE gives each code block of a Markdown label a Copy button:
      * it shows in the block's top right corner while the pointer is over the
      * block, copies the block's code (without the fences) and says Copied for
-     * a moment. Default R_FALSE.
+     * a moment. Inline code is copied by a click too: outlined under the
+     * pointer, it copies its whole span and "Copied" shows over it. Default
+     * R_FALSE.
      */
     public static void Rlabel_set_code_copy(int label, int enabled) {
         MethodHandle $h = Rlabel_set_code_copy$;
@@ -16091,6 +16093,18 @@ public final class R {
         try (Arena $a = Arena.ofConfined()) {
             MemorySegment text$ = text == null ? MemorySegment.NULL : utf8($a, text);
             $h.invokeExact(text_input, text$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rtext_input_set_leading_inset$;
+
+    public static void Rtext_input_set_leading_inset(int text_input, float width) {
+        MethodHandle $h = Rtext_input_set_leading_inset$;
+        if ($h == null) Rtext_input_set_leading_inset$ = $h = find("Rtext_input_set_leading_inset", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(text_input, width);
         } catch (Throwable $t) {
             throw fail($t);
         }

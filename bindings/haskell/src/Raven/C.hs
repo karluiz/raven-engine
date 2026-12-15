@@ -6943,7 +6943,9 @@ foreign import ccall safe "Rlabel_get_plain_text" rlabel_get_plain_text :: Rid -
 -- | R_TRUE gives each code block of a Markdown label a Copy button:
 -- it shows in the block's top right corner while the pointer is over the
 -- block, copies the block's code (without the fences) and says Copied for
--- a moment. Default R_FALSE.
+-- a moment. Inline code is copied by a click too: outlined under the
+-- pointer, it copies its whole span and "Copied" shows over it. Default
+-- R_FALSE.
 foreign import ccall safe "Rlabel_set_code_copy" rlabel_set_code_copy :: Rid -> CInt -> IO ()
 
 foreign import ccall safe "Rlabel_set_selectable" rlabel_set_selectable :: Rid -> CInt -> IO ()
@@ -7067,6 +7069,8 @@ foreign import ccall safe "Rtext_input_get_text" rtext_input_get_text :: Rid -> 
 
 -- | Dimmed text shown while the input is empty.
 foreign import ccall safe "Rtext_input_set_placeholder" rtext_input_set_placeholder :: Rid -> CString -> IO ()
+
+foreign import ccall safe "Rtext_input_set_leading_inset" rtext_input_set_leading_inset :: Rid -> CFloat -> IO ()
 
 foreign import ccall safe "Rtext_input_set_password" rtext_input_set_password :: Rid -> CInt -> IO ()
 

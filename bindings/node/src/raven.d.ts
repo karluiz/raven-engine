@@ -6364,7 +6364,9 @@ export function Rlabel_get_plain_text(label: Rid): string | null;
  * R_TRUE gives each code block of a Markdown label a Copy button:
  * it shows in the block's top right corner while the pointer is over the
  * block, copies the block's code (without the fences) and says Copied for
- * a moment. Default R_FALSE.
+ * a moment. Inline code is copied by a click too: outlined under the
+ * pointer, it copies its whole span and "Copied" shows over it. Default
+ * R_FALSE.
  */
 export function Rlabel_set_code_copy(label: Rid, enabled: number): void;
 
@@ -6497,6 +6499,8 @@ export function Rtext_input_get_text(text_input: Rid): string | null;
 
 /** Dimmed text shown while the input is empty. */
 export function Rtext_input_set_placeholder(text_input: Rid, text: string | null): void;
+
+export function Rtext_input_set_leading_inset(text_input: Rid, width: number): void;
 
 export function Rtext_input_set_password(text_input: Rid, password: number): void;
 

@@ -4015,7 +4015,9 @@ extern "C" {
     /// R_TRUE gives each code block of a Markdown label a Copy button:
     /// it shows in the block's top right corner while the pointer is over the
     /// block, copies the block's code (without the fences) and says Copied for
-    /// a moment. Default R_FALSE.
+    /// a moment. Inline code is copied by a click too: outlined under the
+    /// pointer, it copies its whole span and "Copied" shows over it. Default
+    /// R_FALSE.
     pub fn Rlabel_set_code_copy(label: Rid, enabled: c_int);
     pub fn Rlabel_set_selectable(label: Rid, selectable: c_int);
     pub fn Rlabel_get_selectable(label: Rid) -> c_int;
@@ -4092,6 +4094,7 @@ extern "C" {
     pub fn Rtext_input_get_text(text_input: Rid) -> *const c_char;
     /// Dimmed text shown while the input is empty.
     pub fn Rtext_input_set_placeholder(text_input: Rid, text: *const c_char);
+    pub fn Rtext_input_set_leading_inset(text_input: Rid, width: f32);
     pub fn Rtext_input_set_password(text_input: Rid, password: c_int);
     pub fn Rtext_input_is_password(text_input: Rid) -> c_int;
     pub fn Rtext_input_is_read_only(text_input: Rid) -> c_int;

@@ -5188,7 +5188,9 @@ extern fn char* r_label_get_plain_text(Rid label) @cname("Rlabel_get_plain_text"
  R_TRUE gives each code block of a Markdown label a Copy button:
  it shows in the block's top right corner while the pointer is over the
  block, copies the block's code (without the fences) and says Copied for
- a moment. Default R_FALSE.
+ a moment. Inline code is copied by a click too: outlined under the
+ pointer, it copies its whole span and "Copied" shows over it. Default
+ R_FALSE.
 *>
 extern fn void r_label_set_code_copy(Rid label, CInt enabled) @cname("Rlabel_set_code_copy");
 
@@ -5321,6 +5323,8 @@ extern fn char* r_text_input_get_text(Rid text_input) @cname("Rtext_input_get_te
 
 <* Dimmed text shown while the input is empty. *>
 extern fn void r_text_input_set_placeholder(Rid text_input, char* text) @cname("Rtext_input_set_placeholder");
+
+extern fn void r_text_input_set_leading_inset(Rid text_input, float width) @cname("Rtext_input_set_leading_inset");
 
 extern fn void r_text_input_set_password(Rid text_input, CInt password) @cname("Rtext_input_set_password");
 
