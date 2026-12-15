@@ -5202,6 +5202,12 @@ extern fn void r_label_set_code_copy(Rid label, CInt enabled) @cname("Rlabel_set
 
 extern fn void r_label_set_code_header(Rid label, CInt enabled, RLabelCodeIconCallback icon, void* user_data) @cname("Rlabel_set_code_header");
 
+<*
+ Where a Markdown label's text ends, in the label's own coordinates: after its last
+ character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+*>
+extern fn CInt r_label_get_text_end(Rid label, float* x, float* y, float* height) @cname("Rlabel_get_text_end");
+
 extern fn void r_label_set_selectable(Rid label, CInt selectable) @cname("Rlabel_set_selectable");
 
 extern fn CInt r_label_get_selectable(Rid label) @cname("Rlabel_get_selectable");

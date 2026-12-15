@@ -3829,6 +3829,19 @@ func LabelSetCodeCopy(label ID, enabled int) {
 	C.Rlabel_set_code_copy(C.Rid(label), C.int(enabled))
 }
 
+// LabelGetTextEnd: Where a Markdown label's text ends, in the label's own coordinates: after its last
+// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+func LabelGetTextEnd(label ID) (result int, x float32, y float32, height float32) {
+	var x_ C.float
+	var y_ C.float
+	var height_ C.float
+	result = int(C.Rlabel_get_text_end(C.Rid(label), &x_, &y_, &height_))
+	x = float32(x_)
+	y = float32(y_)
+	height = float32(height_)
+	return
+}
+
 func LabelSetSelectable(label ID, selectable int) {
 	C.Rlabel_set_selectable(C.Rid(label), C.int(selectable))
 }

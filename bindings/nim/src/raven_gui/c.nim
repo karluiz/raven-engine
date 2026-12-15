@@ -4011,6 +4011,9 @@ proc Rlabel_set_code_copy*(label: Rid, enabled: cint) {.rapi.}
   ## pointer, it copies its whole span and "Copied" shows over it. Default
   ## R_FALSE.
 proc Rlabel_set_code_header*(label: Rid, enabled: cint, icon: RLabelCodeIconCallback, user_data: pointer) {.rapi.}
+proc Rlabel_get_text_end*(label: Rid, x: ptr cfloat, y: ptr cfloat, height: ptr cfloat): cint {.rapi.}
+  ## Where a Markdown label's text ends, in the label's own coordinates: after its last
+  ## character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
 proc Rlabel_set_selectable*(label: Rid, selectable: cint) {.rapi.}
 proc Rlabel_get_selectable*(label: Rid): cint {.rapi.}
 proc Rlabel_get_selected_text*(label: Rid): cstring {.rapi.}

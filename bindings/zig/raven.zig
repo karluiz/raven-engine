@@ -3969,6 +3969,9 @@ pub extern fn Rlabel_get_plain_text(label: Rid) ?[*:0]const u8;
 /// R_FALSE.
 pub extern fn Rlabel_set_code_copy(label: Rid, enabled: c_int) void;
 pub extern fn Rlabel_set_code_header(label: Rid, enabled: c_int, icon: RLabelCodeIconCallback, user_data: ?*anyopaque) void;
+/// Where a Markdown label's text ends, in the label's own coordinates: after its last
+/// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+pub extern fn Rlabel_get_text_end(label: Rid, x: ?*f32, y: ?*f32, height: ?*f32) c_int;
 pub extern fn Rlabel_set_selectable(label: Rid, selectable: c_int) void;
 pub extern fn Rlabel_get_selectable(label: Rid) c_int;
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.

@@ -8161,6 +8161,20 @@ def Rlabel_set_code_header(label, enabled, icon, user_data=None):
     _lib.Rlabel_set_code_header(label, enabled, _callback(RLabelCodeIconCallback, _adapt_RLabelCodeIconCallback, icon), user_data)
 
 
+_lib.Rlabel_get_text_end.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rlabel_get_text_end.restype = ctypes.c_int
+
+
+def Rlabel_get_text_end(label):
+    """Where a Markdown label's text ends, in the label's own coordinates: after its last
+    character, the top and height of that line. R_FALSE before it is laid out, or for plain text."""
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    result = _lib.Rlabel_get_text_end(label, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(height_))
+    return (result, x_.value, y_.value, height_.value)
+
+
 _lib.Rlabel_set_selectable.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rlabel_set_selectable.restype = None
 

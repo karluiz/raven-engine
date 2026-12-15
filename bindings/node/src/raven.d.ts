@@ -6379,6 +6379,12 @@ export function Rlabel_set_code_copy(label: Rid, enabled: number): void;
 
 export function Rlabel_set_code_header(label: Rid, enabled: number, icon: RLabelCodeIconCallback | PointerLike | null, user_data?: RPointer): void;
 
+/**
+ * Where a Markdown label's text ends, in the label's own coordinates: after its last
+ * character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+ */
+export function Rlabel_get_text_end(label: Rid): [result: number, x: number, y: number, height: number];
+
 export function Rlabel_set_selectable(label: Rid, selectable: number): void;
 
 export function Rlabel_get_selectable(label: Rid): number;

@@ -4328,6 +4328,9 @@ const(char)* Rlabel_get_plain_text(Rid label);
 /// R_FALSE.
 void Rlabel_set_code_copy(Rid label, int enabled);
 void Rlabel_set_code_header(Rid label, int enabled, RLabelCodeIconCallback icon, void* user_data);
+/// Where a Markdown label's text ends, in the label's own coordinates: after its last
+/// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+int Rlabel_get_text_end(Rid label, float* x, float* y, float* height);
 void Rlabel_set_selectable(Rid label, int selectable);
 int Rlabel_get_selectable(Rid label);
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.

@@ -2002,6 +2002,7 @@ void Rlabel_set_link_callback(Rid label, RLabelLinkCallback callback, void* user
 const char* Rlabel_get_plain_text(Rid label);
 void Rlabel_set_code_copy(Rid label, int enabled);
 void Rlabel_set_code_header(Rid label, int enabled, RLabelCodeIconCallback icon, void* user_data);
+int Rlabel_get_text_end(Rid label, float* x, float* y, float* height);
 void Rlabel_set_selectable(Rid label, int selectable);
 int Rlabel_get_selectable(Rid label);
 const char* Rlabel_get_selected_text(Rid label);

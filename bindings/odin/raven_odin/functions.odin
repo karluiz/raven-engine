@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1305 of the 1815 functions of the C API are here, 32 are written by hand (the other files of this
+// 1306 of the 1816 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 478 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -2451,6 +2451,13 @@ label_get_plain_text :: proc(label: Widget) -> string {
 // R_FALSE.
 label_set_code_copy :: proc(label: Widget, enabled: bool) {
 	raw.Rlabel_set_code_copy(raw.Rid(label), (1 if enabled else 0))
+}
+
+// Where a Markdown label's text ends, in the label's own coordinates: after its last
+// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+label_get_text_end :: proc(label: Widget) -> (result: i32, x: f32, y: f32, height: f32) {
+	result = raw.Rlabel_get_text_end(raw.Rid(label), &x, &y, &height)
+	return
 }
 
 label_set_selectable :: proc(label: Widget, selectable: bool) {

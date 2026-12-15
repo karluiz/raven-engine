@@ -1147,6 +1147,20 @@ rvn_md_t* rvn_md_parse(const char* source) {
 	return md;
 }
 
+int rvn_md_text_end(const rvn_md_t* md, float* x, float* y, float* h) {
+	const rvn_md_run_t* last = NULL;
+	uint32_t i;
+	for (i = 0; i < md->run_count; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		if (!last || run->line_y > last->line_y || (run->line_y == last->line_y && run->x >= last->x)) last = run;
+	}
+	if (!last) return R_FALSE;
+	*x = last->x + last->w;
+	*y = last->line_y;
+	*h = last->line_h;
+	return R_TRUE;
+}
+
 void rvn_md_set_code_header(rvn_md_t* md, int enabled) {
 	if (!md || md->code_header == !!enabled) return;
 	md->code_header = !!enabled;

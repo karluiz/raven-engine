@@ -1083,6 +1083,23 @@ int rvn_label_diagram_count(rvn_widget_t* widget) {
 	return label->markdown && label->md ? rvn_md_diagram_count(label->md) : 0;
 }
 
+int Rlabel_get_text_end(Rid id, float* x, float* y, float* height) {
+	rvn_label_t* label;
+	float ex, ey, eh;
+	if (x) *x = 0.0f;
+	if (y) *y = 0.0f;
+	if (height) *height = 0.0f;
+	{
+		RVN_WIDGET(widget, id, R_WIDGET_LABEL, R_FALSE);
+		label = (rvn_label_t*)widget;
+	}
+	if (!label->markdown || !label->md || !rvn_md_text_end(label->md, &ex, &ey, &eh)) return R_FALSE;
+	if (x) *x = rvn_label_md_x(label) + ex;
+	if (y) *y = ey;
+	if (height) *height = eh;
+	return R_TRUE;
+}
+
 void Rlabel_set_code_header(Rid id, int enabled, RLabelCodeIconCallback icon, void* user_data) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
 	{

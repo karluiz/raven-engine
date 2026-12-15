@@ -479,6 +479,7 @@ static struct {
 	const char* (*Rlabel_get_plain_text)(Rid);
 	void (*Rlabel_set_code_copy)(Rid, int);
 	void (*Rlabel_set_code_header)(Rid, int, RLabelCodeIconCallback, void*);
+	int (*Rlabel_get_text_end)(Rid, float*, float*, float*);
 	void (*Rlabel_set_selectable)(Rid, int);
 	int (*Rlabel_get_selectable)(Rid);
 	const char* (*Rlabel_get_selected_text)(Rid);
@@ -2300,6 +2301,7 @@ static const struct {
 	{"Rlabel_get_plain_text", offsetof(__typeof__(rn), Rlabel_get_plain_text)},
 	{"Rlabel_set_code_copy", offsetof(__typeof__(rn), Rlabel_set_code_copy)},
 	{"Rlabel_set_code_header", offsetof(__typeof__(rn), Rlabel_set_code_header)},
+	{"Rlabel_get_text_end", offsetof(__typeof__(rn), Rlabel_get_text_end)},
 	{"Rlabel_set_selectable", offsetof(__typeof__(rn), Rlabel_set_selectable)},
 	{"Rlabel_get_selectable", offsetof(__typeof__(rn), Rlabel_get_selectable)},
 	{"Rlabel_get_selected_text", offsetof(__typeof__(rn), Rlabel_get_selected_text)},
@@ -13517,6 +13519,34 @@ static napi_value rn_w_Rlabel_set_code_header(napi_env env, napi_callback_info i
 	}
 	rn.Rlabel_set_code_header((Rid)a0, (int)a1, cb_ ? (RLabelCodeIconCallback)rn_t_RLabelCodeIconCallback : (RLabelCodeIconCallback)n0_, cb_ ? (void*)cb_ : a3);
 	rn_bind(a0, RN_OWNER_WIDGET, 28, NULL, cb_);
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_get_text_end(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1 = 0;
+	float a2 = 0;
+	float a3 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rlabel_get_text_end((Rid)a0, &a1, &a2, &a3);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a1, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a2, &o1_);
+		napi_value o2_;
+		napi_create_double(env, (double)a3, &o2_);
+		{
+			const napi_value values_[4] = {result_, o0_, o1_, o2_};
+			result_ = rn_tuple(env, 4, values_);
+		}
+	}
 	return result_;
 }
 
@@ -36762,6 +36792,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rlabel_get_plain_text", NULL, rn_w_Rlabel_get_plain_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_code_copy", NULL, rn_w_Rlabel_set_code_copy, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_code_header", NULL, rn_w_Rlabel_set_code_header, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_get_text_end", NULL, rn_w_Rlabel_get_text_end, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_selectable", NULL, rn_w_Rlabel_set_selectable, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_selectable", NULL, rn_w_Rlabel_get_selectable, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_selected_text", NULL, rn_w_Rlabel_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},

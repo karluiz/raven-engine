@@ -7748,6 +7748,13 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_code_header(uint label, int enabled, RLabelCodeIconCallback icon, IntPtr user_data);
 
+        /// <summary>
+        /// Where a Markdown label's text ends, in the label's own coordinates: after its last
+        /// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlabel_get_text_end(uint label, out float x, out float y, out float height);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_selectable(uint label, int selectable);
 

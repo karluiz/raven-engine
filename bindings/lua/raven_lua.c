@@ -525,6 +525,7 @@ typedef struct rl_table {
 	const char* (*Rlabel_get_plain_text)(Rid);
 	void (*Rlabel_set_code_copy)(Rid, int);
 	void (*Rlabel_set_code_header)(Rid, int, RLabelCodeIconCallback, void*);
+	int (*Rlabel_get_text_end)(Rid, float*, float*, float*);
 	void (*Rlabel_set_selectable)(Rid, int);
 	int (*Rlabel_get_selectable)(Rid);
 	const char* (*Rlabel_get_selected_text)(Rid);
@@ -2348,6 +2349,7 @@ static const struct {
 	{"Rlabel_get_plain_text", offsetof(rl_table, Rlabel_get_plain_text)},
 	{"Rlabel_set_code_copy", offsetof(rl_table, Rlabel_set_code_copy)},
 	{"Rlabel_set_code_header", offsetof(rl_table, Rlabel_set_code_header)},
+	{"Rlabel_get_text_end", offsetof(rl_table, Rlabel_get_text_end)},
 	{"Rlabel_set_selectable", offsetof(rl_table, Rlabel_set_selectable)},
 	{"Rlabel_get_selectable", offsetof(rl_table, Rlabel_get_selectable)},
 	{"Rlabel_get_selected_text", offsetof(rl_table, Rlabel_get_selected_text)},
@@ -16316,6 +16318,33 @@ static int rl_w_Rlabel_set_code_header(lua_State* L) {
 	}
 	RL(Rlabel_set_code_header)((Rid)a0, (int)a1, cb_ && k0_ == RL_CALLBACK_FUNCTION ? (RLabelCodeIconCallback)rl_t_RLabelCodeIconCallback : (RLabelCodeIconCallback)n0_, cb_ ? (void*)cb_ : a3);
 	rl_bind(a0, RL_OWNER_WIDGET, 28, NULL, cb_);
+	return results_;
+}
+
+static int rl_w_Rlabel_get_text_end(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	float a3;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	memset(&a1, 0, sizeof(a1));
+	memset(&a2, 0, sizeof(a2));
+	memset(&a3, 0, sizeof(a3));
+	{
+		int value_ = RL(Rlabel_get_text_end)((Rid)a0, &a1, &a2, &a3);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 5, "raven");
+	lua_pushnumber(L, (lua_Number)a1);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a2);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
 	return results_;
 }
 
@@ -37655,6 +37684,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rlabel_get_plain_text", rl_w_Rlabel_get_plain_text},
 	{"Rlabel_set_code_copy", rl_w_Rlabel_set_code_copy},
 	{"Rlabel_set_code_header", rl_w_Rlabel_set_code_header},
+	{"Rlabel_get_text_end", rl_w_Rlabel_get_text_end},
 	{"Rlabel_set_selectable", rl_w_Rlabel_set_selectable},
 	{"Rlabel_get_selectable", rl_w_Rlabel_get_selectable},
 	{"Rlabel_get_selected_text", rl_w_Rlabel_get_selected_text},

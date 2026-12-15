@@ -435,6 +435,8 @@ const char* rvn_md_link(const rvn_md_t* md, int link);
 int rvn_md_link_count(const rvn_md_t* md);
 /** The text without its marks, appended to `out`. */
 void rvn_md_plain_text(const rvn_md_t* md, rvn_text_t* out);
+/** Where the laid out text ends: after its last run, on that run's line. R_FALSE when nothing is laid out. */
+int rvn_md_text_end(const rvn_md_t* md, float* x, float* y, float* h);
 /** Gives code blocks a header band (laid out again). */
 void rvn_md_set_code_header(rvn_md_t* md, int enabled);
 /** A code block's header: the band's height, its language and the file its fence names (0 lengths when none).

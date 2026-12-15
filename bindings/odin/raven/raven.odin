@@ -3981,6 +3981,9 @@ foreign lib {
 	// R_FALSE.
 	Rlabel_set_code_copy :: proc(label: Rid, enabled: i32) ---
 	Rlabel_set_code_header :: proc(label: Rid, enabled: i32, icon: RLabelCodeIconCallback, user_data: rawptr) ---
+	// Where a Markdown label's text ends, in the label's own coordinates: after its last
+	// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+	Rlabel_get_text_end :: proc(label: Rid, x: ^f32, y: ^f32, height: ^f32) -> i32 ---
 	Rlabel_set_selectable :: proc(label: Rid, selectable: i32) ---
 	Rlabel_get_selectable :: proc(label: Rid) -> i32 ---
 	// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.

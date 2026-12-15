@@ -559,6 +559,10 @@ public:
 		Rlabel_set_code_header(id_, enabled, [](Rid label, const char* language, void* kept_) -> Rid { return (*static_cast<std::function<Rid(Rid, const char*)>*>(kept_))(label, language); }, detail::keep(id_, 9, std::move(icon)));
 	}
 
+	/// Where a Markdown label's text ends, in the label's own coordinates: after its last
+	/// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+	int get_text_end(float* x, float* y, float* height) const { return Rlabel_get_text_end(id_, x, y, height); }
+
 	void set_selectable(int selectable) const { Rlabel_set_selectable(id_, selectable); }
 
 	int get_selectable() const { return Rlabel_get_selectable(id_); }

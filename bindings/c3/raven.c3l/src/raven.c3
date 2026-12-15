@@ -4042,6 +4042,12 @@ fn void Label.set_code_copy(self, bool enabled) @inline => c::r_label_set_code_c
 
 fn void Label.set_code_header(self, bool enabled, LabelCodeIconCallback icon, void* user_data) @inline => c::r_label_set_code_header((c::Rid)self, (CInt)enabled, (c::RLabelCodeIconCallback)icon, user_data);
 
+<*
+ Where a Markdown label's text ends, in the label's own coordinates: after its last
+ character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+*>
+fn CInt Label.get_text_end(self, float* x, float* y, float* height) @inline => c::r_label_get_text_end((c::Rid)self, x, y, height);
+
 fn void Label.set_selectable(self, bool selectable) @inline => c::r_label_set_selectable((c::Rid)self, (CInt)selectable);
 
 fn bool Label.get_selectable(self) @inline => c::r_label_get_selectable((c::Rid)self) != 0;

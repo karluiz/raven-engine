@@ -15460,6 +15460,29 @@ public final class R {
         Rlabel_set_code_header(label, enabled, icon, (MemorySegment) null);
     }
 
+    private static MethodHandle Rlabel_get_text_end$;
+
+    /**
+     * Where a Markdown label's text ends, in the label's own coordinates: after its last
+     * character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
+     */
+    public static int Rlabel_get_text_end(int label, float[] x, float[] y, float[] height) {
+        MethodHandle $h = Rlabel_get_text_end$;
+        if ($h == null) Rlabel_get_text_end$ = $h = find("Rlabel_get_text_end", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment y$ = y == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment height$ = height == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            int $r = (int) $h.invokeExact(label, x$, y$, height$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
+            if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlabel_set_selectable$;
 
     public static void Rlabel_set_selectable(int label, int selectable) {
