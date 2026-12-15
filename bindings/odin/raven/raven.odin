@@ -4216,6 +4216,8 @@ foreign lib {
 	Rtree_item_set_icon :: proc(item: Rid, texture: Rid, u0: f32, v0: f32, u1: f32, v1: f32) ---
 	// Color of the text of the item; alpha 0 goes back to the theme.
 	Rtree_item_set_text_color :: proc(item: Rid, r: f32, g: f32, b: f32, a: f32) ---
+	// A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+	Rtree_item_set_dot :: proc(item: Rid, r: f32, g: f32, b: f32, a: f32) ---
 	// Several items can be selected: Ctrl + click adds or removes one,
 	// Shift + click selects a range. The selection callback receives the item
 	// clicked last (the primary one, Rtree_view_get_selected_item).
@@ -5178,6 +5180,13 @@ foreign lib {
 	Rtext_editor_get_selection :: proc(editor: Rid, from_line: ^i32, from_column: ^i32, to_line: ^i32, to_column: ^i32) -> i32 ---
 	// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 	Rtext_editor_get_selected_text :: proc(editor: Rid) -> cstring ---
+	// Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+	// line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+	// clear them and set them again. Nothing is drawn without line numbers.
+	Rtext_editor_add_line_mark :: proc(editor: Rid, line: i32, count: i32, r: f32, g: f32, b: f32, a: f32) ---
+	Rtext_editor_clear_line_marks :: proc(editor: Rid) ---
+	// The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+	Rtext_editor_get_line_at :: proc(editor: Rid, x: f32, y: f32, in_margin: ^i32) -> i32 ---
 	// Where the caret would be drawn at a position: a bar without width, as tall as a row,
 	// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
 	// text, such as actions over the selection. Follows the scrolling, also out of view.

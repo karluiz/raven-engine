@@ -2140,6 +2140,7 @@ void Rtree_view_set_selection_changed_callback(Rid tree_view, RTreeEventCallback
 void Rtree_view_set_activated_callback(Rid tree_view, RTreeEventCallback callback, void* user_data);
 void Rtree_item_set_icon(Rid item, Rid texture, float u0, float v0, float u1, float v1);
 void Rtree_item_set_text_color(Rid item, float r, float g, float b, float a);
+void Rtree_item_set_dot(Rid item, float r, float g, float b, float a);
 void Rtree_view_set_multi_select(Rid tree_view, int enabled);
 void Rtree_item_set_selected(Rid item, int selected);
 int Rtree_item_is_selected(Rid item);
@@ -2638,6 +2639,9 @@ void Rtext_editor_select(Rid editor, int from_line, int from_column, int to_line
 void Rtext_editor_select_all(Rid editor);
 int Rtext_editor_get_selection(Rid editor, int* from_line, int* from_column, int* to_line, int* to_column);
 const char* Rtext_editor_get_selected_text(Rid editor);
+void Rtext_editor_add_line_mark(Rid editor, int line, int count, float r, float g, float b, float a);
+void Rtext_editor_clear_line_marks(Rid editor);
+int Rtext_editor_get_line_at(Rid editor, float x, float y, int* in_margin);
 int Rtext_editor_get_position_rect(Rid editor, int line, int column, float* x, float* y, float* width, float* height);
 void Rtext_editor_scroll_to_line(Rid editor, int line);
 void Rtext_editor_add_cursor(Rid editor, int line, int column);

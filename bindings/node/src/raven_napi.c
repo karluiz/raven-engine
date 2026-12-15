@@ -617,6 +617,7 @@ static struct {
 	void (*Rtree_view_set_activated_callback)(Rid, RTreeEventCallback, void*);
 	void (*Rtree_item_set_icon)(Rid, Rid, float, float, float, float);
 	void (*Rtree_item_set_text_color)(Rid, float, float, float, float);
+	void (*Rtree_item_set_dot)(Rid, float, float, float, float);
 	void (*Rtree_view_set_multi_select)(Rid, int);
 	void (*Rtree_item_set_selected)(Rid, int);
 	int (*Rtree_item_is_selected)(Rid);
@@ -1115,6 +1116,9 @@ static struct {
 	void (*Rtext_editor_select_all)(Rid);
 	int (*Rtext_editor_get_selection)(Rid, int*, int*, int*, int*);
 	const char* (*Rtext_editor_get_selected_text)(Rid);
+	void (*Rtext_editor_add_line_mark)(Rid, int, int, float, float, float, float);
+	void (*Rtext_editor_clear_line_marks)(Rid);
+	int (*Rtext_editor_get_line_at)(Rid, float, float, int*);
 	int (*Rtext_editor_get_position_rect)(Rid, int, int, float*, float*, float*, float*);
 	void (*Rtext_editor_scroll_to_line)(Rid, int);
 	void (*Rtext_editor_add_cursor)(Rid, int, int);
@@ -2444,6 +2448,7 @@ static const struct {
 	{"Rtree_view_set_activated_callback", offsetof(__typeof__(rn), Rtree_view_set_activated_callback)},
 	{"Rtree_item_set_icon", offsetof(__typeof__(rn), Rtree_item_set_icon)},
 	{"Rtree_item_set_text_color", offsetof(__typeof__(rn), Rtree_item_set_text_color)},
+	{"Rtree_item_set_dot", offsetof(__typeof__(rn), Rtree_item_set_dot)},
 	{"Rtree_view_set_multi_select", offsetof(__typeof__(rn), Rtree_view_set_multi_select)},
 	{"Rtree_item_set_selected", offsetof(__typeof__(rn), Rtree_item_set_selected)},
 	{"Rtree_item_is_selected", offsetof(__typeof__(rn), Rtree_item_is_selected)},
@@ -2942,6 +2947,9 @@ static const struct {
 	{"Rtext_editor_select_all", offsetof(__typeof__(rn), Rtext_editor_select_all)},
 	{"Rtext_editor_get_selection", offsetof(__typeof__(rn), Rtext_editor_get_selection)},
 	{"Rtext_editor_get_selected_text", offsetof(__typeof__(rn), Rtext_editor_get_selected_text)},
+	{"Rtext_editor_add_line_mark", offsetof(__typeof__(rn), Rtext_editor_add_line_mark)},
+	{"Rtext_editor_clear_line_marks", offsetof(__typeof__(rn), Rtext_editor_clear_line_marks)},
+	{"Rtext_editor_get_line_at", offsetof(__typeof__(rn), Rtext_editor_get_line_at)},
 	{"Rtext_editor_get_position_rect", offsetof(__typeof__(rn), Rtext_editor_get_position_rect)},
 	{"Rtext_editor_scroll_to_line", offsetof(__typeof__(rn), Rtext_editor_scroll_to_line)},
 	{"Rtext_editor_add_cursor", offsetof(__typeof__(rn), Rtext_editor_add_cursor)},
@@ -15722,6 +15730,26 @@ static napi_value rn_w_Rtree_item_set_text_color(napi_env env, napi_callback_inf
 	return result_;
 }
 
+static napi_value rn_w_Rtree_item_set_dot(napi_env env, napi_callback_info info) {
+	size_t argc = 5;
+	napi_value argv[5];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	float a2;
+	float a3;
+	float a4;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	if (!rn_get_float(env, argv[3], &a3)) return NULL;
+	if (!rn_get_float(env, argv[4], &a4)) return NULL;
+	rn.Rtree_item_set_dot((Rid)a0, (float)a1, (float)a2, (float)a3, (float)a4);
+	return result_;
+}
+
 static napi_value rn_w_Rtree_view_set_multi_select(napi_env env, napi_callback_info info) {
 	size_t argc = 2;
 	napi_value argv[2];
@@ -23975,6 +24003,68 @@ static napi_value rn_w_Rtext_editor_get_selected_text(napi_env env, napi_callbac
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	result_ = rn_make_text(env, rn.Rtext_editor_get_selected_text((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_add_line_mark(napi_env env, napi_callback_info info) {
+	size_t argc = 7;
+	napi_value argv[7];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3;
+	float a4;
+	float a5;
+	float a6;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_float(env, argv[3], &a3)) return NULL;
+	if (!rn_get_float(env, argv[4], &a4)) return NULL;
+	if (!rn_get_float(env, argv[5], &a5)) return NULL;
+	if (!rn_get_float(env, argv[6], &a6)) return NULL;
+	rn.Rtext_editor_add_line_mark((Rid)a0, (int)a1, (int)a2, (float)a3, (float)a4, (float)a5, (float)a6);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_clear_line_marks(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	rn.Rtext_editor_clear_line_marks((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_get_line_at(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	float a2;
+	int a3 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	int value_ = rn.Rtext_editor_get_line_at((Rid)a0, (float)a1, (float)a2, &a3);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_int32(env, (int32_t)a3, &o0_);
+		{
+			const napi_value values_[2] = {result_, o0_};
+			result_ = rn_tuple(env, 2, values_);
+		}
+	}
 	return result_;
 }
 
@@ -37059,6 +37149,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtree_view_set_activated_callback", NULL, rn_w_Rtree_view_set_activated_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_item_set_icon", NULL, rn_w_Rtree_item_set_icon, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_item_set_text_color", NULL, rn_w_Rtree_item_set_text_color, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_item_set_dot", NULL, rn_w_Rtree_item_set_dot, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_view_set_multi_select", NULL, rn_w_Rtree_view_set_multi_select, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_item_set_selected", NULL, rn_w_Rtree_item_set_selected, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_item_is_selected", NULL, rn_w_Rtree_item_is_selected, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -37557,6 +37648,9 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_select_all", NULL, rn_w_Rtext_editor_select_all, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_selection", NULL, rn_w_Rtext_editor_get_selection, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_selected_text", NULL, rn_w_Rtext_editor_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_add_line_mark", NULL, rn_w_Rtext_editor_add_line_mark, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_clear_line_marks", NULL, rn_w_Rtext_editor_clear_line_marks, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_line_at", NULL, rn_w_Rtext_editor_get_line_at, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_position_rect", NULL, rn_w_Rtext_editor_get_position_rect, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_scroll_to_line", NULL, rn_w_Rtext_editor_scroll_to_line, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_cursor", NULL, rn_w_Rtext_editor_add_cursor, NULL, NULL, NULL, napi_enumerable, NULL},

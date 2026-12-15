@@ -741,6 +741,7 @@ const _symbols = {
 	Rtree_view_set_activated_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rtree_item_set_icon: { args: ["u32", "u32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rtree_item_set_text_color: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rtree_item_set_dot: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rtree_view_set_multi_select: { args: ["u32", "i32"], returns: "void" },
 	Rtree_item_set_selected: { args: ["u32", "i32"], returns: "void" },
 	Rtree_item_is_selected: { args: ["u32"], returns: "i32" },
@@ -1239,6 +1240,9 @@ const _symbols = {
 	Rtext_editor_select_all: { args: ["u32"], returns: "void" },
 	Rtext_editor_get_selection: { args: ["u32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rtext_editor_get_selected_text: { args: ["u32"], returns: "cstring" },
+	Rtext_editor_add_line_mark: { args: ["u32", "i32", "i32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rtext_editor_clear_line_marks: { args: ["u32"], returns: "void" },
+	Rtext_editor_get_line_at: { args: ["u32", "f32", "f32", "ptr"], returns: "i32" },
 	Rtext_editor_get_position_rect: { args: ["u32", "i32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rtext_editor_scroll_to_line: { args: ["u32", "i32"], returns: "void" },
 	Rtext_editor_add_cursor: { args: ["u32", "i32", "i32"], returns: "void" },
@@ -13341,6 +13345,11 @@ export function Rtree_item_set_text_color(item: Rid, r: number, g: number, b: nu
 	_lib.Rtree_item_set_text_color(item, r, g, b, a);
 }
 
+/** A small dot at the end of the item's row (something new in it); alpha 0 removes it. */
+export function Rtree_item_set_dot(item: Rid, r: number, g: number, b: number, a: number): void {
+	_lib.Rtree_item_set_dot(item, r, g, b, a);
+}
+
 /**
  * Several items can be selected: Ctrl + click adds or removes one,
  * Shift + click selects a range. The selection callback receives the item
@@ -16009,6 +16018,26 @@ export function Rtext_editor_get_selection(editor: Rid): [result: number, from_l
 /** Returns: The selected text, "" when there is none. Valid until the next call or the next edit. */
 export function Rtext_editor_get_selected_text(editor: Rid): string | null {
 	return _lib.Rtext_editor_get_selected_text(editor);
+}
+
+/**
+ * Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+ * line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+ * clear them and set them again. Nothing is drawn without line numbers.
+ */
+export function Rtext_editor_add_line_mark(editor: Rid, line: number, count: number, r: number, g: number, b: number, a: number): void {
+	_lib.Rtext_editor_add_line_mark(editor, line, count, r, g, b, a);
+}
+
+export function Rtext_editor_clear_line_marks(editor: Rid): void {
+	_lib.Rtext_editor_clear_line_marks(editor);
+}
+
+/** The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers. */
+export function Rtext_editor_get_line_at(editor: Rid, x: number, y: number): [result: number, in_margin: number] {
+	const in_margin_ = new Int32Array(1);
+	const result_ = _lib.Rtext_editor_get_line_at(editor, x, y, in_margin_);
+	return [result_, in_margin_[0]!];
 }
 
 /**

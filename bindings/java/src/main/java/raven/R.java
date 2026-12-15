@@ -17514,6 +17514,21 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtree_item_set_dot$;
+
+    /**
+     * A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+     */
+    public static void Rtree_item_set_dot(int item, float r, float g, float b, float a) {
+        MethodHandle $h = Rtree_item_set_dot$;
+        if ($h == null) Rtree_item_set_dot$ = $h = find("Rtree_item_set_dot", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(item, r, g, b, a);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtree_view_set_multi_select$;
 
     /**
@@ -25179,6 +25194,53 @@ public final class R {
         try {
             MemorySegment $r = (MemorySegment) $h.invokeExact(editor);
             return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rtext_editor_add_line_mark$;
+
+    /**
+     * Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+     * line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+     * clear them and set them again. Nothing is drawn without line numbers.
+     */
+    public static void Rtext_editor_add_line_mark(int editor, int line, int count, float r, float g, float b, float a) {
+        MethodHandle $h = Rtext_editor_add_line_mark$;
+        if ($h == null) Rtext_editor_add_line_mark$ = $h = find("Rtext_editor_add_line_mark", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(editor, line, count, r, g, b, a);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rtext_editor_clear_line_marks$;
+
+    public static void Rtext_editor_clear_line_marks(int editor) {
+        MethodHandle $h = Rtext_editor_clear_line_marks$;
+        if ($h == null) Rtext_editor_clear_line_marks$ = $h = find("Rtext_editor_clear_line_marks", FunctionDescriptor.ofVoid(JAVA_INT));
+        try {
+            $h.invokeExact(editor);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rtext_editor_get_line_at$;
+
+    /**
+     * The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+     */
+    public static int Rtext_editor_get_line_at(int editor, float x, float y, int[] in_margin) {
+        MethodHandle $h = Rtext_editor_get_line_at$;
+        if ($h == null) Rtext_editor_get_line_at$ = $h = find("Rtext_editor_get_line_at", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment in_margin$ = in_margin == null ? MemorySegment.NULL : $a.allocate(JAVA_INT);
+            int $r = (int) $h.invokeExact(editor, x, y, in_margin$);
+            if (in_margin != null && in_margin.length > 0) in_margin[0] = in_margin$.get(JAVA_INT, 0);
+            return $r;
         } catch (Throwable $t) {
             throw fail($t);
         }

@@ -8396,6 +8396,12 @@ namespace Raven
         public static extern void Rtree_item_set_text_color(uint item, float r, float g, float b, float a);
 
         /// <summary>
+        /// A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtree_item_set_dot(uint item, float r, float g, float b, float a);
+
+        /// <summary>
         /// Several items can be selected: Ctrl + click adds or removes one,
         /// Shift + click selects a range. The selection callback receives the item
         /// clicked last (the primary one, Rtree_view_get_selected_item).
@@ -11018,6 +11024,23 @@ namespace Raven
         [DllImport(Lib, EntryPoint = "Rtext_editor_get_selected_text", CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr Rtext_editor_get_selected_text_(uint editor);
         public static string Rtext_editor_get_selected_text(uint editor) { return Text(Rtext_editor_get_selected_text_(editor)); }
+
+        /// <summary>
+        /// Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+        /// line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+        /// clear them and set them again. Nothing is drawn without line numbers.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_add_line_mark(uint editor, int line, int count, float r, float g, float b, float a);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_clear_line_marks(uint editor);
+
+        /// <summary>
+        /// The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_line_at(uint editor, float x, float y, out int in_margin);
 
         /// <summary>
         /// Where the caret would be drawn at a position: a bar without width, as tall as a row,

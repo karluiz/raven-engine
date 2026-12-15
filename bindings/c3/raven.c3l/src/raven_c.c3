@@ -5604,6 +5604,9 @@ extern fn void r_tree_item_set_icon(Rid item, Rid texture, float u0, float v0, f
 <* Color of the text of the item; alpha 0 goes back to the theme. *>
 extern fn void r_tree_item_set_text_color(Rid item, float r, float g, float b, float a) @cname("Rtree_item_set_text_color");
 
+<* A small dot at the end of the item's row (something new in it); alpha 0 removes it. *>
+extern fn void r_tree_item_set_dot(Rid item, float r, float g, float b, float a) @cname("Rtree_item_set_dot");
+
 <*
  Several items can be selected: Ctrl + click adds or removes one,
  Shift + click selects a range. The selection callback receives the item
@@ -7179,6 +7182,18 @@ extern fn CInt r_text_editor_get_selection(Rid editor, CInt* from_line, CInt* fr
 
 <* Returns The selected text, "" when there is none. Valid until the next call or the next edit. *>
 extern fn char* r_text_editor_get_selected_text(Rid editor) @cname("Rtext_editor_get_selected_text");
+
+<*
+ Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+ line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+ clear them and set them again. Nothing is drawn without line numbers.
+*>
+extern fn void r_text_editor_add_line_mark(Rid editor, CInt line, CInt count, float r, float g, float b, float a) @cname("Rtext_editor_add_line_mark");
+
+extern fn void r_text_editor_clear_line_marks(Rid editor) @cname("Rtext_editor_clear_line_marks");
+
+<* The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers. *>
+extern fn CInt r_text_editor_get_line_at(Rid editor, float x, float y, CInt* in_margin) @cname("Rtext_editor_get_line_at");
 
 <*
  Where the caret would be drawn at a position: a bar without width, as tall as a row,

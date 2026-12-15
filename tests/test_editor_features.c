@@ -550,6 +550,17 @@ static void test_editor_position_rect(void) {
 	CHECK(Rtext_editor_get_position_rect(editor, 1, 4, &x1, &y1, NULL, NULL));
 	CHECK(x1 > x0 && fabsf(y1 - y0 - h) < 0.01f);
 	CHECK(!Rtext_editor_get_position_rect(editor, 80, 0, NULL, &y1, NULL, NULL) && y1 > ey + eh);
+	{
+		int margin = -1;
+		Rtext_editor_set_line_numbers(editor, R_TRUE);
+		CHECK(Rtext_editor_get_position_rect(editor, 3, 2, &x1, &y1, NULL, &h));
+		CHECK(Rtext_editor_get_line_at(editor, x1, y1 + h * 0.5f, &margin) == 3 && !margin);
+		CHECK(Rtext_editor_get_line_at(editor, ex + 4.0f, y1 + h * 0.5f, &margin) == 3 && margin);
+		CHECK(Rtext_editor_get_line_at(editor, x1, ey - 5.0f, NULL) == -1);
+		Rtext_editor_add_line_mark(editor, 1, 2, 1.0f, 0.0f, 0.0f, 1.0f);
+		Rtext_editor_clear_line_marks(editor);
+		Rtext_editor_set_line_numbers(editor, R_FALSE);
+	}
 	Rtext_editor_scroll_to_line(editor, 80);
 	CHECK(Rtext_editor_get_position_rect(editor, 80, 0, &x2, &y2, NULL, NULL));
 	CHECK(x2 == x0 && y2 < y1);

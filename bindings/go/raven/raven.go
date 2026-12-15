@@ -4470,6 +4470,11 @@ func TreeItemSetTextColor(item ID, r float32, g float32, b float32, a float32) {
 	C.Rtree_item_set_text_color(C.Rid(item), C.float(r), C.float(g), C.float(b), C.float(a))
 }
 
+// TreeItemSetDot: A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+func TreeItemSetDot(item ID, r float32, g float32, b float32, a float32) {
+	C.Rtree_item_set_dot(C.Rid(item), C.float(r), C.float(g), C.float(b), C.float(a))
+}
+
 // TreeViewSetMultiSelect: Several items can be selected: Ctrl + click adds or removes one, Shift + click
 // selects a range. The selection callback receives the item clicked last (the primary one,
 // Rtree_view_get_selected_item).
@@ -6988,6 +6993,26 @@ func TextEditorGetSelection(editor ID) (result int, from_line int, from_column i
 // the next edit.
 func TextEditorGetSelectedText(editor ID) string {
 	return C.GoString(C.Rtext_editor_get_selected_text(C.Rid(editor)))
+}
+
+// TextEditorAddLineMark: Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+// line numbers: lines that are new, or that came from somewhere. Marks do not follow edits: clear them and
+// set them again. Nothing is drawn without line numbers.
+func TextEditorAddLineMark(editor ID, line int, count int, r float32, g float32, b float32, a float32) {
+	C.Rtext_editor_add_line_mark(C.Rid(editor), C.int(line), C.int(count), C.float(r), C.float(g), C.float(b), C.float(a))
+}
+
+func TextEditorClearLineMarks(editor ID) {
+	C.Rtext_editor_clear_line_marks(C.Rid(editor))
+}
+
+// TextEditorGetLineAt: The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it
+// is over the line numbers.
+func TextEditorGetLineAt(editor ID, x float32, y float32) (result int, in_margin int) {
+	var in_margin_ C.int
+	result = int(C.Rtext_editor_get_line_at(C.Rid(editor), C.float(x), C.float(y), &in_margin_))
+	in_margin = int(in_margin_)
+	return
 }
 
 // TextEditorGetPositionRect: Where the caret would be drawn at a position: a bar without width, as tall as a

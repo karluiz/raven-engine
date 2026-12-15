@@ -244,6 +244,15 @@ extern "C" {
 	/** @return The selected text, "" when there is none. Valid until the next call or the next edit. */
 	RAVEN_API const char* Rtext_editor_get_selected_text(Rid editor);
 	/**
+	 * @brief Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+	 * line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+	 * clear them and set them again. Nothing is drawn without line numbers.
+	 */
+	RAVEN_API void Rtext_editor_add_line_mark(Rid editor, int line, int count, float r, float g, float b, float a);
+	RAVEN_API void Rtext_editor_clear_line_marks(Rid editor);
+	/** @brief The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers. */
+	RAVEN_API int Rtext_editor_get_line_at(Rid editor, float x, float y, int* in_margin);
+	/**
 	 * @brief Where the caret would be drawn at a position: a bar without width, as tall as a row,
 	 * in the coordinates of the window (as Rwidget_get_rect). It places something beside the
 	 * text, such as actions over the selection. Follows the scrolling, also out of view.

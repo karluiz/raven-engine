@@ -4845,6 +4845,18 @@ fn CInt TextEditor.get_selection(self, CInt* from_line, CInt* from_column, CInt*
 fn ZString TextEditor.get_selected_text(self) @inline => (ZString)c::r_text_editor_get_selected_text((c::Rid)self);
 
 <*
+ Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+ line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+ clear them and set them again. Nothing is drawn without line numbers.
+*>
+fn void TextEditor.add_line_mark(self, CInt line, CInt count, float r, float g, float b, float a) @inline => c::r_text_editor_add_line_mark((c::Rid)self, line, count, r, g, b, a);
+
+fn void TextEditor.clear_line_marks(self) @inline => c::r_text_editor_clear_line_marks((c::Rid)self);
+
+<* The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers. *>
+fn CInt TextEditor.get_line_at(self, float x, float y, CInt* in_margin) @inline => c::r_text_editor_get_line_at((c::Rid)self, x, y, in_margin);
+
+<*
  Where the caret would be drawn at a position: a bar without width, as tall as a row,
  in the coordinates of the window (as Rwidget_get_rect). It places something beside the
  text, such as actions over the selection. Follows the scrolling, also out of view.
@@ -8528,6 +8540,9 @@ fn void TreeItem.set_icon(self, Id texture, float u0, float v0, float u1, float 
 
 <* Color of the text of the item; alpha 0 goes back to the theme. *>
 fn void TreeItem.set_text_color(self, float r, float g, float b, float a) @inline => c::r_tree_item_set_text_color((c::Rid)self, r, g, b, a);
+
+<* A small dot at the end of the item's row (something new in it); alpha 0 removes it. *>
+fn void TreeItem.set_dot(self, float r, float g, float b, float a) @inline => c::r_tree_item_set_dot((c::Rid)self, r, g, b, a);
 
 fn void TreeItem.set_selected(self, bool selected) @inline => c::r_tree_item_set_selected((c::Rid)self, (CInt)selected);
 

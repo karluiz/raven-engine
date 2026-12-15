@@ -32,6 +32,8 @@ typedef struct rvn_tree_item_t {
 	float icon_uv[4];
 	/** Text color, 0 = the theme. */
 	rvn_color_t color;
+	/** The dot at the end of the row, 0 for none (Rtree_item_set_dot). */
+	rvn_color_t dot;
 	/** Part of the selection (several selected items). */
 	int selected;
 } rvn_tree_item_t;
@@ -437,7 +439,8 @@ static void rvn_tree_view_paint(rvn_widget_t* widget, RPainter* painter) {
 			text_x += size + 5.0f;
 		}
 		rvn_paint_text_in(painter, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f),
-			rvn_rect(text_x, line.y, rvn_maxf(0.0f, line.w - text_x), row), 0.0f, item->text, -1, foreground);
+			rvn_rect(text_x, line.y, rvn_maxf(0.0f, line.w - text_x - (rvn_color_a(item->dot) ? 18.0f : 0.0f)), row), 0.0f, item->text, -1, foreground);
+		if (rvn_color_a(item->dot)) rvn_paint_box(painter, rvn_rect(line.w - 14.0f, line.y + row * 0.5f - 3.0f, 6.0f, 6.0f), 3.0f, item->dot, 0.0f, 0);
 	}
 	if (tree->drop_root) {
 		rvn_color_t accent = rvn_widget_color(widget, R_COLOR_ACCENT);
@@ -852,6 +855,14 @@ void Rtree_item_set_text_color(Rid id, float r, float g, float b, float a) {
 	rvn_tree_item_t* item = rvn_tree_item_check(id, __func__);
 	if (!item) return;
 	item->color = a > 0.0f ? rvn_rgba(r, g, b, a) : 0;
+	rvn_widget_invalidate_paint(&item->tree->base);
+}
+
+void Rtree_item_set_dot(Rid id, float r, float g, float b, float a) {
+	rvn_tree_item_t* item = rvn_tree_item_check(id, __func__);
+	rvn_color_t dot = a > 0.0f ? rvn_rgba(r, g, b, a) : 0;
+	if (!item || item->dot == dot) return;
+	item->dot = dot;
 	rvn_widget_invalidate_paint(&item->tree->base);
 }
 

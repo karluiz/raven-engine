@@ -7332,6 +7332,9 @@ foreign import ccall safe "Rtree_item_set_icon" rtree_item_set_icon :: Rid -> Ri
 -- | Color of the text of the item; alpha 0 goes back to the theme.
 foreign import ccall safe "Rtree_item_set_text_color" rtree_item_set_text_color :: Rid -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
+-- | A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+foreign import ccall safe "Rtree_item_set_dot" rtree_item_set_dot :: Rid -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
+
 -- | Several items can be selected: Ctrl + click adds or removes one,
 -- Shift + click selects a range. The selection callback receives the item
 -- clicked last (the primary one, Rtree_view_get_selected_item).
@@ -8791,6 +8794,16 @@ foreign import ccall safe "Rtext_editor_get_selection" rtext_editor_get_selectio
 
 -- | Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 foreign import ccall safe "Rtext_editor_get_selected_text" rtext_editor_get_selected_text :: Rid -> IO CString
+
+-- | Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+-- line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+-- clear them and set them again. Nothing is drawn without line numbers.
+foreign import ccall safe "Rtext_editor_add_line_mark" rtext_editor_add_line_mark :: Rid -> CInt -> CInt -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
+
+foreign import ccall safe "Rtext_editor_clear_line_marks" rtext_editor_clear_line_marks :: Rid -> IO ()
+
+-- | The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+foreign import ccall safe "Rtext_editor_get_line_at" rtext_editor_get_line_at :: Rid -> CFloat -> CFloat -> Ptr CInt -> IO CInt
 
 -- | Where the caret would be drawn at a position: a bar without width, as tall as a row,
 -- in the coordinates of the window (as Rwidget_get_rect). It places something beside the

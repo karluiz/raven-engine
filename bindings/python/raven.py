@@ -9377,6 +9377,15 @@ def Rtree_item_set_text_color(item, r, g, b, a):
     _lib.Rtree_item_set_text_color(item, r, g, b, a)
 
 
+_lib.Rtree_item_set_dot.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+_lib.Rtree_item_set_dot.restype = None
+
+
+def Rtree_item_set_dot(item, r, g, b, a):
+    """A small dot at the end of the item's row (something new in it); alpha 0 removes it."""
+    _lib.Rtree_item_set_dot(item, r, g, b, a)
+
+
 _lib.Rtree_view_set_multi_select.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rtree_view_set_multi_select.restype = None
 
@@ -13902,6 +13911,36 @@ _lib.Rtext_editor_get_selected_text.restype = ctypes.c_char_p
 def Rtext_editor_get_selected_text(editor):
     """Returns: The selected text, "" when there is none. Valid until the next call or the next edit."""
     return _r(_lib.Rtext_editor_get_selected_text(editor))
+
+
+_lib.Rtext_editor_add_line_mark.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+_lib.Rtext_editor_add_line_mark.restype = None
+
+
+def Rtext_editor_add_line_mark(editor, line, count, r, g, b, a):
+    """Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+    line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+    clear them and set them again. Nothing is drawn without line numbers."""
+    _lib.Rtext_editor_add_line_mark(editor, line, count, r, g, b, a)
+
+
+_lib.Rtext_editor_clear_line_marks.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_clear_line_marks.restype = None
+
+
+def Rtext_editor_clear_line_marks(editor):
+    _lib.Rtext_editor_clear_line_marks(editor)
+
+
+_lib.Rtext_editor_get_line_at.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_int)]
+_lib.Rtext_editor_get_line_at.restype = ctypes.c_int
+
+
+def Rtext_editor_get_line_at(editor, x, y):
+    """The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers."""
+    in_margin_ = ctypes.c_int()
+    result = _lib.Rtext_editor_get_line_at(editor, x, y, ctypes.byref(in_margin_))
+    return (result, in_margin_.value)
 
 
 _lib.Rtext_editor_get_position_rect.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]

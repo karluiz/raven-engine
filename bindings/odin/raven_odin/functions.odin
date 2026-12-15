@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1309 of the 1821 functions of the C API are here, 32 are written by hand (the other files of this
+// 1313 of the 1825 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 480 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -3059,6 +3059,11 @@ tree_item_set_text_color :: proc(item: Tree_Item, r: f32, g: f32, b: f32, a: f32
 	raw.Rtree_item_set_text_color(raw.Rid(item), r, g, b, a)
 }
 
+// A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+tree_item_set_dot :: proc(item: Tree_Item, r: f32, g: f32, b: f32, a: f32) {
+	raw.Rtree_item_set_dot(raw.Rid(item), r, g, b, a)
+}
+
 // Several items can be selected: Ctrl + click adds or removes one,
 // Shift + click selects a range. The selection callback receives the item
 // clicked last (the primary one, Rtree_view_get_selected_item).
@@ -4501,6 +4506,23 @@ text_editor_get_selection :: proc(editor: Widget) -> (result: i32, from_line: i3
 // Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 text_editor_get_selected_text :: proc(editor: Widget) -> string {
 	return string(raw.Rtext_editor_get_selected_text(raw.Rid(editor)))
+}
+
+// Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+// line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+// clear them and set them again. Nothing is drawn without line numbers.
+text_editor_add_line_mark :: proc(editor: Widget, line: i32, count: i32, r: f32, g: f32, b: f32, a: f32) {
+	raw.Rtext_editor_add_line_mark(raw.Rid(editor), line, count, r, g, b, a)
+}
+
+text_editor_clear_line_marks :: proc(editor: Widget) {
+	raw.Rtext_editor_clear_line_marks(raw.Rid(editor))
+}
+
+// The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+text_editor_get_line_at :: proc(editor: Widget, x: f32, y: f32) -> (result: i32, in_margin: i32) {
+	result = raw.Rtext_editor_get_line_at(raw.Rid(editor), x, y, &in_margin)
+	return
 }
 
 // Where the caret would be drawn at a position: a bar without width, as tall as a row,

@@ -775,6 +775,8 @@ extern "C" {
 	RAVEN_API void Rtree_item_set_icon(Rid item, Rid texture, float u0, float v0, float u1, float v1);
 	/** @brief Color of the text of the item; alpha 0 goes back to the theme. */
 	RAVEN_API void Rtree_item_set_text_color(Rid item, float r, float g, float b, float a);
+	/** @brief A small dot at the end of the item's row (something new in it); alpha 0 removes it. */
+	RAVEN_API void Rtree_item_set_dot(Rid item, float r, float g, float b, float a);
 
 	/**
 	 * @brief Several items can be selected: Ctrl + click adds or removes one,

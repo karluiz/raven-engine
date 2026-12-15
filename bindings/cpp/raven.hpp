@@ -1460,6 +1460,16 @@ public:
 	/// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 	const char* get_selected_text() const { return Rtext_editor_get_selected_text(id_); }
 
+	/// Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+	/// line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+	/// clear them and set them again. Nothing is drawn without line numbers.
+	void add_line_mark(int line, int count, float r, float g, float b, float a) const { Rtext_editor_add_line_mark(id_, line, count, r, g, b, a); }
+
+	void clear_line_marks() const { Rtext_editor_clear_line_marks(id_); }
+
+	/// The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+	int get_line_at(float x, float y, int* in_margin) const { return Rtext_editor_get_line_at(id_, x, y, in_margin); }
+
 	/// Where the caret would be drawn at a position: a bar without width, as tall as a row,
 	/// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
 	/// text, such as actions over the selection. Follows the scrolling, also out of view.
@@ -2664,6 +2674,9 @@ public:
 
 	/// Color of the text of the item; alpha 0 goes back to the theme.
 	void set_text_color(float r, float g, float b, float a) const { Rtree_item_set_text_color(id_, r, g, b, a); }
+
+	/// A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+	void set_dot(float r, float g, float b, float a) const { Rtree_item_set_dot(id_, r, g, b, a); }
 
 	void set_selected(int selected) const { Rtree_item_set_selected(id_, selected); }
 

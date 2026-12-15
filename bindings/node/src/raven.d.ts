@@ -6782,6 +6782,9 @@ export function Rtree_item_set_icon(item: Rid, texture: Rid, u0: number, v0: num
 /** Color of the text of the item; alpha 0 goes back to the theme. */
 export function Rtree_item_set_text_color(item: Rid, r: number, g: number, b: number, a: number): void;
 
+/** A small dot at the end of the item's row (something new in it); alpha 0 removes it. */
+export function Rtree_item_set_dot(item: Rid, r: number, g: number, b: number, a: number): void;
+
 /**
  * Several items can be selected: Ctrl + click adds or removes one,
  * Shift + click selects a range. The selection callback receives the item
@@ -8375,6 +8378,18 @@ export function Rtext_editor_get_selection(editor: Rid): [result: number, from_l
 
 /** Returns: The selected text, "" when there is none. Valid until the next call or the next edit. */
 export function Rtext_editor_get_selected_text(editor: Rid): string | null;
+
+/**
+ * Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+ * line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+ * clear them and set them again. Nothing is drawn without line numbers.
+ */
+export function Rtext_editor_add_line_mark(editor: Rid, line: number, count: number, r: number, g: number, b: number, a: number): void;
+
+export function Rtext_editor_clear_line_marks(editor: Rid): void;
+
+/** The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers. */
+export function Rtext_editor_get_line_at(editor: Rid, x: number, y: number): [result: number, in_margin: number];
 
 /**
  * Where the caret would be drawn at a position: a bar without width, as tall as a row,

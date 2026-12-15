@@ -663,6 +663,7 @@ typedef struct rl_table {
 	void (*Rtree_view_set_activated_callback)(Rid, RTreeEventCallback, void*);
 	void (*Rtree_item_set_icon)(Rid, Rid, float, float, float, float);
 	void (*Rtree_item_set_text_color)(Rid, float, float, float, float);
+	void (*Rtree_item_set_dot)(Rid, float, float, float, float);
 	void (*Rtree_view_set_multi_select)(Rid, int);
 	void (*Rtree_item_set_selected)(Rid, int);
 	int (*Rtree_item_is_selected)(Rid);
@@ -1161,6 +1162,9 @@ typedef struct rl_table {
 	void (*Rtext_editor_select_all)(Rid);
 	int (*Rtext_editor_get_selection)(Rid, int*, int*, int*, int*);
 	const char* (*Rtext_editor_get_selected_text)(Rid);
+	void (*Rtext_editor_add_line_mark)(Rid, int, int, float, float, float, float);
+	void (*Rtext_editor_clear_line_marks)(Rid);
+	int (*Rtext_editor_get_line_at)(Rid, float, float, int*);
 	int (*Rtext_editor_get_position_rect)(Rid, int, int, float*, float*, float*, float*);
 	void (*Rtext_editor_scroll_to_line)(Rid, int);
 	void (*Rtext_editor_add_cursor)(Rid, int, int);
@@ -2492,6 +2496,7 @@ static const struct {
 	{"Rtree_view_set_activated_callback", offsetof(rl_table, Rtree_view_set_activated_callback)},
 	{"Rtree_item_set_icon", offsetof(rl_table, Rtree_item_set_icon)},
 	{"Rtree_item_set_text_color", offsetof(rl_table, Rtree_item_set_text_color)},
+	{"Rtree_item_set_dot", offsetof(rl_table, Rtree_item_set_dot)},
 	{"Rtree_view_set_multi_select", offsetof(rl_table, Rtree_view_set_multi_select)},
 	{"Rtree_item_set_selected", offsetof(rl_table, Rtree_item_set_selected)},
 	{"Rtree_item_is_selected", offsetof(rl_table, Rtree_item_is_selected)},
@@ -2990,6 +2995,9 @@ static const struct {
 	{"Rtext_editor_select_all", offsetof(rl_table, Rtext_editor_select_all)},
 	{"Rtext_editor_get_selection", offsetof(rl_table, Rtext_editor_get_selection)},
 	{"Rtext_editor_get_selected_text", offsetof(rl_table, Rtext_editor_get_selected_text)},
+	{"Rtext_editor_add_line_mark", offsetof(rl_table, Rtext_editor_add_line_mark)},
+	{"Rtext_editor_clear_line_marks", offsetof(rl_table, Rtext_editor_clear_line_marks)},
+	{"Rtext_editor_get_line_at", offsetof(rl_table, Rtext_editor_get_line_at)},
 	{"Rtext_editor_get_position_rect", offsetof(rl_table, Rtext_editor_get_position_rect)},
 	{"Rtext_editor_scroll_to_line", offsetof(rl_table, Rtext_editor_scroll_to_line)},
 	{"Rtext_editor_add_cursor", offsetof(rl_table, Rtext_editor_add_cursor)},
@@ -18306,6 +18314,24 @@ static int rl_w_Rtree_item_set_text_color(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rtree_item_set_dot(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	float a3;
+	float a4;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 5);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	a4 = (float)rl_number(L, 5, NULL);
+	RL(Rtree_item_set_dot)((Rid)a0, (float)a1, (float)a2, (float)a3, (float)a4);
+	return results_;
+}
+
 static int rl_w_Rtree_view_set_multi_select(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -25812,6 +25838,61 @@ static int rl_w_Rtext_editor_get_selected_text(lua_State* L) {
 		rl_push_text(L, value_);
 		results_++;
 	}
+	return results_;
+}
+
+static int rl_w_Rtext_editor_add_line_mark(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3;
+	float a4;
+	float a5;
+	float a6;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 7);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_int(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	a4 = (float)rl_number(L, 5, NULL);
+	a5 = (float)rl_number(L, 6, NULL);
+	a6 = (float)rl_number(L, 7, NULL);
+	RL(Rtext_editor_add_line_mark)((Rid)a0, (int)a1, (int)a2, (float)a3, (float)a4, (float)a5, (float)a6);
+	return results_;
+}
+
+static int rl_w_Rtext_editor_clear_line_marks(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	RL(Rtext_editor_clear_line_marks)((Rid)a0);
+	return results_;
+}
+
+static int rl_w_Rtext_editor_get_line_at(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	int a3;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	memset(&a3, 0, sizeof(a3));
+	{
+		int value_ = RL(Rtext_editor_get_line_at)((Rid)a0, (float)a1, (float)a2, &a3);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 3, "raven");
+	lua_pushinteger(L, (lua_Integer)a3);
+	results_++;
 	return results_;
 }
 
@@ -37948,6 +38029,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtree_view_set_activated_callback", rl_w_Rtree_view_set_activated_callback},
 	{"Rtree_item_set_icon", rl_w_Rtree_item_set_icon},
 	{"Rtree_item_set_text_color", rl_w_Rtree_item_set_text_color},
+	{"Rtree_item_set_dot", rl_w_Rtree_item_set_dot},
 	{"Rtree_view_set_multi_select", rl_w_Rtree_view_set_multi_select},
 	{"Rtree_item_set_selected", rl_w_Rtree_item_set_selected},
 	{"Rtree_item_is_selected", rl_w_Rtree_item_is_selected},
@@ -38446,6 +38528,9 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_editor_select_all", rl_w_Rtext_editor_select_all},
 	{"Rtext_editor_get_selection", rl_w_Rtext_editor_get_selection},
 	{"Rtext_editor_get_selected_text", rl_w_Rtext_editor_get_selected_text},
+	{"Rtext_editor_add_line_mark", rl_w_Rtext_editor_add_line_mark},
+	{"Rtext_editor_clear_line_marks", rl_w_Rtext_editor_clear_line_marks},
+	{"Rtext_editor_get_line_at", rl_w_Rtext_editor_get_line_at},
 	{"Rtext_editor_get_position_rect", rl_w_Rtext_editor_get_position_rect},
 	{"Rtext_editor_scroll_to_line", rl_w_Rtext_editor_scroll_to_line},
 	{"Rtext_editor_add_cursor", rl_w_Rtext_editor_add_cursor},

@@ -75,6 +75,12 @@ typedef struct rvn_ed_marker_t {
 	char* message;
 } rvn_ed_marker_t;
 
+/** Lines with a bar of a color in the margin (Rtext_editor_add_line_mark). */
+typedef struct rvn_ed_line_mark_t {
+	int line, count;
+	rvn_color_t color;
+} rvn_ed_line_mark_t;
+
 /** A part of a line drawn as a chip: a pill, an icon in place of its first character (Rtext_editor_add_chip). */
 typedef struct rvn_ed_chip_t {
 	int line;
@@ -208,6 +214,9 @@ typedef struct rvn_text_editor_t {
 	rvn_ed_marker_t* markers;
 	uint32_t marker_count;
 	uint32_t marker_cap;
+	rvn_ed_line_mark_t* line_marks;
+	uint32_t line_mark_count;
+	uint32_t line_mark_cap;
 	rvn_ed_chip_t* chips;
 	uint32_t chip_count;
 	uint32_t chip_cap;
@@ -2122,6 +2131,12 @@ static void rvn_text_editor_paint(rvn_widget_t* widget, RPainter* painter) {
 			int line, line_row;
 			char number[16];
 			rvn_ed_locate_row(ed, row, &line, &line_row);
+			for (marker = 0; marker < ed->line_mark_count; marker++) {
+				const rvn_ed_line_mark_t* mark = &ed->line_marks[marker];
+				if (line < mark->line || line >= mark->line + mark->count) continue;
+				rvn_paint_rect(painter, rvn_rect(m.gutter - 4.0f, m.area.y + (float)row * m.line_height - scroll_y, 3.0f, m.line_height), mark->color);
+				break;
+			}
 			if (line_row != 0) continue;
 			snprintf(number, sizeof(number), "%d", line + 1);
 			rvn_paint_text_in(painter, m.font_id, m.size,
@@ -5306,6 +5321,7 @@ static void rvn_text_editor_destroy(rvn_widget_t* widget) {
 	rvn_free(ed->language_name);
 	for (i = 0; i < ed->marker_count; i++) rvn_free(ed->markers[i].message);
 	rvn_free(ed->markers);
+	rvn_free(ed->line_marks);
 	rvn_free(ed->chips);
 	if (ed->complete) rvn_widget_destroy(ed->complete);
 	rvn_free(ed->search.query);
@@ -5924,6 +5940,44 @@ void Rtext_editor_add_marker(Rid id, int line, int from_column, int to_column, R
 	marker->kind = kind;
 	marker->message = message && message[0] ? rvn_strdup(message) : NULL;
 	rvn_widget_invalidate_paint(widget);
+}
+
+void Rtext_editor_add_line_mark(Rid id, int line, int count, float r, float g, float b, float a) {
+	rvn_ed_line_mark_t* mark;
+	RVN_EDITOR_VOID(ed, id);
+	if (line < 0 || count <= 0) return;
+	RVN_ARRAY_RESERVE(ed->line_marks, ed->line_mark_cap, ed->line_mark_count + 1);
+	mark = &ed->line_marks[ed->line_mark_count++];
+	mark->line = line;
+	mark->count = count;
+	mark->color = rvn_rgba(r, g, b, a);
+	rvn_widget_invalidate_paint(widget);
+}
+
+void Rtext_editor_clear_line_marks(Rid id) {
+	RVN_EDITOR_VOID(ed, id);
+	ed->line_mark_count = 0;
+	rvn_widget_invalidate_paint(widget);
+}
+
+int Rtext_editor_get_line_at(Rid id, float x, float y, int* in_margin) {
+	rvn_ed_metrics_t m;
+	rvn_vec2_t origin;
+	int row, line, line_row;
+	RVN_EDITOR(ed, id, -1);
+	if (in_margin) *in_margin = R_FALSE;
+	rvn_ed_metrics(ed, &m);
+	rvn_ed_update_rows(ed, &m);
+	rvn_ed_update_bars(ed, &m);
+	origin = rvn_widget_origin(widget);
+	x -= origin.x;
+	y -= origin.y;
+	if (x < 0.0f || x >= widget->rect.w || y < m.area.y || y >= m.area.y + m.area.h) return -1;
+	row = (int)floorf((y - m.area.y + ed->vbar.offset) / m.line_height);
+	if (row < 0 || row >= (int)ed->total_rows) return -1;
+	rvn_ed_locate_row(ed, (uint32_t)row, &line, &line_row);
+	if (in_margin) *in_margin = x < m.gutter;
+	return line;
 }
 
 void Rtext_editor_add_chip(Rid id, int line, int from_column, int to_column, Rid icon) {

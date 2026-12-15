@@ -4204,6 +4204,8 @@ pub extern fn Rtree_view_set_activated_callback(tree_view: Rid, callback: RTreeE
 pub extern fn Rtree_item_set_icon(item: Rid, texture: Rid, u0: f32, v0: f32, u1: f32, v1: f32) void;
 /// Color of the text of the item; alpha 0 goes back to the theme.
 pub extern fn Rtree_item_set_text_color(item: Rid, r: f32, g: f32, b: f32, a: f32) void;
+/// A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+pub extern fn Rtree_item_set_dot(item: Rid, r: f32, g: f32, b: f32, a: f32) void;
 /// Several items can be selected: Ctrl + click adds or removes one,
 /// Shift + click selects a range. The selection callback receives the item
 /// clicked last (the primary one, Rtree_view_get_selected_item).
@@ -5166,6 +5168,13 @@ pub extern fn Rtext_editor_select_all(editor: Rid) void;
 pub extern fn Rtext_editor_get_selection(editor: Rid, from_line: ?*c_int, from_column: ?*c_int, to_line: ?*c_int, to_column: ?*c_int) c_int;
 /// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 pub extern fn Rtext_editor_get_selected_text(editor: Rid) ?[*:0]const u8;
+/// Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+/// line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+/// clear them and set them again. Nothing is drawn without line numbers.
+pub extern fn Rtext_editor_add_line_mark(editor: Rid, line: c_int, count: c_int, r: f32, g: f32, b: f32, a: f32) void;
+pub extern fn Rtext_editor_clear_line_marks(editor: Rid) void;
+/// The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+pub extern fn Rtext_editor_get_line_at(editor: Rid, x: f32, y: f32, in_margin: ?*c_int) c_int;
 /// Where the caret would be drawn at a position: a bar without width, as tall as a row,
 /// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
 /// text, such as actions over the selection. Follows the scrolling, also out of view.

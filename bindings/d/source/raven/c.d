@@ -4563,6 +4563,8 @@ void Rtree_view_set_activated_callback(Rid tree_view, RTreeEventCallback callbac
 void Rtree_item_set_icon(Rid item, Rid texture, float u0, float v0, float u1, float v1);
 /// Color of the text of the item; alpha 0 goes back to the theme.
 void Rtree_item_set_text_color(Rid item, float r, float g, float b, float a);
+/// A small dot at the end of the item's row (something new in it); alpha 0 removes it.
+void Rtree_item_set_dot(Rid item, float r, float g, float b, float a);
 /// Several items can be selected: Ctrl + click adds or removes one,
 /// Shift + click selects a range. The selection callback receives the item
 /// clicked last (the primary one, Rtree_view_get_selected_item).
@@ -5525,6 +5527,13 @@ void Rtext_editor_select_all(Rid editor);
 int Rtext_editor_get_selection(Rid editor, int* from_line, int* from_column, int* to_line, int* to_column);
 /// Returns: The selected text, "" when there is none. Valid until the next call or the next edit.
 const(char)* Rtext_editor_get_selected_text(Rid editor);
+/// Marks `count` lines from `line` (from 0) with a bar of a color in the margin of the
+/// line numbers: lines that are new, or that came from somewhere. Marks do not follow edits:
+/// clear them and set them again. Nothing is drawn without line numbers.
+void Rtext_editor_add_line_mark(Rid editor, int line, int count, float r, float g, float b, float a);
+void Rtext_editor_clear_line_marks(Rid editor);
+/// The line under a point of the window, -1 for none. `in_margin` (or NULL): whether it is over the line numbers.
+int Rtext_editor_get_line_at(Rid editor, float x, float y, int* in_margin);
 /// Where the caret would be drawn at a position: a bar without width, as tall as a row,
 /// in the coordinates of the window (as Rwidget_get_rect). It places something beside the
 /// text, such as actions over the selection. Follows the scrolling, also out of view.
