@@ -5294,6 +5294,10 @@ pub extern fn Rtext_editor_add_completion(editor: Rid, text: ?[*:0]const u8, det
 /// writes "Threshold(" when chosen. Only from a completion callback.
 /// insert What replaces the word being typed; NULL or "" is `text`.
 pub extern fn Rtext_editor_add_completion_insert(editor: Rid, text: ?[*:0]const u8, detail: ?[*:0]const u8, insert: ?[*:0]const u8) void;
+/// Adds a proposal with an icon drawn before it (a file's type, a
+/// symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+/// words of every proposal line up after the icons.
+pub extern fn Rtext_editor_add_completion_icon(editor: Rid, text: ?[*:0]const u8, detail: ?[*:0]const u8, insert: ?[*:0]const u8, icon: Rid) void;
 /// R_FALSE leaves the words of the language and the names of the
 /// text out of the proposals: only the completion callback's are listed
 /// (a language server that knows better). On by default.

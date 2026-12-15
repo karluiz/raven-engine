@@ -2689,6 +2689,7 @@ void Rtext_editor_set_completion_callback(Rid editor, RCompletionCallback callba
 void Rtext_editor_set_completion_clear_of(Rid editor, Rid widget);
 void Rtext_editor_add_completion(Rid editor, const char* text, const char* detail);
 void Rtext_editor_add_completion_insert(Rid editor, const char* text, const char* detail, const char* insert);
+void Rtext_editor_add_completion_icon(Rid editor, const char* text, const char* detail, const char* insert, Rid icon);
 void Rtext_editor_set_completion_words(Rid editor, int enabled);
 void Rtext_editor_set_auto_pairs(Rid editor, int enabled);
 void Rtext_editor_add_marker(Rid editor, int line, int from_column, int to_column, RMarkerKind kind, const char* message);

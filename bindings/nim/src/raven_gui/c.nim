@@ -5336,6 +5336,10 @@ proc Rtext_editor_add_completion_insert*(editor: Rid, text: cstring, detail: cst
   ## and is matched on: "Threshold", listed and filtered as such, that
   ## writes "Threshold(" when chosen. Only from a completion callback.
   ## insert What replaces the word being typed; NULL or "" is `text`.
+proc Rtext_editor_add_completion_icon*(editor: Rid, text: cstring, detail: cstring, insert: cstring, icon: Rid) {.rapi.}
+  ## Adds a proposal with an icon drawn before it (a file's type, a
+  ## symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+  ## words of every proposal line up after the icons.
 proc Rtext_editor_set_completion_words*(editor: Rid, enabled: cint) {.rapi.}
   ## R_FALSE leaves the words of the language and the names of the
   ## text out of the proposals: only the completion callback's are listed

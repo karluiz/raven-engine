@@ -7376,6 +7376,13 @@ extern fn void r_text_editor_add_completion(Rid editor, char* text, char* detail
 extern fn void r_text_editor_add_completion_insert(Rid editor, char* text, char* detail, char* insert) @cname("Rtext_editor_add_completion_insert");
 
 <*
+ Adds a proposal with an icon drawn before it (a file's type, a
+ symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+ words of every proposal line up after the icons.
+*>
+extern fn void r_text_editor_add_completion_icon(Rid editor, char* text, char* detail, char* insert, Rid icon) @cname("Rtext_editor_add_completion_icon");
+
+<*
  R_FALSE leaves the words of the language and the names of the
  text out of the proposals: only the completion callback's are listed
  (a language server that knows better). On by default.

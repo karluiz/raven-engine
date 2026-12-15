@@ -1167,6 +1167,7 @@ static struct {
 	void (*Rtext_editor_set_completion_clear_of)(Rid, Rid);
 	void (*Rtext_editor_add_completion)(Rid, const char*, const char*);
 	void (*Rtext_editor_add_completion_insert)(Rid, const char*, const char*, const char*);
+	void (*Rtext_editor_add_completion_icon)(Rid, const char*, const char*, const char*, Rid);
 	void (*Rtext_editor_set_completion_words)(Rid, int);
 	void (*Rtext_editor_set_auto_pairs)(Rid, int);
 	void (*Rtext_editor_add_marker)(Rid, int, int, int, RMarkerKind, const char*);
@@ -2984,6 +2985,7 @@ static const struct {
 	{"Rtext_editor_set_completion_clear_of", offsetof(__typeof__(rn), Rtext_editor_set_completion_clear_of)},
 	{"Rtext_editor_add_completion", offsetof(__typeof__(rn), Rtext_editor_add_completion)},
 	{"Rtext_editor_add_completion_insert", offsetof(__typeof__(rn), Rtext_editor_add_completion_insert)},
+	{"Rtext_editor_add_completion_icon", offsetof(__typeof__(rn), Rtext_editor_add_completion_icon)},
 	{"Rtext_editor_set_completion_words", offsetof(__typeof__(rn), Rtext_editor_set_completion_words)},
 	{"Rtext_editor_set_auto_pairs", offsetof(__typeof__(rn), Rtext_editor_set_auto_pairs)},
 	{"Rtext_editor_add_marker", offsetof(__typeof__(rn), Rtext_editor_add_marker)},
@@ -24692,6 +24694,33 @@ done:
 	return result_;
 }
 
+static napi_value rn_w_Rtext_editor_add_completion_icon(napi_env env, napi_callback_info info) {
+	size_t argc = 5;
+	napi_value argv[5];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	rn_str a1;
+	rn_str a2;
+	rn_str a3;
+	uint32_t a4;
+	a1.heap = NULL;
+	a2.heap = NULL;
+	a3.heap = NULL;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) goto done;
+	if (!rn_str_get(env, argv[1], &a1)) goto done;
+	if (!rn_str_get(env, argv[2], &a2)) goto done;
+	if (!rn_str_get(env, argv[3], &a3)) goto done;
+	if (!rn_get_uint32(env, argv[4], &a4)) goto done;
+	rn.Rtext_editor_add_completion_icon((Rid)a0, a1.p, a2.p, a3.p, (Rid)a4);
+done:
+	free(a1.heap);
+	free(a2.heap);
+	free(a3.heap);
+	return result_;
+}
+
 static napi_value rn_w_Rtext_editor_set_completion_words(napi_env env, napi_callback_info info) {
 	size_t argc = 2;
 	napi_value argv[2];
@@ -37336,6 +37365,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_set_completion_clear_of", NULL, rn_w_Rtext_editor_set_completion_clear_of, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_completion", NULL, rn_w_Rtext_editor_add_completion, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_completion_insert", NULL, rn_w_Rtext_editor_add_completion_insert, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_add_completion_icon", NULL, rn_w_Rtext_editor_add_completion_icon, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_completion_words", NULL, rn_w_Rtext_editor_set_completion_words, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_set_auto_pairs", NULL, rn_w_Rtext_editor_set_auto_pairs, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_marker", NULL, rn_w_Rtext_editor_add_marker, NULL, NULL, NULL, napi_enumerable, NULL},

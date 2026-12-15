@@ -1213,6 +1213,7 @@ typedef struct rl_table {
 	void (*Rtext_editor_set_completion_clear_of)(Rid, Rid);
 	void (*Rtext_editor_add_completion)(Rid, const char*, const char*);
 	void (*Rtext_editor_add_completion_insert)(Rid, const char*, const char*, const char*);
+	void (*Rtext_editor_add_completion_icon)(Rid, const char*, const char*, const char*, Rid);
 	void (*Rtext_editor_set_completion_words)(Rid, int);
 	void (*Rtext_editor_set_auto_pairs)(Rid, int);
 	void (*Rtext_editor_add_marker)(Rid, int, int, int, RMarkerKind, const char*);
@@ -3032,6 +3033,7 @@ static const struct {
 	{"Rtext_editor_set_completion_clear_of", offsetof(rl_table, Rtext_editor_set_completion_clear_of)},
 	{"Rtext_editor_add_completion", offsetof(rl_table, Rtext_editor_add_completion)},
 	{"Rtext_editor_add_completion_insert", offsetof(rl_table, Rtext_editor_add_completion_insert)},
+	{"Rtext_editor_add_completion_icon", offsetof(rl_table, Rtext_editor_add_completion_icon)},
 	{"Rtext_editor_set_completion_words", offsetof(rl_table, Rtext_editor_set_completion_words)},
 	{"Rtext_editor_set_auto_pairs", offsetof(rl_table, Rtext_editor_set_auto_pairs)},
 	{"Rtext_editor_add_marker", offsetof(rl_table, Rtext_editor_add_marker)},
@@ -26474,6 +26476,24 @@ static int rl_w_Rtext_editor_add_completion_insert(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rtext_editor_add_completion_icon(lua_State* L) {
+	uint32_t a0;
+	const char* a1;
+	const char* a2;
+	const char* a3;
+	uint32_t a4;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 5);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_str(L, 2, NULL);
+	a2 = rl_str(L, 3, NULL);
+	a3 = rl_str(L, 4, NULL);
+	a4 = rl_u32(L, 5, NULL);
+	RL(Rtext_editor_add_completion_icon)((Rid)a0, a1, a2, a3, (Rid)a4);
+	return results_;
+}
+
 static int rl_w_Rtext_editor_set_completion_words(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -38235,6 +38255,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_editor_set_completion_clear_of", rl_w_Rtext_editor_set_completion_clear_of},
 	{"Rtext_editor_add_completion", rl_w_Rtext_editor_add_completion},
 	{"Rtext_editor_add_completion_insert", rl_w_Rtext_editor_add_completion_insert},
+	{"Rtext_editor_add_completion_icon", rl_w_Rtext_editor_add_completion_icon},
 	{"Rtext_editor_set_completion_words", rl_w_Rtext_editor_set_completion_words},
 	{"Rtext_editor_set_auto_pairs", rl_w_Rtext_editor_set_auto_pairs},
 	{"Rtext_editor_add_marker", rl_w_Rtext_editor_add_marker},

@@ -1291,6 +1291,7 @@ const _symbols = {
 	Rtext_editor_set_completion_clear_of: { args: ["u32", "u32"], returns: "void" },
 	Rtext_editor_add_completion: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rtext_editor_add_completion_insert: { args: ["u32", "ptr", "ptr", "ptr"], returns: "void" },
+	Rtext_editor_add_completion_icon: { args: ["u32", "ptr", "ptr", "ptr", "u32"], returns: "void" },
 	Rtext_editor_set_completion_words: { args: ["u32", "i32"], returns: "void" },
 	Rtext_editor_set_auto_pairs: { args: ["u32", "i32"], returns: "void" },
 	Rtext_editor_add_marker: { args: ["u32", "i32", "i32", "i32", "i32", "ptr"], returns: "void" },
@@ -16291,6 +16292,15 @@ export function Rtext_editor_add_completion(editor: Rid, text: string | null, de
  */
 export function Rtext_editor_add_completion_insert(editor: Rid, text: string | null, detail: string | null, insert: string | null): void {
 	_lib.Rtext_editor_add_completion_insert(editor, _s(text), _s(detail), _s(insert));
+}
+
+/**
+ * Adds a proposal with an icon drawn before it (a file's type, a
+ * symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+ * words of every proposal line up after the icons.
+ */
+export function Rtext_editor_add_completion_icon(editor: Rid, text: string | null, detail: string | null, insert: string | null, icon: Rid): void {
+	_lib.Rtext_editor_add_completion_icon(editor, _s(text), _s(detail), _s(insert), icon);
 }
 
 /**

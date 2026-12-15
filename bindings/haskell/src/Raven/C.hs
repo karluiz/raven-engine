@@ -8967,6 +8967,11 @@ foreign import ccall safe "Rtext_editor_add_completion" rtext_editor_add_complet
 -- insert What replaces the word being typed; NULL or "" is `text`.
 foreign import ccall safe "Rtext_editor_add_completion_insert" rtext_editor_add_completion_insert :: Rid -> CString -> CString -> CString -> IO ()
 
+-- | Adds a proposal with an icon drawn before it (a file's type, a
+-- symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+-- words of every proposal line up after the icons.
+foreign import ccall safe "Rtext_editor_add_completion_icon" rtext_editor_add_completion_icon :: Rid -> CString -> CString -> CString -> Rid -> IO ()
+
 -- | R_FALSE leaves the words of the language and the names of the
 -- text out of the proposals: only the completion callback's are listed
 -- (a language server that knows better). On by default.

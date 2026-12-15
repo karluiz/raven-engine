@@ -7273,6 +7273,18 @@ func TextEditorAddCompletionInsert(editor ID, text string, detail string, insert
 	C.Rtext_editor_add_completion_insert(C.Rid(editor), text_, detail_, insert_)
 }
 
+// TextEditorAddCompletionIcon: Adds a proposal with an icon drawn before it (a file's type, a symbol's kind);
+// otherwise as Rtext_editor_add_completion_insert. The words of every proposal line up after the icons.
+func TextEditorAddCompletionIcon(editor ID, text string, detail string, insert string, icon ID) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	detail_ := C.CString(detail)
+	defer C.free(unsafe.Pointer(detail_))
+	insert_ := C.CString(insert)
+	defer C.free(unsafe.Pointer(insert_))
+	C.Rtext_editor_add_completion_icon(C.Rid(editor), text_, detail_, insert_, C.Rid(icon))
+}
+
 // TextEditorSetCompletionWords: R_FALSE leaves the words of the language and the names of the text out of the
 // proposals: only the completion callback's are listed (a language server that knows better). On by default.
 func TextEditorSetCompletionWords(editor ID, enabled int) {

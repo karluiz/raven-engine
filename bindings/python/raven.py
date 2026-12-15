@@ -14393,6 +14393,17 @@ def Rtext_editor_add_completion_insert(editor, text, detail, insert):
     _lib.Rtext_editor_add_completion_insert(editor, _s(text), _s(detail), _s(insert))
 
 
+_lib.Rtext_editor_add_completion_icon.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+_lib.Rtext_editor_add_completion_icon.restype = None
+
+
+def Rtext_editor_add_completion_icon(editor, text, detail, insert, icon):
+    """Adds a proposal with an icon drawn before it (a file's type, a
+    symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+    words of every proposal line up after the icons."""
+    _lib.Rtext_editor_add_completion_icon(editor, _s(text), _s(detail), _s(insert), icon)
+
+
 _lib.Rtext_editor_set_completion_words.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rtext_editor_set_completion_words.restype = None
 

@@ -11341,6 +11341,14 @@ namespace Raven
         public static extern void Rtext_editor_add_completion_insert(uint editor, [MarshalAs(Utf8.Str)] string text, [MarshalAs(Utf8.Str)] string detail, [MarshalAs(Utf8.Str)] string insert);
 
         /// <summary>
+        /// Adds a proposal with an icon drawn before it (a file's type, a
+        /// symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+        /// words of every proposal line up after the icons.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_add_completion_icon(uint editor, [MarshalAs(Utf8.Str)] string text, [MarshalAs(Utf8.Str)] string detail, [MarshalAs(Utf8.Str)] string insert, uint icon);
+
+        /// <summary>
         /// R_FALSE leaves the words of the language and the names of the
         /// text out of the proposals: only the completion callback's are listed
         /// (a language server that knows better). On by default.

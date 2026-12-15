@@ -8578,6 +8578,13 @@ export function Rtext_editor_add_completion(editor: Rid, text: string | null, de
 export function Rtext_editor_add_completion_insert(editor: Rid, text: string | null, detail: string | null, insert: string | null): void;
 
 /**
+ * Adds a proposal with an icon drawn before it (a file's type, a
+ * symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+ * words of every proposal line up after the icons.
+ */
+export function Rtext_editor_add_completion_icon(editor: Rid, text: string | null, detail: string | null, insert: string | null, icon: Rid): void;
+
+/**
  * R_FALSE leaves the words of the language and the names of the
  * text out of the proposals: only the completion callback's are listed
  * (a language server that knows better). On by default.

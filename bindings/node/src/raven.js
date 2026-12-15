@@ -5246,6 +5246,7 @@ export const Rtext_editor_set_completion_callback = _lib.Rtext_editor_set_comple
 export const Rtext_editor_set_completion_clear_of = _lib.Rtext_editor_set_completion_clear_of;
 export const Rtext_editor_add_completion = _lib.Rtext_editor_add_completion;
 export const Rtext_editor_add_completion_insert = _lib.Rtext_editor_add_completion_insert;
+export const Rtext_editor_add_completion_icon = _lib.Rtext_editor_add_completion_icon;
 export const Rtext_editor_set_completion_words = _lib.Rtext_editor_set_completion_words;
 export const Rtext_editor_set_auto_pairs = _lib.Rtext_editor_set_auto_pairs;
 export const Rtext_editor_add_marker = _lib.Rtext_editor_add_marker;

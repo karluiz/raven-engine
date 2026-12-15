@@ -30,6 +30,7 @@
  */
 
 #include "common.h"
+#include "../render/renderer.h"
 
 #define RVN_ED_PAD_X 8.0f
 #define RVN_ED_PAD_Y 6.0f
@@ -2690,6 +2691,8 @@ typedef struct rvn_edc_item_t {
 	int rank;
 	/** When it was added: the proposals of the application stay in the order it gave them. */
 	uint32_t order;
+	/** Drawn before the word (Rtext_editor_add_completion_icon), or R_INVALID_ID. */
+	Rid icon;
 } rvn_edc_item_t;
 
 typedef struct rvn_ed_complete_t {
@@ -2728,6 +2731,16 @@ static void rvn_edc_add(rvn_ed_complete_t* list, const char* text, int length, c
 	item->insert = NULL;
 	item->rank = rank;
 	item->order = list->count;
+	item->icon = R_INVALID_ID;
+}
+
+/* The words line up after one icon column when any proposal has an icon. */
+static float rvn_edc_icon_column(const rvn_ed_complete_t* list, float size) {
+	uint32_t i;
+	for (i = 0; i < list->count; i++) {
+		if (list->items[i].icon != R_INVALID_ID) return roundf(size * 1.4f) + 8.0f;
+	}
+	return 0.0f;
 }
 
 static int rvn_edc_compare(const void* a, const void* b) {
@@ -2794,7 +2807,7 @@ static rvn_vec2_t rvn_edc_measure(rvn_widget_t* widget) {
 			detail = rvn_maxf(detail, rvn_widget_text_width(widget, R_INVALID_ID, size - 1.0f, list->items[i].detail) + 20.0f);
 		}
 	}
-	width = rvn_clampf(width + detail + rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f + 14.0f, 180.0f, 520.0f);
+	width = rvn_clampf(width + detail + rvn_edc_icon_column(list, size) + rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f + 14.0f, 180.0f, 520.0f);
 	return rvn_vec2(ceilf(width), rvn_edc_row_height(widget) * (float)(rows ? rows : 1) + rvn_edc_pad(widget) * 2.0f);
 }
 
@@ -2830,7 +2843,7 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_color_t text = rvn_widget_color(widget, R_COLOR_TEXT);
 	rvn_color_t accent = rvn_widget_color(widget, R_COLOR_ACCENT_HOVERED);
 	rvn_vec2_t origin = rvn_widget_origin(widget);
-	float column;
+	float column, icons;
 	int first = (int)floorf(offset / row), last, i;
 
 	if (rvn_widget_glass(widget)) {
@@ -2851,10 +2864,17 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 	}
 	last = rvn_mini((int)list->count, first + (int)(list->bar.viewport / row) + 3);
-	column = rvn_edc_detail_column(list, font, size, rect.w - padding * 2.0f);
+	icons = rvn_edc_icon_column(list, size);
+	column = rvn_edc_detail_column(list, font, size, rect.w - padding * 2.0f - icons);
 	for (i = rvn_maxi(first, 0); i < last; i++) {
 		const rvn_edc_item_t* item = &list->items[i];
-		rvn_rect_t line = rvn_rect(padding, pad + row * (float)i - offset, rect.w - padding * 2.0f, row);
+		rvn_rect_t line = rvn_rect(padding + icons, pad + row * (float)i - offset, rect.w - padding * 2.0f - icons, row);
+		if (item->icon != R_INVALID_ID) {
+			static const float whole[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+			float glyph = icons - 8.0f;
+			rvn_paint_image(painter, rvn_rect(padding, line.y + (row - glyph) * 0.5f, glyph, glyph), item->icon, whole,
+				rvn_icon_tint(item->icon, R_FALSE, text, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
+		}
 		int typed = rvn_mini(list->prefix_length, (int)strlen(item->text));
 		float typed_width = rvn_text_width(font, size, item->text, typed);
 		float bar = list->bar.content > list->bar.viewport ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) + 4.0f : 0.0f;
@@ -5658,6 +5678,20 @@ void Rtext_editor_add_completion_insert(Rid id, const char* text, const char* de
 	count = list->count;
 	Rtext_editor_add_completion(id, text, detail);
 	if (list->count > count && insert && insert[0]) list->items[list->count - 1].insert = rvn_strdup(insert);
+}
+
+void Rtext_editor_add_completion_icon(Rid id, const char* text, const char* detail, const char* insert, Rid icon) {
+	rvn_ed_complete_t* list;
+	uint32_t count;
+	RVN_EDITOR_VOID(ed, id);
+	list = (rvn_ed_complete_t*)ed->complete;
+	if (!list || !list->collecting) {
+		rvn_error(R_ERROR_INVALID_OPERATION, R_SEVERITY_ERROR, "Rtext_editor_add_completion_icon: only from a completion callback");
+		return;
+	}
+	count = list->count;
+	Rtext_editor_add_completion_insert(id, text, detail, insert);
+	if (list->count > count) list->items[list->count - 1].icon = icon;
 }
 
 void Rtext_editor_set_completion_words(Rid id, int enabled) {

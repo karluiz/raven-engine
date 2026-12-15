@@ -25980,6 +25980,26 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtext_editor_add_completion_icon$;
+
+    /**
+     * Adds a proposal with an icon drawn before it (a file's type, a
+     * symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+     * words of every proposal line up after the icons.
+     */
+    public static void Rtext_editor_add_completion_icon(int editor, String text, String detail, String insert, int icon) {
+        MethodHandle $h = Rtext_editor_add_completion_icon$;
+        if ($h == null) Rtext_editor_add_completion_icon$ = $h = find("Rtext_editor_add_completion_icon", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment text$ = text == null ? MemorySegment.NULL : utf8($a, text);
+            MemorySegment detail$ = detail == null ? MemorySegment.NULL : utf8($a, detail);
+            MemorySegment insert$ = insert == null ? MemorySegment.NULL : utf8($a, insert);
+            $h.invokeExact(editor, text$, detail$, insert$, icon);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtext_editor_set_completion_words$;
 
     /**

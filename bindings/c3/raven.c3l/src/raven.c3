@@ -5023,6 +5023,13 @@ fn void TextEditor.add_completion(self, ZString text, ZString detail) @inline =>
 fn void TextEditor.add_completion_insert(self, ZString text, ZString detail, ZString insert) @inline => c::r_text_editor_add_completion_insert((c::Rid)self, (char*)text, (char*)detail, (char*)insert);
 
 <*
+ Adds a proposal with an icon drawn before it (a file's type, a
+ symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+ words of every proposal line up after the icons.
+*>
+fn void TextEditor.add_completion_icon(self, ZString text, ZString detail, ZString insert, Id icon) @inline => c::r_text_editor_add_completion_icon((c::Rid)self, (char*)text, (char*)detail, (char*)insert, (c::Rid)icon);
+
+<*
  R_FALSE leaves the words of the language and the names of the
  text out of the proposals: only the completion callback's are listed
  (a language server that knows better). On by default.

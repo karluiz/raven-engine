@@ -14,11 +14,11 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1304 of the 1811 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 475 are raw only: call them through the package `raven`, imported as `raw`.
+// 1304 of the 1812 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 476 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
-//   a handle that is not known (229):
+//   a handle that is not known (230):
 //     Rwindow_set_owner Rmenu_add_menu Rchart_set_kind Rchart_get_kind Rchart_set_title Rchart_get_title
 //     Rchart_set_format Rchart_set_color Rchart_set_legend Rchart_clear Rchart_get_hovered Rchart_add_slice
 //     Rchart_remove_slice Rchart_get_slice_count Rchart_set_slice_value Rchart_get_slice_value
@@ -62,21 +62,22 @@
 //     Rvideo_view_load_file Rvideo_view_load_url Rvideo_view_set_autoplay Rvideo_view_get_autoplay
 //     Rvideo_view_set_stretch Rvideo_view_get_stretch Rvideo_view_set_controls Rvideo_view_get_controls
 //     Rvideo_view_are_controls_visible Rvideo_view_set_fullscreen_callback Rvideo_view_set_fullscreen
-//     Rvideo_view_is_fullscreen Rdiff_view_set_texts Rdiff_view_set_names Rdiff_view_load_files
-//     Rdiff_view_set_patch Rdiff_view_set_mode Rdiff_view_get_mode Rdiff_view_set_context
-//     Rdiff_view_get_context Rdiff_view_set_flags Rdiff_view_get_flags Rdiff_view_set_word_diff
-//     Rdiff_view_set_line_numbers Rdiff_view_set_language Rdiff_view_get_change_count Rdiff_view_get_change
-//     Rdiff_view_go_to_change Rdiff_view_get_current_change Rdiff_view_next_change Rdiff_view_prev_change
-//     Rdiff_view_get_row_count Rdiff_view_get_row Rdiff_view_get_row_text Rdiff_view_expand
-//     Rdiff_view_get_first_visible_row Rdiff_view_scroll_to_row Rdiff_view_add_annotation
-//     Rdiff_view_clear_annotations Rdiff_view_get_selected_text Rdiff_view_set_line_clicked_callback
-//     Rmermaid_view_set_source Rmermaid_view_get_source Rmermaid_view_load_file Rmermaid_view_get_kind
-//     Rmermaid_view_get_error_line Rmermaid_view_get_error Rmermaid_view_get_summary
-//     Rmermaid_view_get_node_count Rmermaid_view_get_node Rmermaid_view_get_edge_count
-//     Rmermaid_view_get_edge Rmermaid_view_get_diagram_size Rmermaid_view_set_fit Rmermaid_view_get_fit
-//     Rmermaid_view_set_zoom Rmermaid_view_get_zoom Rmermaid_view_get_scale Rmermaid_view_save_png
-//     Rmermaid_view_save_svg Rmermaid_view_to_svg Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key
-//     Rtest_type_text Rtest_expect_golden Rtest_dump_tree Rtest_save_tree Rtest_save_png
+//     Rvideo_view_is_fullscreen Rtext_editor_add_completion_icon Rdiff_view_set_texts Rdiff_view_set_names
+//     Rdiff_view_load_files Rdiff_view_set_patch Rdiff_view_set_mode Rdiff_view_get_mode
+//     Rdiff_view_set_context Rdiff_view_get_context Rdiff_view_set_flags Rdiff_view_get_flags
+//     Rdiff_view_set_word_diff Rdiff_view_set_line_numbers Rdiff_view_set_language
+//     Rdiff_view_get_change_count Rdiff_view_get_change Rdiff_view_go_to_change
+//     Rdiff_view_get_current_change Rdiff_view_next_change Rdiff_view_prev_change Rdiff_view_get_row_count
+//     Rdiff_view_get_row Rdiff_view_get_row_text Rdiff_view_expand Rdiff_view_get_first_visible_row
+//     Rdiff_view_scroll_to_row Rdiff_view_add_annotation Rdiff_view_clear_annotations
+//     Rdiff_view_get_selected_text Rdiff_view_set_line_clicked_callback Rmermaid_view_set_source
+//     Rmermaid_view_get_source Rmermaid_view_load_file Rmermaid_view_get_kind Rmermaid_view_get_error_line
+//     Rmermaid_view_get_error Rmermaid_view_get_summary Rmermaid_view_get_node_count Rmermaid_view_get_node
+//     Rmermaid_view_get_edge_count Rmermaid_view_get_edge Rmermaid_view_get_diagram_size
+//     Rmermaid_view_set_fit Rmermaid_view_get_fit Rmermaid_view_set_zoom Rmermaid_view_get_zoom
+//     Rmermaid_view_get_scale Rmermaid_view_save_png Rmermaid_view_save_svg Rmermaid_view_to_svg
+//     Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key Rtest_type_text Rtest_expect_golden
+//     Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
 //   a callback (122):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler

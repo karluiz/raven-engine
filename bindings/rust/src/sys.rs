@@ -5349,6 +5349,10 @@ extern "C" {
     /// writes "Threshold(" when chosen. Only from a completion callback.
     /// insert What replaces the word being typed; NULL or "" is `text`.
     pub fn Rtext_editor_add_completion_insert(editor: Rid, text: *const c_char, detail: *const c_char, insert: *const c_char);
+    /// Adds a proposal with an icon drawn before it (a file's type, a
+    /// symbol's kind); otherwise as Rtext_editor_add_completion_insert. The
+    /// words of every proposal line up after the icons.
+    pub fn Rtext_editor_add_completion_icon(editor: Rid, text: *const c_char, detail: *const c_char, insert: *const c_char, icon: Rid);
     /// R_FALSE leaves the words of the language and the names of the
     /// text out of the proposals: only the completion callback's are listed
     /// (a language server that knows better). On by default.
