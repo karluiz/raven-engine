@@ -182,6 +182,8 @@ typedef struct rvn_text_editor_t {
 	uint32_t fold_stamp;
 	/** The pointer is over the margin: the markers of the regions that can be folded show. */
 	int gutter_hover;
+	/** The chip whose × is under the pointer, or -1. */
+	int chip_hover;
 
 	int read_only;
 	int wrap;
@@ -308,6 +310,8 @@ typedef struct rvn_ed_metrics_t {
 	/** The bold and the italic of the font, for formatted text; the font itself otherwise. */
 	Rid bold_id;
 	Rid italic_id;
+	/** The editor measured: its chips take room of their own (rvn_ed_chip_extra). */
+	const rvn_text_editor_t* ed;
 } rvn_ed_metrics_t;
 
 /* ---------------------------------------------------------------------------
@@ -1030,6 +1034,7 @@ static void rvn_ed_metrics(const rvn_text_editor_t* ed, rvn_ed_metrics_t* m) {
 	int digits = 1;
 	uint32_t count;
 
+	m->ed = ed;
 	m->theme = rvn_widget_theme(widget);
 	m->font_id = rvn_ed_font_id(ed);
 	m->font = rvn_font_resolve(m->font_id);
@@ -1069,6 +1074,33 @@ static void rvn_ed_metrics(const rvn_text_editor_t* ed, rvn_ed_metrics_t* m) {
 }
 
 /* Horizontal position reached after text[from..to), starting at `x` on the row: tabs jump to the next stop. */
+/* A chip's room: before its text, the inset and its icon in place of its first character; after
+   it, its ×. Both widen the line, so carets, clicks, selections and wrapping all make way for them. */
+static float rvn_ed_chip_lead(const rvn_ed_metrics_t* m) { return roundf(m->size * 1.05f) + 11.0f; }
+static float rvn_ed_chip_tail(const rvn_ed_metrics_t* m) { return roundf(m->size * 0.62f) + 14.0f; }
+
+static int rvn_ed_chip_glyph_end(const char* text, int from, int to) {
+	int end = from + 1;
+	while (end < to && ((unsigned char)text[end] & 0xC0) == 0x80) end++;
+	return end;
+}
+
+static float rvn_ed_chip_extra(const rvn_ed_metrics_t* m, const char* text, int from, int to) {
+	const rvn_text_editor_t* ed = m->ed;
+	float extra = 0.0f;
+	uint32_t i;
+	for (i = 0; i < ed->chip_count; i++) {
+		const rvn_ed_chip_t* chip = &ed->chips[i];
+		if (chip->line < 0 || chip->line >= (int)ed->line_count || ed->lines[chip->line].text != text) continue;
+		if (from <= chip->from && chip->from < to) {
+			int glyph = rvn_ed_chip_glyph_end(text, chip->from, chip->to);
+			extra += rvn_ed_chip_lead(m) - rvn_text_width(m->font, m->size, text + chip->from, glyph - chip->from);
+		}
+		if (from < chip->to && chip->to <= to) extra += rvn_ed_chip_tail(m);
+	}
+	return extra;
+}
+
 static float rvn_ed_advance(const rvn_ed_metrics_t* m, const char* text, int from, int to, float x) {
 	int i, run = from;
 	for (i = from; i < to; i++) {
@@ -1078,6 +1110,7 @@ static float rvn_ed_advance(const rvn_ed_metrics_t* m, const char* text, int fro
 		run = i + 1;
 	}
 	if (to > run) x += rvn_text_width(m->font, m->size, text + run, to - run);
+	if (m->ed && m->ed->chip_count && to > from) x += rvn_ed_chip_extra(m, text, from, to);
 	return x;
 }
 
@@ -1943,50 +1976,85 @@ static void rvn_ed_spell_replace(rvn_widget_t* widget, int line, int from, int t
 }
 
 
-/* A row of text with the chips of its line: each a pill behind its text, its first character (the
-   @ of a mention) replaced by its icon. The text keeps its place, so carets and selections do not move. */
+/* A row of text with the chips of its line: each a pill holding its icon (in place of its first
+   character, the @ of a mention), its text and a ×. The room they take comes from rvn_ed_advance. */
 static void rvn_ed_paint_chip_row(const rvn_text_editor_t* ed, RPainter* painter, const rvn_ed_metrics_t* m, const rvn_ed_line_t* l,
 	int line, int begin, int end, float x, float y, const rvn_span_t* spans, int span_count, rvn_color_t text) {
 	static const float whole[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 	const rvn_ed_chip_t* row[16];
+	int index[16];
 	int count = 0, i, j, pos = begin;
 	rvn_color_t accent = rvn_widget_color(&ed->base, R_COLOR_ACCENT);
+	float lead = rvn_ed_chip_lead(m), tail = rvn_ed_chip_tail(m), icon = roundf(m->size * 1.05f), cross = roundf(m->size * 0.62f);
 	for (i = 0; i < (int)ed->chip_count && count < 16; i++) {
 		const rvn_ed_chip_t* chip = &ed->chips[i];
-		if (chip->line == line && chip->to > begin && chip->from < end) row[count++] = chip;
+		if (chip->line == line && chip->to > begin && chip->from < end) {
+			index[count] = i;
+			row[count++] = chip;
+		}
 	}
 	for (i = 1; i < count; i++) {
 		for (j = i; j > 0 && row[j - 1]->from > row[j]->from; j--) {
 			const rvn_ed_chip_t* swap = row[j];
+			int at = index[j];
 			row[j] = row[j - 1];
+			index[j] = index[j - 1];
 			row[j - 1] = swap;
+			index[j - 1] = at;
 		}
 	}
 	for (i = 0; i < count; i++) {
-		int from = rvn_maxi(row[i]->from, begin), to = rvn_mini(row[i]->to, end), glyph_end;
-		float x0, x1;
+		int from = rvn_maxi(row[i]->from, begin), to = rvn_mini(row[i]->to, end), glyph_end = from;
+		int starts = row[i]->from >= begin, ends = row[i]->to <= end;
+		float x0, x1, label, label_end, height = m->line_height - 4.0f;
 		if (from < pos) continue;
 		if (from > pos) rvn_ed_paint_text(painter, m, l->text, pos, from, x + rvn_ed_advance(m, l->text, begin, pos, 0.0f), y, spans, span_count, text);
 		x0 = rvn_ed_advance(m, l->text, begin, from, 0.0f);
-		x1 = rvn_ed_advance(m, l->text, from, to, x0);
-		rvn_paint_box(painter, rvn_rect(x + x0 - 1.0f, y + 1.0f, x1 - x0 + 3.0f, m->line_height - 2.0f), 6.0f,
-			rvn_color_fade(accent, 0.14f), 1.0f, rvn_color_fade(accent, 0.38f));
-		glyph_end = from;
-		if (from == row[i]->from && row[i]->icon != R_INVALID_ID && from < to) {
-			float w, size;
-			glyph_end = from + 1;
-			while (glyph_end < to && ((unsigned char)l->text[glyph_end] & 0xC0) == 0x80) glyph_end++;
-			w = rvn_ed_advance(m, l->text, from, glyph_end, 0.0f);
-			size = rvn_minf(m->line_height - 6.0f, rvn_maxf(w + 2.0f, m->size));
-			rvn_paint_image(painter, rvn_rect(x + x0 + (w - size) * 0.5f, y + (m->line_height - size) * 0.5f, size, size), row[i]->icon, whole,
-				rvn_icon_tint(row[i]->icon, R_FALSE, text, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
+		x1 = rvn_ed_advance(m, l->text, begin, to, 0.0f);
+		rvn_paint_box(painter, rvn_rect(x + x0 + 1.0f, y + 2.0f, x1 - x0 - 2.0f, height), height * 0.5f,
+			rvn_color_fade(accent, 0.16f), 1.0f, rvn_color_fade(accent, 0.42f));
+		if (starts) {
+			glyph_end = rvn_ed_chip_glyph_end(l->text, from, to);
+			if (row[i]->icon != R_INVALID_ID) {
+				rvn_paint_image(painter, rvn_rect(x + x0 + 6.0f, y + (m->line_height - icon) * 0.5f, icon, icon), row[i]->icon, whole,
+					rvn_icon_tint(row[i]->icon, R_FALSE, text, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
+			}
 		}
-		if (to > glyph_end) {
-			rvn_ed_paint_text(painter, m, l->text, glyph_end, to, x + rvn_ed_advance(m, l->text, begin, glyph_end, 0.0f), y, NULL, 0, text);
+		label = rvn_ed_advance(m, l->text, begin, glyph_end, 0.0f);
+		label_end = ends ? x1 - tail : x1;
+		if (to > glyph_end) rvn_ed_paint_text(painter, m, l->text, glyph_end, to, x + label, y, NULL, 0, text);
+		if (ends) {
+			/* the ×: quiet until the pointer is on it, then a round ground under it */
+			float cx = x + label_end + 5.0f + cross * 0.5f, cy = y + m->line_height * 0.5f, arm = cross * 0.32f;
+			int hover = ed->chip_hover == index[i];
+			if (hover) rvn_paint_box(painter, rvn_rect(cx - cross * 0.75f, cy - cross * 0.75f, cross * 1.5f, cross * 1.5f), cross * 0.75f,
+				rvn_color_fade(text, 0.14f), 0.0f, rvn_rgba(0.0f, 0.0f, 0.0f, 0.0f));
+			rvn_paint_line(painter, cx - arm, cy - arm, cx + arm, cy + arm, 1.4f, rvn_color_fade(text, hover ? 0.95f : 0.55f));
+			rvn_paint_line(painter, cx - arm, cy + arm, cx + arm, cy - arm, 1.4f, rvn_color_fade(text, hover ? 0.95f : 0.55f));
 		}
+		(void)lead;
 		pos = to;
 	}
 	if (end > pos) rvn_ed_paint_text(painter, m, l->text, pos, end, x + rvn_ed_advance(m, l->text, begin, pos, 0.0f), y, spans, span_count, text);
+}
+
+/* The chip whose × is at a point in the coordinates of the text, or -1. */
+static int rvn_ed_chip_close_at(const rvn_text_editor_t* ed, const rvn_ed_metrics_t* m, float tx, float ty) {
+	uint32_t i;
+	float cross = roundf(m->size * 0.62f), tail = rvn_ed_chip_tail(m);
+	for (i = 0; i < ed->chip_count; i++) {
+		const rvn_ed_chip_t* chip = &ed->chips[i];
+		int row, begin, end;
+		float top, right;
+		if (chip->line < 0 || chip->line >= (int)ed->line_count) continue;
+		row = rvn_ed_row_of(ed, chip->line, chip->to - 1);
+		rvn_ed_row_range(ed, chip->line, row, &begin, &end);
+		top = (float)(rvn_ed_first_row(ed, chip->line) + (uint32_t)row) * m->line_height;
+		if (ty < top || ty >= top + m->line_height) continue;
+		right = rvn_ed_advance(m, ed->lines[chip->line].text, begin, chip->to, 0.0f);
+		if (tx >= right - tail + 1.0f && tx <= right - tail + 9.0f + cross) return (int)i;
+	}
+	return -1;
 }
 
 static void rvn_text_editor_paint(rvn_widget_t* widget, RPainter* painter) {
@@ -5074,6 +5142,12 @@ static int rvn_text_editor_event(rvn_widget_t* widget, const REvent* event) {
 						if (widget->window) rvn_window_rearm_tooltip(widget->window);
 					}
 				}
+				if (ed->chip_count) {
+					int hover = rvn_ed_chip_close_at(ed, &m, event->local_x - m.area.x + ed->hbar.offset, event->local_y - m.area.y + ed->vbar.offset);
+					if (hover != ed->chip_hover) ed->chip_hover = hover;
+				} else {
+					ed->chip_hover = -1;
+				}
 				/* the scrollbars react to the pointer */
 				rvn_widget_invalidate_paint(widget);
 				return R_FALSE;
@@ -5082,6 +5156,29 @@ static int rvn_text_editor_event(rvn_widget_t* widget, const REvent* event) {
 
 			tx = event->local_x - m.area.x + ed->hbar.offset;
 			ty = event->local_y - m.area.y + ed->vbar.offset;
+			if (event->type == R_EVENT_MOUSE_DOWN && ed->chip_count && !ed->read_only) {
+				/* the × of a chip takes it out of the text, with the space after it */
+				int chip = rvn_ed_chip_close_at(ed, &m, tx, ty);
+				if (chip >= 0) {
+					rvn_ed_chip_t taken = ed->chips[chip];
+					int stop = taken.to;
+					if (stop < ed->lines[taken.line].length && ed->lines[taken.line].text[stop] == ' ') stop++;
+					rvn_ed_single(ed);
+					ed->anchor = rvn_ed_pos(taken.line, taken.from);
+					ed->caret = rvn_ed_pos(taken.line, stop);
+					ed->chip_hover = -1;
+					rvn_ed_break_typing(ed);
+					{
+						char nothing[1] = {0};
+						rvn_ed_run(ed, rvn_ed_each_insert, nothing, R_FALSE);
+					}
+					rvn_ed_break_typing(ed);
+					rvn_ed_caret_moved(ed, R_FALSE);
+					rvn_widget_focus(widget);
+					rvn_ed_notify(widget);
+					return R_TRUE;
+				}
+			}
 			pos = rvn_ed_point_pos(ed, &m, tx, ty);
 			if (event->type == R_EVENT_MOUSE_DOWN) {
 				int modifiers = (int)event->modifiers;
@@ -5178,6 +5275,7 @@ static void rvn_ed_set_text(rvn_text_editor_t* ed, const char* text) {
 static void rvn_text_editor_init(rvn_widget_t* widget) {
 	rvn_text_editor_t* ed = (rvn_text_editor_t*)widget;
 	ed->tab_size = 4;
+	ed->chip_hover = -1;
 	ed->font = R_INVALID_ID;
 	ed->completion_clear_of = R_INVALID_ID;
 	ed->goal_x = -1.0f;
@@ -5823,13 +5921,28 @@ void Rtext_editor_add_chip(Rid id, int line, int from_column, int to_column, Rid
 	chip->from = from_column;
 	chip->to = to_column;
 	chip->icon = icon;
+	/* the chip widens its line: measured and wrapped again */
+	ed->lines[line].width = -1.0f;
+	ed->lines[line].row_count = 0;
+	ed->rows_dirty = R_TRUE;
+	rvn_widget_invalidate_layout(widget);
 	rvn_widget_invalidate_paint(widget);
 }
 
 void Rtext_editor_clear_chips(Rid id) {
 	RVN_EDITOR_VOID(ed, id);
+	uint32_t i;
 	if (!ed->chip_count) return;
+	for (i = 0; i < ed->chip_count; i++) {
+		if (ed->chips[i].line >= 0 && ed->chips[i].line < (int)ed->line_count) {
+			ed->lines[ed->chips[i].line].width = -1.0f;
+			ed->lines[ed->chips[i].line].row_count = 0;
+		}
+	}
 	ed->chip_count = 0;
+	ed->chip_hover = -1;
+	ed->rows_dirty = R_TRUE;
+	rvn_widget_invalidate_layout(widget);
 	rvn_widget_invalidate_paint(widget);
 }
 
