@@ -358,6 +358,7 @@ static struct {
 	void (*Rwidget_set_opacity)(Rid, float);
 	void (*Rwidget_set_transition)(Rid, RTransition, float);
 	void (*Rwidget_play_transition)(Rid, RTransition, float);
+	void (*Rwidget_set_transition_origin)(Rid, float, float);
 	void (*Rwidget_set_clipping)(Rid, int);
 	void (*Rwidget_set_tooltip)(Rid, const char*);
 	const char* (*Rwidget_get_tooltip)(Rid);
@@ -2180,6 +2181,7 @@ static const struct {
 	{"Rwidget_set_opacity", offsetof(__typeof__(rn), Rwidget_set_opacity)},
 	{"Rwidget_set_transition", offsetof(__typeof__(rn), Rwidget_set_transition)},
 	{"Rwidget_play_transition", offsetof(__typeof__(rn), Rwidget_play_transition)},
+	{"Rwidget_set_transition_origin", offsetof(__typeof__(rn), Rwidget_set_transition_origin)},
 	{"Rwidget_set_clipping", offsetof(__typeof__(rn), Rwidget_set_clipping)},
 	{"Rwidget_set_tooltip", offsetof(__typeof__(rn), Rwidget_set_tooltip)},
 	{"Rwidget_get_tooltip", offsetof(__typeof__(rn), Rwidget_get_tooltip)},
@@ -11565,6 +11567,22 @@ static napi_value rn_w_Rwidget_play_transition(napi_env env, napi_callback_info 
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	if (!rn_get_float(env, argv[2], &a2)) return NULL;
 	rn.Rwidget_play_transition((Rid)a0, (RTransition)a1, (float)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rwidget_set_transition_origin(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	float a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	rn.Rwidget_set_transition_origin((Rid)a0, (float)a1, (float)a2);
 	return result_;
 }
 
@@ -36671,6 +36689,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rwidget_set_opacity", NULL, rn_w_Rwidget_set_opacity, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_transition", NULL, rn_w_Rwidget_set_transition, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_play_transition", NULL, rn_w_Rwidget_play_transition, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwidget_set_transition_origin", NULL, rn_w_Rwidget_set_transition_origin, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_clipping", NULL, rn_w_Rwidget_set_clipping, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_tooltip", NULL, rn_w_Rwidget_set_tooltip, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_get_tooltip", NULL, rn_w_Rwidget_get_tooltip, NULL, NULL, NULL, napi_enumerable, NULL},

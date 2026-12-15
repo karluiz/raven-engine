@@ -3642,6 +3642,13 @@ fn void Widget.set_transition(self, Transition transition, float delay_seconds) 
 <* Plays a transition once, now, whatever the widget was given with Rwidget_set_transition. *>
 fn void Widget.play_transition(self, Transition transition, float delay_seconds) @inline => c::r_widget_play_transition((c::Rid)self, (c::RTransition)transition, delay_seconds);
 
+<*
+ Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+ 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+ a larger size: a panel can open from the control that opened it.
+*>
+fn void Widget.set_transition_origin(self, float x, float y) @inline => c::r_widget_set_transition_origin((c::Rid)self, x, y);
+
 <* R_TRUE clips the descendants to the bounds of the widget. *>
 fn void Widget.set_clipping(self, bool clip) @inline => c::r_widget_set_clipping((c::Rid)self, (CInt)clip);
 

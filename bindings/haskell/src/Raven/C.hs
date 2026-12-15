@@ -6548,6 +6548,11 @@ foreign import ccall safe "Rwidget_set_transition" rwidget_set_transition :: Rid
 -- | Plays a transition once, now, whatever the widget was given with Rwidget_set_transition.
 foreign import ccall safe "Rwidget_play_transition" rwidget_play_transition :: Rid -> RTransition -> CFloat -> IO ()
 
+-- | Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+-- 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+-- a larger size: a panel can open from the control that opened it.
+foreign import ccall safe "Rwidget_set_transition_origin" rwidget_set_transition_origin :: Rid -> CFloat -> CFloat -> IO ()
+
 -- | R_TRUE clips the descendants to the bounds of the widget.
 foreign import ccall safe "Rwidget_set_clipping" rwidget_set_clipping :: Rid -> CInt -> IO ()
 

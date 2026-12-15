@@ -5908,6 +5908,13 @@ export function Rwidget_set_transition(widget: Rid, transition: RTransition, del
 /** Plays a transition once, now, whatever the widget was given with Rwidget_set_transition. */
 export function Rwidget_play_transition(widget: Rid, transition: RTransition, delay_seconds: number): void;
 
+/**
+ * Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+ * 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+ * a larger size: a panel can open from the control that opened it.
+ */
+export function Rwidget_set_transition_origin(widget: Rid, x: number, y: number): void;
+
 /** R_TRUE clips the descendants to the bounds of the widget. */
 export function Rwidget_set_clipping(widget: Rid, clip: number): void;
 

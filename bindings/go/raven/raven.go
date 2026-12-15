@@ -3201,6 +3201,13 @@ func WidgetPlayTransition(widget ID, transition RTransition, delay_seconds float
 	C.Rwidget_play_transition(C.Rid(widget), C.RTransition(transition), C.float(delay_seconds))
 }
 
+// WidgetSetTransitionOrigin: Where the widget's transitions come from, in fractions of its size (0,0 its top
+// left, 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from a larger
+// size: a panel can open from the control that opened it.
+func WidgetSetTransitionOrigin(widget ID, x float32, y float32) {
+	C.Rwidget_set_transition_origin(C.Rid(widget), C.float(x), C.float(y))
+}
+
 // WidgetSetClipping: R_TRUE clips the descendants to the bounds of the widget.
 func WidgetSetClipping(widget ID, clip int) {
 	C.Rwidget_set_clipping(C.Rid(widget), C.int(clip))

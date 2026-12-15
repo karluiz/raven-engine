@@ -13589,6 +13589,23 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rwidget_set_transition_origin$;
+
+    /**
+     * Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+     * 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+     * a larger size: a panel can open from the control that opened it.
+     */
+    public static void Rwidget_set_transition_origin(int widget, float x, float y) {
+        MethodHandle $h = Rwidget_set_transition_origin$;
+        if ($h == null) Rwidget_set_transition_origin$ = $h = find("Rwidget_set_transition_origin", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(widget, x, y);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rwidget_set_clipping$;
 
     /**

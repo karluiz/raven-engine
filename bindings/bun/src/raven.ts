@@ -482,6 +482,7 @@ const _symbols = {
 	Rwidget_set_opacity: { args: ["u32", "f32"], returns: "void" },
 	Rwidget_set_transition: { args: ["u32", "i32", "f32"], returns: "void" },
 	Rwidget_play_transition: { args: ["u32", "i32", "f32"], returns: "void" },
+	Rwidget_set_transition_origin: { args: ["u32", "f32", "f32"], returns: "void" },
 	Rwidget_set_clipping: { args: ["u32", "i32"], returns: "void" },
 	Rwidget_set_tooltip: { args: ["u32", "ptr"], returns: "void" },
 	Rwidget_get_tooltip: { args: ["u32"], returns: "cstring" },
@@ -11911,6 +11912,15 @@ export function Rwidget_set_transition(widget: Rid, transition: RTransition, del
 /** Plays a transition once, now, whatever the widget was given with Rwidget_set_transition. */
 export function Rwidget_play_transition(widget: Rid, transition: RTransition, delay_seconds: number): void {
 	_lib.Rwidget_play_transition(widget, transition, delay_seconds);
+}
+
+/**
+ * Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+ * 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+ * a larger size: a panel can open from the control that opened it.
+ */
+export function Rwidget_set_transition_origin(widget: Rid, x: number, y: number): void {
+	_lib.Rwidget_set_transition_origin(widget, x, y);
 }
 
 /** R_TRUE clips the descendants to the bounds of the widget. */

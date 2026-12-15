@@ -7008,6 +7008,17 @@ def Rwidget_play_transition(widget, transition, delay_seconds):
     _lib.Rwidget_play_transition(widget, int(transition), delay_seconds)
 
 
+_lib.Rwidget_set_transition_origin.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float]
+_lib.Rwidget_set_transition_origin.restype = None
+
+
+def Rwidget_set_transition_origin(widget, x, y):
+    """Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+    1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+    a larger size: a panel can open from the control that opened it."""
+    _lib.Rwidget_set_transition_origin(widget, x, y)
+
+
 _lib.Rwidget_set_clipping.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rwidget_set_clipping.restype = None
 

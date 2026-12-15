@@ -102,6 +102,9 @@ typedef struct rvn_fx_t {
 	float delay;
 	/** 0 = where the transition starts, 1 = in place. */
 	RSpring progress;
+	/** Where the transition comes from, in fractions of the widget (Rwidget_set_transition_origin). */
+	int has_origin;
+	float origin_x, origin_y;
 } rvn_fx_t;
 
 /**

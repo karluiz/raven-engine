@@ -3734,6 +3734,10 @@ extern "C" {
     pub fn Rwidget_set_transition(widget: Rid, transition: RTransition, delay_seconds: f32);
     /// Plays a transition once, now, whatever the widget was given with Rwidget_set_transition.
     pub fn Rwidget_play_transition(widget: Rid, transition: RTransition, delay_seconds: f32);
+    /// Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+    /// 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+    /// a larger size: a panel can open from the control that opened it.
+    pub fn Rwidget_set_transition_origin(widget: Rid, x: f32, y: f32);
     /// R_TRUE clips the descendants to the bounds of the widget.
     pub fn Rwidget_set_clipping(widget: Rid, clip: c_int);
     /// Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise

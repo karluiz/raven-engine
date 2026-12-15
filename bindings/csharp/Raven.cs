@@ -7068,6 +7068,14 @@ namespace Raven
         public static extern void Rwidget_play_transition(uint widget, RTransition transition, float delay_seconds);
 
         /// <summary>
+        /// Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+        /// 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+        /// a larger size: a panel can open from the control that opened it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_transition_origin(uint widget, float x, float y);
+
+        /// <summary>
         /// R_TRUE clips the descendants to the bounds of the widget.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

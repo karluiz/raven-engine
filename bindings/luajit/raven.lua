@@ -1881,6 +1881,7 @@ void Rwidget_set_hit_testable(Rid widget, int hit_testable);
 void Rwidget_set_opacity(Rid widget, float opacity);
 void Rwidget_set_transition(Rid widget, RTransition transition, float delay_seconds);
 void Rwidget_play_transition(Rid widget, RTransition transition, float delay_seconds);
+void Rwidget_set_transition_origin(Rid widget, float x, float y);
 void Rwidget_set_clipping(Rid widget, int clip);
 void Rwidget_set_tooltip(Rid widget, const char* text);
 const char* Rwidget_get_tooltip(Rid widget);

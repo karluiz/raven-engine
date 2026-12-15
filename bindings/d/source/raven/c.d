@@ -4038,6 +4038,10 @@ void Rwidget_set_opacity(Rid widget, float opacity);
 void Rwidget_set_transition(Rid widget, RTransition transition, float delay_seconds);
 /// Plays a transition once, now, whatever the widget was given with Rwidget_set_transition.
 void Rwidget_play_transition(Rid widget, RTransition transition, float delay_seconds);
+/// Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+/// 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+/// a larger size: a panel can open from the control that opened it.
+void Rwidget_set_transition_origin(Rid widget, float x, float y);
 /// R_TRUE clips the descendants to the bounds of the widget.
 void Rwidget_set_clipping(Rid widget, int clip);
 /// Text shown when the cursor rests on the widget. NULL removes it. A label, which otherwise

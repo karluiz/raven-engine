@@ -404,6 +404,7 @@ typedef struct rl_table {
 	void (*Rwidget_set_opacity)(Rid, float);
 	void (*Rwidget_set_transition)(Rid, RTransition, float);
 	void (*Rwidget_play_transition)(Rid, RTransition, float);
+	void (*Rwidget_set_transition_origin)(Rid, float, float);
 	void (*Rwidget_set_clipping)(Rid, int);
 	void (*Rwidget_set_tooltip)(Rid, const char*);
 	const char* (*Rwidget_get_tooltip)(Rid);
@@ -2228,6 +2229,7 @@ static const struct {
 	{"Rwidget_set_opacity", offsetof(rl_table, Rwidget_set_opacity)},
 	{"Rwidget_set_transition", offsetof(rl_table, Rwidget_set_transition)},
 	{"Rwidget_play_transition", offsetof(rl_table, Rwidget_play_transition)},
+	{"Rwidget_set_transition_origin", offsetof(rl_table, Rwidget_set_transition_origin)},
 	{"Rwidget_set_clipping", offsetof(rl_table, Rwidget_set_clipping)},
 	{"Rwidget_set_tooltip", offsetof(rl_table, Rwidget_set_tooltip)},
 	{"Rwidget_get_tooltip", offsetof(rl_table, Rwidget_get_tooltip)},
@@ -14566,6 +14568,20 @@ static int rl_w_Rwidget_play_transition(lua_State* L) {
 	a1 = rl_enum(L, 2, NULL);
 	a2 = (float)rl_number(L, 3, NULL);
 	RL(Rwidget_play_transition)((Rid)a0, (RTransition)a1, (float)a2);
+	return results_;
+}
+
+static int rl_w_Rwidget_set_transition_origin(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	RL(Rwidget_set_transition_origin)((Rid)a0, (float)a1, (float)a2);
 	return results_;
 }
 
@@ -37563,6 +37579,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rwidget_set_opacity", rl_w_Rwidget_set_opacity},
 	{"Rwidget_set_transition", rl_w_Rwidget_set_transition},
 	{"Rwidget_play_transition", rl_w_Rwidget_play_transition},
+	{"Rwidget_set_transition_origin", rl_w_Rwidget_set_transition_origin},
 	{"Rwidget_set_clipping", rl_w_Rwidget_set_clipping},
 	{"Rwidget_set_tooltip", rl_w_Rwidget_set_tooltip},
 	{"Rwidget_get_tooltip", rl_w_Rwidget_get_tooltip},

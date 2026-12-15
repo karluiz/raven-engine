@@ -3721,6 +3721,10 @@ proc Rwidget_set_transition*(widget: Rid, transition: RTransition, delay_seconds
   ## items of a group to make them arrive one after the other.
 proc Rwidget_play_transition*(widget: Rid, transition: RTransition, delay_seconds: cfloat) {.rapi.}
   ## Plays a transition once, now, whatever the widget was given with Rwidget_set_transition.
+proc Rwidget_set_transition_origin*(widget: Rid, x: cfloat, y: cfloat) {.rapi.}
+  ## Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+  ## 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+  ## a larger size: a panel can open from the control that opened it.
 proc Rwidget_set_clipping*(widget: Rid, clip: cint) {.rapi.}
   ## R_TRUE clips the descendants to the bounds of the widget.
 proc Rwidget_set_tooltip*(widget: Rid, text: cstring) {.rapi.}

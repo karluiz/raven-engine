@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1306 of the 1816 functions of the C API are here, 32 are written by hand (the other files of this
+// 1307 of the 1817 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 478 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -1826,6 +1826,13 @@ widget_set_transition :: proc(widget: Widget, transition: Transition, delay_seco
 // Plays a transition once, now, whatever the widget was given with Rwidget_set_transition.
 widget_play_transition :: proc(widget: Widget, transition: Transition, delay_seconds: f32) {
 	raw.Rwidget_play_transition(raw.Rid(widget), raw.RTransition(transition), delay_seconds)
+}
+
+// Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+// 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+// a larger size: a panel can open from the control that opened it.
+widget_set_transition_origin :: proc(widget: Widget, x: f32, y: f32) {
+	raw.Rwidget_set_transition_origin(raw.Rid(widget), x, y)
 }
 
 // R_TRUE clips the descendants to the bounds of the widget.

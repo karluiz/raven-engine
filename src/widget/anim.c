@@ -252,7 +252,14 @@ int rvn_transition_begin(rvn_widget_t* widget, RPainter* painter, rvn_transition
 			state->sx = state->sy = 0.55f + 0.45f * t;
 			break;
 		case R_TRANSITION_ZOOM:
-			state->sx = state->sy = 1.0f + 0.22f * away;
+			if (fx->has_origin) {
+				/* from a point: it grows out of it */
+				state->sx = state->sy = 1.0f - 0.65f * away;
+				state->pivot_x = fx->origin_x - 0.5f;
+				state->pivot_y = fx->origin_y - 0.5f;
+			} else {
+				state->sx = state->sy = 1.0f + 0.22f * away;
+			}
 			break;
 		case R_TRANSITION_FLY_UP:
 			state->dy = 56.0f * away;
@@ -312,6 +319,16 @@ void Rwidget_set_transition(Rid id, RTransition transition, float delay_seconds)
 	RVN_WIDGET_VOID(widget, id, 0);
 	if (!rvn_transition_valid(transition, __func__)) return;
 	rvn_widget_set_appear(widget, &transition, &delay_seconds);
+}
+
+void Rwidget_set_transition_origin(Rid id, float x, float y) {
+	RVN_WIDGET_VOID(widget, id, 0);
+	{
+		rvn_fx_t* fx = rvn_widget_fx(widget);
+		fx->has_origin = R_TRUE;
+		fx->origin_x = rvn_clampf(x, 0.0f, 1.0f);
+		fx->origin_y = rvn_clampf(y, 0.0f, 1.0f);
+	}
 }
 
 void Rwidget_play_transition(Rid id, RTransition transition, float delay_seconds) {

@@ -342,6 +342,12 @@ extern "C" {
 	RAVEN_API void Rwidget_set_transition(Rid widget, RTransition transition, float delay_seconds);
 	/** @brief Plays a transition once, now, whatever the widget was given with Rwidget_set_transition. */
 	RAVEN_API void Rwidget_play_transition(Rid widget, RTransition transition, float delay_seconds);
+	/**
+	 * @brief Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+	 * 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+	 * a larger size: a panel can open from the control that opened it.
+	 */
+	RAVEN_API void Rwidget_set_transition_origin(Rid widget, float x, float y);
 
 	/** @brief R_TRUE clips the descendants to the bounds of the widget. */
 	RAVEN_API void Rwidget_set_clipping(Rid widget, int clip);

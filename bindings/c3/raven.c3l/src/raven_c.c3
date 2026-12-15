@@ -4734,6 +4734,13 @@ extern fn void r_widget_set_transition(Rid widget, RTransition transition, float
 <* Plays a transition once, now, whatever the widget was given with Rwidget_set_transition. *>
 extern fn void r_widget_play_transition(Rid widget, RTransition transition, float delay_seconds) @cname("Rwidget_play_transition");
 
+<*
+ Where the widget's transitions come from, in fractions of its size (0,0 its top left,
+ 1,1 its bottom right). With an origin, Zoom grows out of that point instead of settling from
+ a larger size: a panel can open from the control that opened it.
+*>
+extern fn void r_widget_set_transition_origin(Rid widget, float x, float y) @cname("Rwidget_set_transition_origin");
+
 <* R_TRUE clips the descendants to the bounds of the widget. *>
 extern fn void r_widget_set_clipping(Rid widget, CInt clip) @cname("Rwidget_set_clipping");
 
