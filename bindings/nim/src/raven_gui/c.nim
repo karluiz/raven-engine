@@ -348,6 +348,10 @@ type
     ## Without a callback, a link written [Save](action:file.save) fires the
     ## action "file.save" (Raction_bind), and http, https and mailto links
     ## open in the browser or the mail program of the user (Ropen_url).
+  RLabelCodeIconCallback* = proc (label: Rid, language: cstring, user_data: pointer): Rid {.cdecl.}
+    ## Opens each Markdown code block with a header band: the language's icon and name, the
+    ## file its fence names (\`\`\`cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+    ## `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
   RButtonClickedCallback* = proc (button: Rid, user_data: pointer) {.cdecl.}
   RCheckboxChangedCallback* = proc (checkbox: Rid, checked: cint, user_data: pointer) {.cdecl.}
   RSliderChangedCallback* = proc (slider: Rid, value: cfloat, user_data: pointer) {.cdecl.}
@@ -4006,6 +4010,7 @@ proc Rlabel_set_code_copy*(label: Rid, enabled: cint) {.rapi.}
   ## a moment. Inline code is copied by a click too: outlined under the
   ## pointer, it copies its whole span and "Copied" shows over it. Default
   ## R_FALSE.
+proc Rlabel_set_code_header*(label: Rid, enabled: cint, icon: RLabelCodeIconCallback, user_data: pointer) {.rapi.}
 proc Rlabel_set_selectable*(label: Rid, selectable: cint) {.rapi.}
 proc Rlabel_get_selectable*(label: Rid): cint {.rapi.}
 proc Rlabel_get_selected_text*(label: Rid): cstring {.rapi.}

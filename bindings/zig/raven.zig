@@ -1706,6 +1706,10 @@ pub const RExpanderChangedCallback = ?*const fn (expander: Rid, expanded: c_int,
 /// action "file.save" (Raction_bind), and http, https and mailto links
 /// open in the browser or the mail program of the user (Ropen_url).
 pub const RLabelLinkCallback = ?*const fn (label: Rid, url: ?[*:0]const u8, user_data: ?*anyopaque) callconv(.c) void;
+/// Opens each Markdown code block with a header band: the language's icon and name, the
+/// file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+/// `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+pub const RLabelCodeIconCallback = ?*const fn (label: Rid, language: ?[*:0]const u8, user_data: ?*anyopaque) callconv(.c) Rid;
 pub const RButtonClickedCallback = ?*const fn (button: Rid, user_data: ?*anyopaque) callconv(.c) void;
 pub const RCheckboxChangedCallback = ?*const fn (checkbox: Rid, checked: c_int, user_data: ?*anyopaque) callconv(.c) void;
 pub const RSliderChangedCallback = ?*const fn (slider: Rid, value: f32, user_data: ?*anyopaque) callconv(.c) void;
@@ -3964,6 +3968,7 @@ pub extern fn Rlabel_get_plain_text(label: Rid) ?[*:0]const u8;
 /// pointer, it copies its whole span and "Copied" shows over it. Default
 /// R_FALSE.
 pub extern fn Rlabel_set_code_copy(label: Rid, enabled: c_int) void;
+pub extern fn Rlabel_set_code_header(label: Rid, enabled: c_int, icon: RLabelCodeIconCallback, user_data: ?*anyopaque) void;
 pub extern fn Rlabel_set_selectable(label: Rid, selectable: c_int) void;
 pub extern fn Rlabel_get_selectable(label: Rid) c_int;
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.

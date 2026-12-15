@@ -1857,6 +1857,12 @@ alias RExpanderChangedCallback = fn void(Rid expander, CInt expanded, void* user
  open in the browser or the mail program of the user (Ropen_url).
 *>
 alias RLabelLinkCallback = fn void(Rid label, char* url, void* user_data);
+<*
+ Opens each Markdown code block with a header band: the language's icon and name, the
+ file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+ `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+*>
+alias RLabelCodeIconCallback = fn Rid(Rid label, char* language, void* user_data);
 alias RButtonClickedCallback = fn void(Rid button, void* user_data);
 alias RCheckboxChangedCallback = fn void(Rid checkbox, CInt checked, void* user_data);
 alias RSliderChangedCallback = fn void(Rid slider, float value, void* user_data);
@@ -5193,6 +5199,8 @@ extern fn char* r_label_get_plain_text(Rid label) @cname("Rlabel_get_plain_text"
  R_FALSE.
 *>
 extern fn void r_label_set_code_copy(Rid label, CInt enabled) @cname("Rlabel_set_code_copy");
+
+extern fn void r_label_set_code_header(Rid label, CInt enabled, RLabelCodeIconCallback icon, void* user_data) @cname("Rlabel_set_code_header");
 
 extern fn void r_label_set_selectable(Rid label, CInt selectable) @cname("Rlabel_set_selectable");
 

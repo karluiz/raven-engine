@@ -64,6 +64,8 @@ typedef struct rvn_md_block_t {
 	/** Code: its lines, in rvn_md_t::text, and the name of its language (0 length = none). */
 	uint32_t code_start, code_length;
 	uint32_t language_start, language_length;
+	/** The file the fence names after its language (```cpp src/app.cpp), 0 length = none. */
+	uint32_t file_start, file_length;
 	/** Table: its cells, row after row, in rvn_md_t::cells; the first row is the header. */
 	uint32_t first_cell;
 	uint16_t columns;
@@ -133,6 +135,9 @@ typedef struct rvn_md_box_t {
 	Rid texture;
 	/** Code: its lines in rvn_md_t::text. */
 	uint32_t start, length;
+	/** Code with a header (rvn_md_set_code_header): the band's height, and the block it shows. */
+	float header;
+	uint32_t block;
 } rvn_md_box_t;
 
 struct rvn_md_t {
@@ -152,6 +157,8 @@ struct rvn_md_t {
 	uint32_t diagram_count, diagram_cap;
 	/** The ```mermaid blocks are drawn as diagrams (Rlabel_set_mermaid). */
 	int mermaid;
+	/** Code blocks open with a header band for the language, the file and Copy (Rlabel_set_code_header). */
+	int code_header;
 
 	/* layout */
 	rvn_md_run_t* runs;
@@ -909,6 +916,24 @@ rvn_md_t* rvn_md_parse(const char* source) {
 				code->language_length = (uint32_t)(info_end - info);
 				rvn_text_append(&md->text, info, (size_t)(info_end - info));
 				rvn_text_append(&md->text, "\n", 1);
+				{
+					/* a second word with a dot or a slash names the file: ```cpp src/app.cpp */
+					const char* file = info_end;
+					const char* file_end;
+					int named = R_FALSE;
+					while (file < line_end && (*file == ' ' || *file == '\t')) file++;
+					file_end = file;
+					while (file_end < line_end && !rvn_md_is_space(*file_end)) {
+						if (*file_end == '.' || *file_end == '/') named = R_TRUE;
+						file_end++;
+					}
+					if (named && file_end > file && *file != '{') {
+						code->file_start = (uint32_t)md->text.length;
+						code->file_length = (uint32_t)(file_end - file);
+						rvn_text_append(&md->text, file, (size_t)(file_end - file));
+						rvn_text_append(&md->text, "\n", 1);
+					}
+				}
 				code->code_start = (uint32_t)md->text.length;
 				in_code = R_TRUE;
 				fence_mark = q[0];
@@ -1120,6 +1145,33 @@ rvn_md_t* rvn_md_parse(const char* source) {
 		}
 	}
 	return md;
+}
+
+void rvn_md_set_code_header(rvn_md_t* md, int enabled) {
+	if (!md || md->code_header == !!enabled) return;
+	md->code_header = !!enabled;
+	md->laid = R_FALSE;
+}
+
+int rvn_md_code_header(const rvn_md_t* md, int code, float* height, const char** language, int* language_length,
+	const char** file, int* file_length) {
+	uint32_t i;
+	int index = 0;
+	for (i = 0; i < md->box_count; i++) {
+		const rvn_md_box_t* box = &md->boxes[i];
+		const rvn_md_block_t* block;
+		if (box->kind != RVN_MD_BOX_CODE) continue;
+		if (index++ != code) continue;
+		if (box->header <= 0.0f || box->block >= md->block_count) return R_FALSE;
+		block = &md->blocks[box->block];
+		*height = box->header;
+		*language = md->text.data + block->language_start;
+		*language_length = (int)block->language_length;
+		*file = md->text.data + block->file_start;
+		*file_length = (int)block->file_length;
+		return R_TRUE;
+	}
+	return R_FALSE;
 }
 
 void rvn_md_set_mermaid(rvn_md_t* md, int enabled) {
@@ -1366,6 +1418,13 @@ static float rvn_md_code_block(rvn_md_layout_t* layout, const rvn_md_block_t* bl
 		language = rvn_language_find(name);
 	}
 	rvn_md_add_box(md, RVN_MD_BOX_CODE, x0, y, 0.0f, 0.0f);
+	md->boxes[box_index].block = (uint32_t)(block - md->blocks);
+	md->boxes[box_index].header = 0.0f;
+	if (md->code_header) {
+		/* the band: as tall as two lines of the label's text, the code below it */
+		md->boxes[box_index].header = ceilf(layout->size * 2.1f);
+		y += md->boxes[box_index].header;
+	}
 	y += pad_y;
 	for (;;) {
 		uint32_t line_end = at;
@@ -1679,6 +1738,12 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 		switch (box->kind) {
 			case RVN_MD_BOX_CODE:
 				rvn_paint_box(painter, rect, 7.0f, code, 1.0f, rvn_color_fade(line, 0.6f));
+				/* the header band: a shade apart from the code, a line under it */
+				if (box->header > 0.0f) {
+					rvn_paint_box(painter, rvn_rect(rect.x + 1.0f, rect.y + 1.0f, rect.w - 2.0f, box->header - 1.0f), 6.0f,
+						rvn_color_fade(line, 0.16f), 0.0f, 0);
+					rvn_paint_rect(painter, rvn_rect(rect.x, rect.y + box->header, rect.w, 1.0f), rvn_color_fade(line, 0.6f));
+				}
 				break;
 			case RVN_MD_BOX_INLINE_CODE:
 				rvn_paint_box(painter, rect, 4.0f, code, 0.0f, 0);

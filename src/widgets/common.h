@@ -435,6 +435,12 @@ const char* rvn_md_link(const rvn_md_t* md, int link);
 int rvn_md_link_count(const rvn_md_t* md);
 /** The text without its marks, appended to `out`. */
 void rvn_md_plain_text(const rvn_md_t* md, rvn_text_t* out);
+/** Gives code blocks a header band (laid out again). */
+void rvn_md_set_code_header(rvn_md_t* md, int enabled);
+/** A code block's header: the band's height, its language and the file its fence names (0 lengths when none).
+ *  R_FALSE when the block has no header. */
+int rvn_md_code_header(const rvn_md_t* md, int code, float* height, const char** language, int* language_length,
+	const char** file, int* file_length);
 /** Draws the ```mermaid blocks as diagrams (on after parsing) or as code. */
 void rvn_md_set_mermaid(rvn_md_t* md, int enabled);
 /** How many diagrams the last layout placed. */

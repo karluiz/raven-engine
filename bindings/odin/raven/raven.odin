@@ -1716,6 +1716,10 @@ RExpanderChangedCallback :: #type proc "c" (expander: Rid, expanded: i32, user_d
 // action "file.save" (Raction_bind), and http, https and mailto links
 // open in the browser or the mail program of the user (Ropen_url).
 RLabelLinkCallback :: #type proc "c" (label: Rid, url: cstring, user_data: rawptr)
+// Opens each Markdown code block with a header band: the language's icon and name, the
+// file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+// `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+RLabelCodeIconCallback :: #type proc "c" (label: Rid, language: cstring, user_data: rawptr) -> Rid
 RButtonClickedCallback :: #type proc "c" (button: Rid, user_data: rawptr)
 RCheckboxChangedCallback :: #type proc "c" (checkbox: Rid, checked: i32, user_data: rawptr)
 RSliderChangedCallback :: #type proc "c" (slider: Rid, value: f32, user_data: rawptr)
@@ -3976,6 +3980,7 @@ foreign lib {
 	// pointer, it copies its whole span and "Copied" shows over it. Default
 	// R_FALSE.
 	Rlabel_set_code_copy :: proc(label: Rid, enabled: i32) ---
+	Rlabel_set_code_header :: proc(label: Rid, enabled: i32, icon: RLabelCodeIconCallback, user_data: rawptr) ---
 	Rlabel_set_selectable :: proc(label: Rid, selectable: i32) ---
 	Rlabel_get_selectable :: proc(label: Rid) -> i32 ---
 	// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.

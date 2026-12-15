@@ -53,6 +53,11 @@ typedef struct rvn_label_t {
 	/* Copy on code blocks (Rlabel_set_code_copy): the block under the pointer, the one whose
 	 * button went down, the one that says Copied, and the timer that ends it; -1 = none. */
 	int code_copy;
+	/* Code blocks open with a header band: the language's icon (from the callback) and name, the
+	 * file their fence names, and Copy, always there (Rlabel_set_code_header). */
+	int code_header;
+	RLabelCodeIconCallback code_icon;
+	void* code_icon_user;
 	int hot_code, pressed_code, copied_code;
 	/* the same for inline code: its box (an index among the layout's boxes) */
 	int hot_inline, pressed_inline, copied_inline;
@@ -131,6 +136,7 @@ static rvn_md_t* rvn_label_md(rvn_label_t* label) {
 	if (!label->md) {
 		label->md = rvn_md_parse(label->text);
 		rvn_md_set_mermaid(label->md, !label->no_mermaid);
+		rvn_md_set_code_header(label->md, label->code_header);
 		/* a label does not take the mouse, unless it has links to click (or its text can be selected) */
 		rvn_label_update_hit(label);
 	}
@@ -409,6 +415,16 @@ static int rvn_label_code_button(const rvn_label_t* label, int code, rvn_rect_t*
 	height = ceilf(size * 1.9f);
 	width = ceilf(rvn_text_width(font, size, *word, -1) + size * 1.6f + (code == label->copied_code ? size * 1.2f : 0.0f));
 	*rect = rvn_rect(rvn_label_md_x(label) + x + w - width - 6.0f, y + 6.0f, width, height);
+	{
+		/* with a header, Copy sits in its band, centered on it */
+		float band;
+		const char *language, *file;
+		int language_length, file_length;
+		if (rvn_md_code_header(label->md, code, &band, &language, &language_length, &file, &file_length)) {
+			height = rvn_minf(height, band - 6.0f);
+			*rect = rvn_rect(rvn_label_md_x(label) + x + w - width - 5.0f, y + floorf((band - height) * 0.5f), width, height);
+		}
+	}
 	return R_TRUE;
 }
 
@@ -425,6 +441,46 @@ static void rvn_label_paint_code_button(rvn_label_t* label, RPainter* painter, i
 	rvn_paint_box(painter, rect, 6.0f, rvn_widget_color(widget, R_COLOR_CONTROL), 1.0f, rvn_color_fade(rvn_widget_color(widget, R_COLOR_SEPARATOR), 0.6f));
 	if (copied) rvn_paint_icon(painter, RVN_ICON_CHECK, rect.x + size * 0.8f + size * 0.45f, rect.y + rect.h * 0.5f, size * 0.85f, ink);
 	rvn_paint_text_in(painter, label->font, size, rvn_rect(rect.x + (copied ? size * 1.2f : 0.0f), rect.y, rect.w - (copied ? size * 1.2f : 0.0f), rect.h), 0.5f, word, -1, ink);
+}
+
+/* A code block's header band: the language's icon and name, then the file, quieter. */
+static void rvn_label_paint_code_header(rvn_label_t* label, RPainter* painter, int code) {
+	rvn_widget_t* widget = &label->base;
+	float x, y, w, h, band, size, pen, icon;
+	const char *text, *language, *file;
+	int length, language_length, file_length;
+	char name[40];
+	rvn_color_t ink = rvn_color_fade(rvn_widget_text_color(widget, painter), 0.72f);
+	if (!rvn_md_code_box(label->md, code, &x, &y, &w, &h, &text, &length)) return;
+	if (!rvn_md_code_header(label->md, code, &band, &language, &language_length, &file, &file_length)) return;
+	x += rvn_label_md_x(label);
+	size = floorf(rvn_widget_font_size(widget, label->size) * 0.82f);
+	icon = floorf(band * 0.5f);
+	pen = x + floorf(size * 0.9f);
+	if (language_length > 0 && language_length < (int)sizeof(name)) {
+		memcpy(name, language, (size_t)language_length);
+		name[language_length] = '\0';
+	} else {
+		strcpy(name, "text");
+	}
+	if (label->code_icon) {
+		Rid texture = label->code_icon(widget->id, name, label->code_icon_user);
+		if (texture != R_INVALID_ID) {
+			rvn_paint_image(painter, rvn_rect(pen, y + floorf((band - icon) * 0.5f), icon, icon), texture, NULL, rvn_hex(0xFFFFFF, 255), 0.0f);
+			pen += icon + floorf(size * 0.6f);
+		}
+	}
+	{
+		rvn_font_t* font = rvn_font_resolve(label->font);
+		float word = font ? rvn_text_width(font, size, name, -1) : 0.0f;
+		rvn_paint_text_in(painter, label->font, size, rvn_rect(pen, y, word + 2.0f, band), 0.0f, name, -1, ink);
+		pen += word + floorf(size * 0.8f);
+		if (file_length > 0 && font) {
+			Rid mono = Rfont_get_monospace();
+			rvn_paint_text_in(painter, mono != R_INVALID_ID ? mono : label->font, size, rvn_rect(pen, y, rvn_maxf(0.0f, x + w - pen - size * 6.0f), band), 0.0f,
+				file, file_length, rvn_color_fade(ink, 0.8f));
+		}
+	}
 }
 
 /* Inline code under the pointer is outlined (a click copies it); once copied, "Copied" floats above it. */
@@ -489,7 +545,16 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 		rvn_md_paint(label->md, widget, painter, ox, 0.0f, color,
 			painter->enabled ? label->hot_link : -1);
-		if (label->code_copy && painter->enabled) {
+		if (label->code_header) {
+			/* every band names its code and holds its Copy */
+			float x, y, w, h;
+			const char* text;
+			int length, code;
+			for (code = 0; rvn_md_code_box(label->md, code, &x, &y, &w, &h, &text, &length); code++) {
+				rvn_label_paint_code_header(label, painter, code);
+				if (label->code_copy && painter->enabled) rvn_label_paint_code_button(label, painter, code);
+			}
+		} else if (label->code_copy && painter->enabled) {
 			if (label->copied_code >= 0) rvn_label_paint_code_button(label, painter, label->copied_code);
 			if (label->hot_code >= 0 && label->hot_code != label->copied_code) rvn_label_paint_code_button(label, painter, label->hot_code);
 		}
@@ -1016,6 +1081,19 @@ int Rlabel_get_mermaid(Rid id) {
 int rvn_label_diagram_count(rvn_widget_t* widget) {
 	rvn_label_t* label = (rvn_label_t*)widget;
 	return label->markdown && label->md ? rvn_md_diagram_count(label->md) : 0;
+}
+
+void Rlabel_set_code_header(Rid id, int enabled, RLabelCodeIconCallback icon, void* user_data) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
+	{
+		rvn_label_t* label = (rvn_label_t*)widget;
+		label->code_icon = icon;
+		label->code_icon_user = user_data;
+		if (label->code_header == (enabled != 0)) return;
+		label->code_header = enabled != 0;
+		if (label->md) rvn_md_set_code_header(label->md, label->code_header);
+		rvn_widget_invalidate_layout(widget);
+	}
 }
 
 void Rlabel_set_link_callback(Rid id, RLabelLinkCallback callback, void* user_data) {

@@ -3903,6 +3903,13 @@ export type RExpanderChangedCallback = (expander: Rid, expanded: number, user_da
  */
 export type RLabelLinkCallback = (label: Rid, url: string | null, user_data: Pointer | null) => void;
 
+/**
+ * Opens each Markdown code block with a header band: the language's icon and name, the
+ * file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+ * `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+ */
+export type RLabelCodeIconCallback = (label: Rid, language: string | null, user_data: Pointer | null) => Rid;
+
 export type RButtonClickedCallback = (button: Rid, user_data: Pointer | null) => void;
 
 export type RCheckboxChangedCallback = (checkbox: Rid, checked: number, user_data: Pointer | null) => void;
@@ -6369,6 +6376,8 @@ export function Rlabel_get_plain_text(label: Rid): string | null;
  * R_FALSE.
  */
 export function Rlabel_set_code_copy(label: Rid, enabled: number): void;
+
+export function Rlabel_set_code_header(label: Rid, enabled: number, icon: RLabelCodeIconCallback | PointerLike | null, user_data?: RPointer): void;
 
 export function Rlabel_set_selectable(label: Rid, selectable: number): void;
 

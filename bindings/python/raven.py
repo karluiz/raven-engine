@@ -2859,6 +2859,14 @@ def _adapt_RLabelLinkCallback(function):
         function(label, _r(url), user_data)
     return call
 
+RLabelCodeIconCallback = ctypes.CFUNCTYPE(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_void_p)
+
+
+def _adapt_RLabelCodeIconCallback(function):
+    def call(label, language, user_data):
+        return function(label, _r(language), user_data) or 0
+    return call
+
 RButtonClickedCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_void_p)
 
 
@@ -8143,6 +8151,14 @@ def Rlabel_set_code_copy(label, enabled):
     pointer, it copies its whole span and "Copied" shows over it. Default
     R_FALSE."""
     _lib.Rlabel_set_code_copy(label, enabled)
+
+
+_lib.Rlabel_set_code_header.argtypes = [ctypes.c_uint32, ctypes.c_int, RLabelCodeIconCallback, ctypes.c_void_p]
+_lib.Rlabel_set_code_header.restype = None
+
+
+def Rlabel_set_code_header(label, enabled, icon, user_data=None):
+    _lib.Rlabel_set_code_header(label, enabled, _callback(RLabelCodeIconCallback, _adapt_RLabelCodeIconCallback, icon), user_data)
 
 
 _lib.Rlabel_set_selectable.argtypes = [ctypes.c_uint32, ctypes.c_int]

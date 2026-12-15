@@ -363,6 +363,13 @@ extern "C" {
 	 * R_FALSE.
 	 */
 	RAVEN_API void Rlabel_set_code_copy(Rid label, int enabled);
+	/**
+	 * @brief Opens each Markdown code block with a header band: the language's icon and name, the
+	 * file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+	 * `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+	 */
+	typedef Rid (*RLabelCodeIconCallback)(Rid label, const char* language, void* user_data);
+	RAVEN_API void Rlabel_set_code_header(Rid label, int enabled, RLabelCodeIconCallback icon, void* user_data);
 	RAVEN_API void Rlabel_set_selectable(Rid label, int selectable);
 	RAVEN_API int Rlabel_get_selectable(Rid label);
 	/** @brief The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call. */

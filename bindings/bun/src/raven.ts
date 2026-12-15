@@ -602,6 +602,7 @@ const _symbols = {
 	Rlabel_set_link_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rlabel_get_plain_text: { args: ["u32"], returns: "cstring" },
 	Rlabel_set_code_copy: { args: ["u32", "i32"], returns: "void" },
+	Rlabel_set_code_header: { args: ["u32", "i32", "ptr", "ptr"], returns: "void" },
 	Rlabel_set_selectable: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_get_selectable: { args: ["u32"], returns: "i32" },
 	Rlabel_get_selected_text: { args: ["u32"], returns: "cstring" },
@@ -7940,6 +7941,27 @@ function _adapt_RLabelLinkCallback(function_: RLabelLinkCallback | Pointer | nul
 	}, { args: ["u32", "ptr", "ptr"], returns: "void", threadsafe }));
 }
 
+/**
+ * Opens each Markdown code block with a header band: the language's icon and name, the
+ * file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+ * `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+ */
+export type RLabelCodeIconCallback = (label: Rid, language: string | null, user_data: Pointer | null) => Rid;
+
+function _adapt_RLabelCodeIconCallback(function_: RLabelCodeIconCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((label: number, language: Pointer | null, user_data: Pointer | null): number => {
+		try {
+			return function_(label, _text(language), user_data) ?? R_INVALID_ID;
+		} catch (error) {
+			_report(error as Error);
+			return R_INVALID_ID;
+		}
+	}, { args: ["u32", "ptr", "ptr"], returns: "u32", threadsafe }));
+}
+
 export type RButtonClickedCallback = (button: Rid, user_data: Pointer | null) => void;
 
 function _adapt_RButtonClickedCallback(function_: RButtonClickedCallback | Pointer | null, threadsafe = false): Pointer | null {
@@ -12613,6 +12635,10 @@ export function Rlabel_get_plain_text(label: Rid): string | null {
  */
 export function Rlabel_set_code_copy(label: Rid, enabled: number): void {
 	_lib.Rlabel_set_code_copy(label, enabled);
+}
+
+export function Rlabel_set_code_header(label: Rid, enabled: number, icon: RLabelCodeIconCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rlabel_set_code_header(label, enabled, _adapt_RLabelCodeIconCallback(icon), user_data);
 }
 
 export function Rlabel_set_selectable(label: Rid, selectable: number): void {

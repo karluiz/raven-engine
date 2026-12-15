@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1305 of the 1814 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 477 are raw only: call them through the package `raven`, imported as `raw`.
+// 1305 of the 1815 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 478 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (231):
@@ -79,18 +79,18 @@
 //     Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key Rtest_type_text Rtest_expect_golden
 //     Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
-//   a callback (122):
+//   a callback (123):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
 //     Raction_bind_with_parameters Rset_device_reset_callback Rwindow_set_keyboard_callback
 //     Rwindow_set_back_callback Rwindow_set_close_callback Rwindow_set_resize_callback
 //     Rwindow_set_drop_callback Rwindow_set_event_hook Rwidget_set_touch_callback Rwidget_set_pen_callback
 //     Rwidget_set_gesture_callback Rwidget_set_destroy_callback Rwidget_set_event_callback
 //     Rwidget_set_drop_callback Rtab_view_set_changed_callback Rtab_view_set_close_callback
-//     Rexpander_set_changed_callback Rlabel_set_link_callback Rbutton_set_clicked_callback
-//     Rcheckbox_set_changed_callback Rslider_set_changed_callback Rimage_set_finished_callback
-//     Rtext_input_set_changed_callback Rtext_input_set_committed_callback Rspin_box_set_changed_callback
-//     Rcombo_box_set_changed_callback Rcombo_box_set_text_changed_callback Rlist_view_set_virtual_items
-//     Rlist_view_set_item_color_callback Rlist_view_set_item_icon_callback
+//     Rexpander_set_changed_callback Rlabel_set_link_callback Rlabel_set_code_header
+//     Rbutton_set_clicked_callback Rcheckbox_set_changed_callback Rslider_set_changed_callback
+//     Rimage_set_finished_callback Rtext_input_set_changed_callback Rtext_input_set_committed_callback
+//     Rspin_box_set_changed_callback Rcombo_box_set_changed_callback Rcombo_box_set_text_changed_callback
+//     Rlist_view_set_virtual_items Rlist_view_set_item_color_callback Rlist_view_set_item_icon_callback
 //     Rlist_view_set_selection_changed_callback Rlist_view_set_activated_callback
 //     Rtree_view_set_selection_changed_callback Rtree_view_set_activated_callback
 //     Rtree_view_set_context_callback Rmenu_item_set_clicked_callback Rtile_view_set_items

@@ -5998,6 +5998,30 @@ public final class R {
         return stub(f, RLabelLinkCallback.class, "RLabelLinkCallback$raw", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS));
     }
 
+    /**
+     * Opens each Markdown code block with a header band: the language's icon and name, the
+     * file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+     * `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+     */
+    @FunctionalInterface
+    public interface RLabelCodeIconCallback {
+        int invoke(int label, String language, MemorySegment user_data);
+    }
+
+    private static int RLabelCodeIconCallback$raw(RLabelCodeIconCallback f, int label, MemorySegment language, MemorySegment user_data) {
+        try {
+            return f.invoke(label, text(language), user_data);
+        } catch (Throwable t) {
+            // an exception must not cross C: it is reported here
+            t.printStackTrace();
+            return 0;
+        }
+    }
+
+    private static MemorySegment upcall(RLabelCodeIconCallback f) {
+        return stub(f, RLabelCodeIconCallback.class, "RLabelCodeIconCallback$raw", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
+    }
+
     @FunctionalInterface
     public interface RButtonClickedCallback {
         void invoke(int button, MemorySegment user_data);
@@ -15418,6 +15442,22 @@ public final class R {
         } catch (Throwable $t) {
             throw fail($t);
         }
+    }
+
+    private static MethodHandle Rlabel_set_code_header$;
+
+    public static void Rlabel_set_code_header(int label, int enabled, RLabelCodeIconCallback icon, MemorySegment user_data) {
+        MethodHandle $h = Rlabel_set_code_header$;
+        if ($h == null) Rlabel_set_code_header$ = $h = find("Rlabel_set_code_header", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(label, enabled, upcall(icon), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    public static void Rlabel_set_code_header(int label, int enabled, RLabelCodeIconCallback icon) {
+        Rlabel_set_code_header(label, enabled, icon, (MemorySegment) null);
     }
 
     private static MethodHandle Rlabel_set_selectable$;

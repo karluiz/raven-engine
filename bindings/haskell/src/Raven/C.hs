@@ -2850,6 +2850,15 @@ type RLabelLinkCallback = FunPtr (Rid -> CString -> Ptr () -> IO ())
 -- no longer calls it.
 foreign import ccall "wrapper" mkRLabelLinkCallback :: (Rid -> CString -> Ptr () -> IO ()) -> IO RLabelLinkCallback
 
+-- | Opens each Markdown code block with a header band: the language's icon and name, the
+-- file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+-- `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+type RLabelCodeIconCallback = FunPtr (Rid -> CString -> Ptr () -> IO Rid)
+
+-- | Makes a 'RLabelCodeIconCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
+-- no longer calls it.
+foreign import ccall "wrapper" mkRLabelCodeIconCallback :: (Rid -> CString -> Ptr () -> IO Rid) -> IO RLabelCodeIconCallback
+
 type RButtonClickedCallback = FunPtr (Rid -> Ptr () -> IO ())
 
 -- | Makes a 'RButtonClickedCallback' of a Haskell function; free it with 'freeHaskellFunPtr' once the library
@@ -6947,6 +6956,8 @@ foreign import ccall safe "Rlabel_get_plain_text" rlabel_get_plain_text :: Rid -
 -- pointer, it copies its whole span and "Copied" shows over it. Default
 -- R_FALSE.
 foreign import ccall safe "Rlabel_set_code_copy" rlabel_set_code_copy :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rlabel_set_code_header" rlabel_set_code_header :: Rid -> CInt -> RLabelCodeIconCallback -> Ptr () -> IO ()
 
 foreign import ccall safe "Rlabel_set_selectable" rlabel_set_selectable :: Rid -> CInt -> IO ()
 

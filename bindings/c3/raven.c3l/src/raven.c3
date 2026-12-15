@@ -2201,6 +2201,12 @@ alias ExpanderChangedCallback = fn void(Id expander, CInt expanded, void* user_d
  open in the browser or the mail program of the user (Ropen_url).
 *>
 alias LabelLinkCallback = fn void(Id label, ZString url, void* user_data);
+<*
+ Opens each Markdown code block with a header band: the language's icon and name, the
+ file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+ `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+*>
+alias LabelCodeIconCallback = fn Id(Id label, ZString language, void* user_data);
 alias ButtonClickedCallback = fn void(Id button, void* user_data);
 alias CheckboxChangedCallback = fn void(Id checkbox, CInt checked, void* user_data);
 alias SliderChangedCallback = fn void(Id slider, float value, void* user_data);
@@ -4033,6 +4039,8 @@ fn ZString Label.get_plain_text(self) @inline => (ZString)c::r_label_get_plain_t
  R_FALSE.
 *>
 fn void Label.set_code_copy(self, bool enabled) @inline => c::r_label_set_code_copy((c::Rid)self, (CInt)enabled);
+
+fn void Label.set_code_header(self, bool enabled, LabelCodeIconCallback icon, void* user_data) @inline => c::r_label_set_code_header((c::Rid)self, (CInt)enabled, (c::RLabelCodeIconCallback)icon, user_data);
 
 fn void Label.set_selectable(self, bool selectable) @inline => c::r_label_set_selectable((c::Rid)self, (CInt)selectable);
 

@@ -2030,6 +2030,10 @@ alias RExpanderChangedCallback = extern (C) void function(Rid expander, int expa
 /// action "file.save" (Raction_bind), and http, https and mailto links
 /// open in the browser or the mail program of the user (Ropen_url).
 alias RLabelLinkCallback = extern (C) void function(Rid label, const(char)* url, void* user_data);
+/// Opens each Markdown code block with a header band: the language's icon and name, the
+/// file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+/// `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+alias RLabelCodeIconCallback = extern (C) Rid function(Rid label, const(char)* language, void* user_data);
 alias RButtonClickedCallback = extern (C) void function(Rid button, void* user_data);
 alias RCheckboxChangedCallback = extern (C) void function(Rid checkbox, int checked, void* user_data);
 alias RSliderChangedCallback = extern (C) void function(Rid slider, float value, void* user_data);
@@ -4323,6 +4327,7 @@ const(char)* Rlabel_get_plain_text(Rid label);
 /// pointer, it copies its whole span and "Copied" shows over it. Default
 /// R_FALSE.
 void Rlabel_set_code_copy(Rid label, int enabled);
+void Rlabel_set_code_header(Rid label, int enabled, RLabelCodeIconCallback icon, void* user_data);
 void Rlabel_set_selectable(Rid label, int selectable);
 int Rlabel_get_selectable(Rid label);
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.

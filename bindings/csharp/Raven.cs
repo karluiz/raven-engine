@@ -4135,6 +4135,14 @@ namespace Raven
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RLabelLinkCallback(uint label, IntPtr url, IntPtr user_data);
 
+    /// <summary>
+    /// Opens each Markdown code block with a header band: the language's icon and name, the
+    /// file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.
+    /// `icon` returns a texture for a language ("text" when the fence names none), or R_INVALID_ID.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate uint RLabelCodeIconCallback(uint label, IntPtr language, IntPtr user_data);
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void RButtonClickedCallback(uint button, IntPtr user_data);
 
@@ -7736,6 +7744,9 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_code_copy(uint label, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlabel_set_code_header(uint label, int enabled, RLabelCodeIconCallback icon, IntPtr user_data);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_selectable(uint label, int selectable);

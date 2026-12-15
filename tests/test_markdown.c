@@ -5,7 +5,9 @@
 
 #include "test.h"
 
+#include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int g_links;
 static char g_link[256];
@@ -373,6 +375,30 @@ static void test_unclosed_marks(void) {
 	free(text);
 }
 
+static Rid on_code_icon(Rid label, const char* language, void* user_data) {
+	(void)label;
+	snprintf((char*)user_data, 32, "%s", language);
+	return R_INVALID_ID;
+}
+
+/* A code block's header band: it takes room above the code, names the language (to the icon
+ * callback), and the file its fence names stays out of the text. */
+static void test_code_header(void) {
+	const char* source = "Before\n\n```cpp src/main.cpp\nint main() {}\n```\n";
+	char language[32] = "";
+	Rid label = markdown_label(source);
+	float plain_height = height_of(label);
+	CHECK(strcmp(Rlabel_get_plain_text(label), "Before\nint main() {}") == 0);
+	Rlabel_set_code_header(label, R_TRUE, on_code_icon, language);
+	Rdraw_frame();
+	CHECK(height_of(label) > plain_height + 10.0f);
+	CHECK(strcmp(language, "cpp") == 0);
+	CHECK(strcmp(Rlabel_get_plain_text(label), "Before\nint main() {}") == 0);
+	Rlabel_set_code_header(label, R_FALSE, NULL, NULL);
+	Rdraw_frame();
+	CHECK(fabsf(height_of(label) - plain_height) < 0.5f);
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("test_markdown: cannot initialize Raven\n");
@@ -385,6 +411,7 @@ int main(void) {
 	RUN(test_fonts);
 	RUN(test_editor);
 	RUN(test_unclosed_marks);
+	RUN(test_code_header);
 	Rwindow_destroy(g_window);
 	Rshutdown();
 	return test_report("test_markdown");
