@@ -1586,6 +1586,8 @@ typedef struct rl_table {
 	int (*Rdiff_view_expand)(Rid, int);
 	int (*Rdiff_view_get_first_visible_row)(Rid);
 	void (*Rdiff_view_scroll_to_row)(Rid, int);
+	int (*Rdiff_view_get_row_rect)(Rid, int, float*, float*, float*, float*);
+	int (*Rdiff_view_get_row_at)(Rid, float, float);
 	void (*Rdiff_view_add_annotation)(Rid, RDiffSide, int, const char*);
 	void (*Rdiff_view_clear_annotations)(Rid);
 	const char* (*Rdiff_view_get_selected_text)(Rid);
@@ -3413,6 +3415,8 @@ static const struct {
 	{"Rdiff_view_expand", offsetof(rl_table, Rdiff_view_expand)},
 	{"Rdiff_view_get_first_visible_row", offsetof(rl_table, Rdiff_view_get_first_visible_row)},
 	{"Rdiff_view_scroll_to_row", offsetof(rl_table, Rdiff_view_scroll_to_row)},
+	{"Rdiff_view_get_row_rect", offsetof(rl_table, Rdiff_view_get_row_rect)},
+	{"Rdiff_view_get_row_at", offsetof(rl_table, Rdiff_view_get_row_at)},
 	{"Rdiff_view_add_annotation", offsetof(rl_table, Rdiff_view_add_annotation)},
 	{"Rdiff_view_clear_annotations", offsetof(rl_table, Rdiff_view_clear_annotations)},
 	{"Rdiff_view_get_selected_text", offsetof(rl_table, Rdiff_view_get_selected_text)},
@@ -32334,6 +32338,57 @@ static int rl_w_Rdiff_view_scroll_to_row(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rdiff_view_get_row_rect(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	memset(&a2, 0, sizeof(a2));
+	memset(&a3, 0, sizeof(a3));
+	memset(&a4, 0, sizeof(a4));
+	memset(&a5, 0, sizeof(a5));
+	{
+		int value_ = RL(Rdiff_view_get_row_rect)((Rid)a0, (int)a1, &a2, &a3, &a4, &a5);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 6, "raven");
+	lua_pushnumber(L, (lua_Number)a2);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a5);
+	results_++;
+	return results_;
+}
+
+static int rl_w_Rdiff_view_get_row_at(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	{
+		int value_ = RL(Rdiff_view_get_row_at)((Rid)a0, (float)a1, (float)a2);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
 static int rl_w_Rdiff_view_add_annotation(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -38816,6 +38871,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rdiff_view_expand", rl_w_Rdiff_view_expand},
 	{"Rdiff_view_get_first_visible_row", rl_w_Rdiff_view_get_first_visible_row},
 	{"Rdiff_view_scroll_to_row", rl_w_Rdiff_view_scroll_to_row},
+	{"Rdiff_view_get_row_rect", rl_w_Rdiff_view_get_row_rect},
+	{"Rdiff_view_get_row_at", rl_w_Rdiff_view_get_row_at},
 	{"Rdiff_view_add_annotation", rl_w_Rdiff_view_add_annotation},
 	{"Rdiff_view_clear_annotations", rl_w_Rdiff_view_clear_annotations},
 	{"Rdiff_view_get_selected_text", rl_w_Rdiff_view_get_selected_text},

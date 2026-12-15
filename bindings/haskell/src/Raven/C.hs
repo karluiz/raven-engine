@@ -10204,6 +10204,14 @@ foreign import ccall safe "Rdiff_view_get_first_visible_row" rdiff_view_get_firs
 
 foreign import ccall safe "Rdiff_view_scroll_to_row" rdiff_view_scroll_to_row :: Rid -> CInt -> IO ()
 
+-- | Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+-- places something beside a line, such as the actions of a change. Follows the scrolling.
+-- Returns: R_TRUE when the whole row is in view.
+foreign import ccall safe "Rdiff_view_get_row_rect" rdiff_view_get_row_rect :: Rid -> CInt -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
+
+-- | The row under a point of the window, -1 when there is none.
+foreign import ccall safe "Rdiff_view_get_row_at" rdiff_view_get_row_at :: Rid -> CFloat -> CFloat -> IO CInt
+
 -- | Attaches a short note to a line (a review comment, an error): a
 -- mark in the gutter and the text in a row under the line, which is never
 -- folded away. Several notes may go to one line.

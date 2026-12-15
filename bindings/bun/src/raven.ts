@@ -1664,6 +1664,8 @@ const _symbols = {
 	Rdiff_view_expand: { args: ["u32", "i32"], returns: "i32" },
 	Rdiff_view_get_first_visible_row: { args: ["u32"], returns: "i32" },
 	Rdiff_view_scroll_to_row: { args: ["u32", "i32"], returns: "void" },
+	Rdiff_view_get_row_rect: { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
+	Rdiff_view_get_row_at: { args: ["u32", "f32", "f32"], returns: "i32" },
 	Rdiff_view_add_annotation: { args: ["u32", "i32", "i32", "ptr"], returns: "void" },
 	Rdiff_view_clear_annotations: { args: ["u32"], returns: "void" },
 	Rdiff_view_get_selected_text: { args: ["u32"], returns: "cstring" },
@@ -18557,6 +18559,25 @@ export function Rdiff_view_get_first_visible_row(diff_view: Rid): number {
 
 export function Rdiff_view_scroll_to_row(diff_view: Rid, row: number): void {
 	_lib.Rdiff_view_scroll_to_row(diff_view, row);
+}
+
+/**
+ * Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+ * places something beside a line, such as the actions of a change. Follows the scrolling.
+ * Returns: R_TRUE when the whole row is in view.
+ */
+export function Rdiff_view_get_row_rect(diff_view: Rid, row: number): [result: number, x: number, y: number, width: number, height: number] {
+	const x_ = new Float32Array(1);
+	const y_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	const result_ = _lib.Rdiff_view_get_row_rect(diff_view, row, x_, y_, width_, height_);
+	return [result_, x_[0]!, y_[0]!, width_[0]!, height_[0]!];
+}
+
+/** The row under a point of the window, -1 when there is none. */
+export function Rdiff_view_get_row_at(diff_view: Rid, x: number, y: number): number {
+	return _lib.Rdiff_view_get_row_at(diff_view, x, y);
 }
 
 /**

@@ -8742,6 +8742,16 @@ extern fn CInt r_diff_view_get_first_visible_row(Rid diff_view) @cname("Rdiff_vi
 extern fn void r_diff_view_scroll_to_row(Rid diff_view, CInt row) @cname("Rdiff_view_scroll_to_row");
 
 <*
+ Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+ places something beside a line, such as the actions of a change. Follows the scrolling.
+ Returns R_TRUE when the whole row is in view.
+*>
+extern fn CInt r_diff_view_get_row_rect(Rid diff_view, CInt row, float* x, float* y, float* width, float* height) @cname("Rdiff_view_get_row_rect");
+
+<* The row under a point of the window, -1 when there is none. *>
+extern fn CInt r_diff_view_get_row_at(Rid diff_view, float x, float y) @cname("Rdiff_view_get_row_at");
+
+<*
  Attaches a short note to a line (a review comment, an error): a
  mark in the gutter and the text in a row under the line, which is never
  folded away. Several notes may go to one line.

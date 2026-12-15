@@ -75,6 +75,16 @@ static void test_unified_rows(void) {
 	check_row(view, 9, R_DIFF_ROW_FOLD, 54, 54);
 	CHECK_STR(Rdiff_view_get_row_text(view, 9, R_DIFF_LEFT), "47 unchanged lines");
 
+	/* where the rows are drawn */
+	{
+		float x, y, w, h, next;
+		CHECK(Rdiff_view_get_row_rect(view, 4, &x, &y, &w, &h) && w > 0.0f && h > 0.0f);
+		CHECK(Rdiff_view_get_row_rect(view, 5, NULL, &next, NULL, NULL) && fabsf(next - y - h) < 0.01f);
+		CHECK(Rdiff_view_get_row_at(view, x + w * 0.5f, y + h * 0.5f) == 4);
+		CHECK(Rdiff_view_get_row_at(view, x + w * 0.5f, y - h * 20.0f) == -1);
+		CHECK(!Rdiff_view_get_row_rect(view, 10, NULL, NULL, NULL, NULL));
+	}
+
 	/* a fold opens */
 	CHECK(!Rdiff_view_expand(view, 1));
 	CHECK(Rdiff_view_expand(view, 0));

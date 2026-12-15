@@ -1540,6 +1540,8 @@ static struct {
 	int (*Rdiff_view_expand)(Rid, int);
 	int (*Rdiff_view_get_first_visible_row)(Rid);
 	void (*Rdiff_view_scroll_to_row)(Rid, int);
+	int (*Rdiff_view_get_row_rect)(Rid, int, float*, float*, float*, float*);
+	int (*Rdiff_view_get_row_at)(Rid, float, float);
 	void (*Rdiff_view_add_annotation)(Rid, RDiffSide, int, const char*);
 	void (*Rdiff_view_clear_annotations)(Rid);
 	const char* (*Rdiff_view_get_selected_text)(Rid);
@@ -3365,6 +3367,8 @@ static const struct {
 	{"Rdiff_view_expand", offsetof(__typeof__(rn), Rdiff_view_expand)},
 	{"Rdiff_view_get_first_visible_row", offsetof(__typeof__(rn), Rdiff_view_get_first_visible_row)},
 	{"Rdiff_view_scroll_to_row", offsetof(__typeof__(rn), Rdiff_view_scroll_to_row)},
+	{"Rdiff_view_get_row_rect", offsetof(__typeof__(rn), Rdiff_view_get_row_rect)},
+	{"Rdiff_view_get_row_at", offsetof(__typeof__(rn), Rdiff_view_get_row_at)},
 	{"Rdiff_view_add_annotation", offsetof(__typeof__(rn), Rdiff_view_add_annotation)},
 	{"Rdiff_view_clear_annotations", offsetof(__typeof__(rn), Rdiff_view_clear_annotations)},
 	{"Rdiff_view_get_selected_text", offsetof(__typeof__(rn), Rdiff_view_get_selected_text)},
@@ -31144,6 +31148,56 @@ static napi_value rn_w_Rdiff_view_scroll_to_row(napi_env env, napi_callback_info
 	return result_;
 }
 
+static napi_value rn_w_Rdiff_view_get_row_rect(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	float a2 = 0;
+	float a3 = 0;
+	float a4 = 0;
+	float a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rdiff_view_get_row_rect((Rid)a0, (int)a1, &a2, &a3, &a4, &a5);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a2, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a3, &o1_);
+		napi_value o2_;
+		napi_create_double(env, (double)a4, &o2_);
+		napi_value o3_;
+		napi_create_double(env, (double)a5, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_row_at(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	float a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	int value_ = rn.Rdiff_view_get_row_at((Rid)a0, (float)a1, (float)a2);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rdiff_view_add_annotation(napi_env env, napi_callback_info info) {
 	size_t argc = 4;
 	napi_value argv[4];
@@ -37928,6 +37982,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdiff_view_expand", NULL, rn_w_Rdiff_view_expand, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_first_visible_row", NULL, rn_w_Rdiff_view_get_first_visible_row, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_scroll_to_row", NULL, rn_w_Rdiff_view_scroll_to_row, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_row_rect", NULL, rn_w_Rdiff_view_get_row_rect, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_row_at", NULL, rn_w_Rdiff_view_get_row_at, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_add_annotation", NULL, rn_w_Rdiff_view_add_annotation, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_clear_annotations", NULL, rn_w_Rdiff_view_clear_annotations, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_selected_text", NULL, rn_w_Rdiff_view_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},

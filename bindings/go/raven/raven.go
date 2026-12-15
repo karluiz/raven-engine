@@ -9348,6 +9348,27 @@ func DiffViewScrollToRow(diff_view ID, row int) {
 	C.Rdiff_view_scroll_to_row(C.Rid(diff_view), C.int(row))
 }
 
+// DiffViewGetRowRect: Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it places
+// something beside a line, such as the actions of a change. Follows the scrolling. Returns: R_TRUE when the
+// whole row is in view.
+func DiffViewGetRowRect(diff_view ID, row int) (result int, x float32, y float32, width float32, height float32) {
+	var x_ C.float
+	var y_ C.float
+	var width_ C.float
+	var height_ C.float
+	result = int(C.Rdiff_view_get_row_rect(C.Rid(diff_view), C.int(row), &x_, &y_, &width_, &height_))
+	x = float32(x_)
+	y = float32(y_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
+// DiffViewGetRowAt: The row under a point of the window, -1 when there is none.
+func DiffViewGetRowAt(diff_view ID, x float32, y float32) int {
+	return int(C.Rdiff_view_get_row_at(C.Rid(diff_view), C.float(x), C.float(y)))
+}
+
 // DiffViewAddAnnotation: Attaches a short note to a line (a review comment, an error): a mark in the gutter
 // and the text in a row under the line, which is never folded away. Several notes may go to one line.
 func DiffViewAddAnnotation(diff_view ID, side RDiffSide, line int, text string) {

@@ -7497,6 +7497,16 @@ fn CInt DiffView.get_first_visible_row(self) @inline => c::r_diff_view_get_first
 fn void DiffView.scroll_to_row(self, CInt row) @inline => c::r_diff_view_scroll_to_row((c::Rid)self, row);
 
 <*
+ Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+ places something beside a line, such as the actions of a change. Follows the scrolling.
+ Returns R_TRUE when the whole row is in view.
+*>
+fn bool DiffView.get_row_rect(self, CInt row, float* x, float* y, float* width, float* height) @inline => c::r_diff_view_get_row_rect((c::Rid)self, row, x, y, width, height) != 0;
+
+<* The row under a point of the window, -1 when there is none. *>
+fn CInt DiffView.get_row_at(self, float x, float y) @inline => c::r_diff_view_get_row_at((c::Rid)self, x, y);
+
+<*
  Attaches a short note to a line (a review comment, an error): a
  mark in the gutter and the text in a row under the line, which is never
  folded away. Several notes may go to one line.

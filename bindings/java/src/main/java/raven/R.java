@@ -32033,6 +32033,48 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rdiff_view_get_row_rect$;
+
+    /**
+     * Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+     * places something beside a line, such as the actions of a change. Follows the scrolling.
+     * Returns: R_TRUE when the whole row is in view.
+     */
+    public static int Rdiff_view_get_row_rect(int diff_view, int row, float[] x, float[] y, float[] width, float[] height) {
+        MethodHandle $h = Rdiff_view_get_row_rect$;
+        if ($h == null) Rdiff_view_get_row_rect$ = $h = find("Rdiff_view_get_row_rect", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment y$ = y == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment width$ = width == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment height$ = height == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            int $r = (int) $h.invokeExact(diff_view, row, x$, y$, width$, height$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
+            if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
+            if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdiff_view_get_row_at$;
+
+    /**
+     * The row under a point of the window, -1 when there is none.
+     */
+    public static int Rdiff_view_get_row_at(int diff_view, float x, float y) {
+        MethodHandle $h = Rdiff_view_get_row_at$;
+        if ($h == null) Rdiff_view_get_row_at$ = $h = find("Rdiff_view_get_row_at", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            int $r = (int) $h.invokeExact(diff_view, x, y);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rdiff_view_add_annotation$;
 
     /**

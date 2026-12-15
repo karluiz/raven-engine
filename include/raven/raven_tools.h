@@ -940,6 +940,14 @@ extern "C" {
 	/** @brief The first row at the top of the view; Rdiff_view_scroll_to_row brings one there. */
 	RAVEN_API int Rdiff_view_get_first_visible_row(Rid diff_view);
 	RAVEN_API void Rdiff_view_scroll_to_row(Rid diff_view, int row);
+	/**
+	 * @brief Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+	 * places something beside a line, such as the actions of a change. Follows the scrolling.
+	 * @return R_TRUE when the whole row is in view.
+	 */
+	RAVEN_API int Rdiff_view_get_row_rect(Rid diff_view, int row, float* x, float* y, float* width, float* height);
+	/** @brief The row under a point of the window, -1 when there is none. */
+	RAVEN_API int Rdiff_view_get_row_at(Rid diff_view, float x, float y);
 
 	/**
 	 * @brief Attaches a short note to a line (a review comment, an error): a

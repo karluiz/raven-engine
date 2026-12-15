@@ -6208,6 +6208,12 @@ extern "C" {
     /// The first row at the top of the view; Rdiff_view_scroll_to_row brings one there.
     pub fn Rdiff_view_get_first_visible_row(diff_view: Rid) -> c_int;
     pub fn Rdiff_view_scroll_to_row(diff_view: Rid, row: c_int);
+    /// Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+    /// places something beside a line, such as the actions of a change. Follows the scrolling.
+    /// Returns: R_TRUE when the whole row is in view.
+    pub fn Rdiff_view_get_row_rect(diff_view: Rid, row: c_int, x: *mut f32, y: *mut f32, width: *mut f32, height: *mut f32) -> c_int;
+    /// The row under a point of the window, -1 when there is none.
+    pub fn Rdiff_view_get_row_at(diff_view: Rid, x: f32, y: f32) -> c_int;
     /// Attaches a short note to a line (a review comment, an error): a
     /// mark in the gutter and the text in a row under the line, which is never
     /// folded away. Several notes may go to one line.

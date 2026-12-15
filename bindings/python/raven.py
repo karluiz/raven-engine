@@ -17958,6 +17958,31 @@ def Rdiff_view_scroll_to_row(diff_view, row):
     _lib.Rdiff_view_scroll_to_row(diff_view, row)
 
 
+_lib.Rdiff_view_get_row_rect.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rdiff_view_get_row_rect.restype = ctypes.c_int
+
+
+def Rdiff_view_get_row_rect(diff_view, row):
+    """Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+    places something beside a line, such as the actions of a change. Follows the scrolling.
+    Returns: R_TRUE when the whole row is in view."""
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    result = _lib.Rdiff_view_get_row_rect(diff_view, row, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
+    return (result, x_.value, y_.value, width_.value, height_.value)
+
+
+_lib.Rdiff_view_get_row_at.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float]
+_lib.Rdiff_view_get_row_at.restype = ctypes.c_int
+
+
+def Rdiff_view_get_row_at(diff_view, x, y):
+    """The row under a point of the window, -1 when there is none."""
+    return _lib.Rdiff_view_get_row_at(diff_view, x, y)
+
+
 _lib.Rdiff_view_add_annotation.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
 _lib.Rdiff_view_add_annotation.restype = None
 

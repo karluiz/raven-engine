@@ -3063,6 +3063,8 @@ const char* Rdiff_view_get_row_text(Rid diff_view, int row, RDiffSide side);
 int Rdiff_view_expand(Rid diff_view, int row);
 int Rdiff_view_get_first_visible_row(Rid diff_view);
 void Rdiff_view_scroll_to_row(Rid diff_view, int row);
+int Rdiff_view_get_row_rect(Rid diff_view, int row, float* x, float* y, float* width, float* height);
+int Rdiff_view_get_row_at(Rid diff_view, float x, float y);
 void Rdiff_view_add_annotation(Rid diff_view, RDiffSide side, int line, const char* text);
 void Rdiff_view_clear_annotations(Rid diff_view);
 const char* Rdiff_view_get_selected_text(Rid diff_view);

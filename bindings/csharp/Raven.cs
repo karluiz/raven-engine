@@ -13475,6 +13475,20 @@ namespace Raven
         public static extern void Rdiff_view_scroll_to_row(uint diff_view, int row);
 
         /// <summary>
+        /// Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
+        /// places something beside a line, such as the actions of a change. Follows the scrolling.
+        /// Returns: R_TRUE when the whole row is in view.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_row_rect(uint diff_view, int row, out float x, out float y, out float width, out float height);
+
+        /// <summary>
+        /// The row under a point of the window, -1 when there is none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_row_at(uint diff_view, float x, float y);
+
+        /// <summary>
         /// Attaches a short note to a line (a review comment, an error): a
         /// mark in the gutter and the text in a row under the line, which is never
         /// folded away. Several notes may go to one line.

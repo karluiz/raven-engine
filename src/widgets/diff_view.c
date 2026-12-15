@@ -1876,6 +1876,37 @@ void Rdiff_view_scroll_to_row(Rid id, int row) {
 	rvn_widget_invalidate_paint(widget);
 }
 
+int Rdiff_view_get_row_rect(Rid id, int row, float* x, float* y, float* width, float* height) {
+	rvn_diff_view_t* dv;
+	rvn_dv_metrics_t m;
+	rvn_vec2_t origin;
+	float top;
+	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, R_FALSE);
+	dv = (rvn_diff_view_t*)widget;
+	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
+	rvn_dv_ensure(dv);
+	rvn_dv_metrics(dv, &m);
+	origin = rvn_widget_origin(widget);
+	top = m.row * (float)row - dv->bar.offset;
+	if (x) *x = origin.x + m.body.x;
+	if (y) *y = origin.y + m.body.y + top;
+	if (width) *width = m.body.w;
+	if (height) *height = m.row;
+	return row >= 0 && row < (int)dv->row_count && top >= -0.5f && top + m.row <= m.body.h + 0.5f;
+}
+
+int Rdiff_view_get_row_at(Rid id, float x, float y) {
+	rvn_diff_view_t* dv;
+	rvn_dv_metrics_t m;
+	rvn_vec2_t origin;
+	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, -1);
+	dv = (rvn_diff_view_t*)widget;
+	rvn_dv_ensure(dv);
+	rvn_dv_metrics(dv, &m);
+	origin = rvn_widget_origin(widget);
+	return rvn_dv_row_at(dv, &m, x - origin.x, y - origin.y);
+}
+
 void Rdiff_view_add_annotation(Rid id, RDiffSide side, int line, const char* text) {
 	rvn_diff_view_t* dv;
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);

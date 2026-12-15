@@ -14,11 +14,11 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1309 of the 1819 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 478 are raw only: call them through the package `raven`, imported as `raw`.
+// 1309 of the 1821 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 480 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
-//   a handle that is not known (231):
+//   a handle that is not known (233):
 //     Rwindow_set_owner Rmenu_add_menu Rchart_set_kind Rchart_get_kind Rchart_set_title Rchart_get_title
 //     Rchart_set_format Rchart_set_color Rchart_set_legend Rchart_clear Rchart_get_hovered Rchart_add_slice
 //     Rchart_remove_slice Rchart_get_slice_count Rchart_set_slice_value Rchart_get_slice_value
@@ -69,15 +69,15 @@
 //     Rdiff_view_get_change_count Rdiff_view_get_change Rdiff_view_go_to_change
 //     Rdiff_view_get_current_change Rdiff_view_next_change Rdiff_view_prev_change Rdiff_view_get_row_count
 //     Rdiff_view_get_row Rdiff_view_get_row_text Rdiff_view_expand Rdiff_view_get_first_visible_row
-//     Rdiff_view_scroll_to_row Rdiff_view_add_annotation Rdiff_view_clear_annotations
-//     Rdiff_view_get_selected_text Rdiff_view_set_line_clicked_callback Rmermaid_view_set_source
-//     Rmermaid_view_get_source Rmermaid_view_load_file Rmermaid_view_get_kind Rmermaid_view_get_error_line
-//     Rmermaid_view_get_error Rmermaid_view_get_summary Rmermaid_view_get_node_count Rmermaid_view_get_node
-//     Rmermaid_view_get_edge_count Rmermaid_view_get_edge Rmermaid_view_get_diagram_size
-//     Rmermaid_view_set_fit Rmermaid_view_get_fit Rmermaid_view_set_zoom Rmermaid_view_get_zoom
-//     Rmermaid_view_get_scale Rmermaid_view_save_png Rmermaid_view_save_svg Rmermaid_view_to_svg
-//     Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key Rtest_type_text Rtest_expect_golden
-//     Rtest_dump_tree Rtest_save_tree Rtest_save_png
+//     Rdiff_view_scroll_to_row Rdiff_view_get_row_rect Rdiff_view_get_row_at Rdiff_view_add_annotation
+//     Rdiff_view_clear_annotations Rdiff_view_get_selected_text Rdiff_view_set_line_clicked_callback
+//     Rmermaid_view_set_source Rmermaid_view_get_source Rmermaid_view_load_file Rmermaid_view_get_kind
+//     Rmermaid_view_get_error_line Rmermaid_view_get_error Rmermaid_view_get_summary
+//     Rmermaid_view_get_node_count Rmermaid_view_get_node Rmermaid_view_get_edge_count
+//     Rmermaid_view_get_edge Rmermaid_view_get_diagram_size Rmermaid_view_set_fit Rmermaid_view_get_fit
+//     Rmermaid_view_set_zoom Rmermaid_view_get_zoom Rmermaid_view_get_scale Rmermaid_view_save_png
+//     Rmermaid_view_save_svg Rmermaid_view_to_svg Rtest_click_at Rtest_hover_at Rtest_drag_to Rtest_key
+//     Rtest_type_text Rtest_expect_golden Rtest_dump_tree Rtest_save_tree Rtest_save_png
 //
 //   a callback (123):
 //     Rset_app_event_callback Rtask_post Rtask_run_async Rparallel_for Raction_set_default_handler
