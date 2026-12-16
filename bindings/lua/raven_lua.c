@@ -1588,6 +1588,8 @@ typedef struct rl_table {
 	int (*Rdiff_view_get_change_count)(Rid);
 	int (*Rdiff_view_get_change)(Rid, int, int*, int*, int*, int*);
 	void (*Rdiff_view_go_to_change)(Rid, int);
+	void (*Rdiff_view_set_change_settled)(Rid, int, int);
+	int (*Rdiff_view_is_change_settled)(Rid, int);
 	int (*Rdiff_view_get_current_change)(Rid);
 	int (*Rdiff_view_next_change)(Rid);
 	int (*Rdiff_view_prev_change)(Rid);
@@ -1598,6 +1600,7 @@ typedef struct rl_table {
 	int (*Rdiff_view_get_first_visible_row)(Rid);
 	void (*Rdiff_view_scroll_to_row)(Rid, int);
 	int (*Rdiff_view_get_row_rect)(Rid, int, float*, float*, float*, float*);
+	int (*Rdiff_view_get_row_text_span)(Rid, int, RDiffSide, float*, float*, float*);
 	int (*Rdiff_view_get_row_at)(Rid, float, float);
 	void (*Rdiff_view_add_annotation)(Rid, RDiffSide, int, const char*);
 	void (*Rdiff_view_clear_annotations)(Rid);
@@ -3428,6 +3431,8 @@ static const struct {
 	{"Rdiff_view_get_change_count", offsetof(rl_table, Rdiff_view_get_change_count)},
 	{"Rdiff_view_get_change", offsetof(rl_table, Rdiff_view_get_change)},
 	{"Rdiff_view_go_to_change", offsetof(rl_table, Rdiff_view_go_to_change)},
+	{"Rdiff_view_set_change_settled", offsetof(rl_table, Rdiff_view_set_change_settled)},
+	{"Rdiff_view_is_change_settled", offsetof(rl_table, Rdiff_view_is_change_settled)},
 	{"Rdiff_view_get_current_change", offsetof(rl_table, Rdiff_view_get_current_change)},
 	{"Rdiff_view_next_change", offsetof(rl_table, Rdiff_view_next_change)},
 	{"Rdiff_view_prev_change", offsetof(rl_table, Rdiff_view_prev_change)},
@@ -3438,6 +3443,7 @@ static const struct {
 	{"Rdiff_view_get_first_visible_row", offsetof(rl_table, Rdiff_view_get_first_visible_row)},
 	{"Rdiff_view_scroll_to_row", offsetof(rl_table, Rdiff_view_scroll_to_row)},
 	{"Rdiff_view_get_row_rect", offsetof(rl_table, Rdiff_view_get_row_rect)},
+	{"Rdiff_view_get_row_text_span", offsetof(rl_table, Rdiff_view_get_row_text_span)},
 	{"Rdiff_view_get_row_at", offsetof(rl_table, Rdiff_view_get_row_at)},
 	{"Rdiff_view_add_annotation", offsetof(rl_table, Rdiff_view_add_annotation)},
 	{"Rdiff_view_clear_annotations", offsetof(rl_table, Rdiff_view_clear_annotations)},
@@ -32448,6 +32454,36 @@ static int rl_w_Rdiff_view_go_to_change(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rdiff_view_set_change_settled(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_int(L, 3, NULL);
+	RL(Rdiff_view_set_change_settled)((Rid)a0, (int)a1, (int)a2);
+	return results_;
+}
+
+static int rl_w_Rdiff_view_is_change_settled(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	{
+		int value_ = RL(Rdiff_view_is_change_settled)((Rid)a0, (int)a1);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
 static int rl_w_Rdiff_view_get_current_change(lua_State* L) {
 	uint32_t a0;
 	int results_ = 0;
@@ -32613,6 +32649,37 @@ static int rl_w_Rdiff_view_get_row_rect(lua_State* L) {
 	luaL_checkstack(L, 6, "raven");
 	lua_pushnumber(L, (lua_Number)a2);
 	results_++;
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a5);
+	results_++;
+	return results_;
+}
+
+static int rl_w_Rdiff_view_get_row_text_span(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3;
+	float a4;
+	float a5;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_enum(L, 3, NULL);
+	memset(&a3, 0, sizeof(a3));
+	memset(&a4, 0, sizeof(a4));
+	memset(&a5, 0, sizeof(a5));
+	{
+		int value_ = RL(Rdiff_view_get_row_text_span)((Rid)a0, (int)a1, (RDiffSide)a2, &a3, &a4, &a5);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 5, "raven");
 	lua_pushnumber(L, (lua_Number)a3);
 	results_++;
 	lua_pushnumber(L, (lua_Number)a4);
@@ -39124,6 +39191,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rdiff_view_get_change_count", rl_w_Rdiff_view_get_change_count},
 	{"Rdiff_view_get_change", rl_w_Rdiff_view_get_change},
 	{"Rdiff_view_go_to_change", rl_w_Rdiff_view_go_to_change},
+	{"Rdiff_view_set_change_settled", rl_w_Rdiff_view_set_change_settled},
+	{"Rdiff_view_is_change_settled", rl_w_Rdiff_view_is_change_settled},
 	{"Rdiff_view_get_current_change", rl_w_Rdiff_view_get_current_change},
 	{"Rdiff_view_next_change", rl_w_Rdiff_view_next_change},
 	{"Rdiff_view_prev_change", rl_w_Rdiff_view_prev_change},
@@ -39134,6 +39203,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rdiff_view_get_first_visible_row", rl_w_Rdiff_view_get_first_visible_row},
 	{"Rdiff_view_scroll_to_row", rl_w_Rdiff_view_scroll_to_row},
 	{"Rdiff_view_get_row_rect", rl_w_Rdiff_view_get_row_rect},
+	{"Rdiff_view_get_row_text_span", rl_w_Rdiff_view_get_row_text_span},
 	{"Rdiff_view_get_row_at", rl_w_Rdiff_view_get_row_at},
 	{"Rdiff_view_add_annotation", rl_w_Rdiff_view_add_annotation},
 	{"Rdiff_view_clear_annotations", rl_w_Rdiff_view_clear_annotations},

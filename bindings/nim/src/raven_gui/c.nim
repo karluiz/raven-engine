@@ -6227,6 +6227,10 @@ proc Rdiff_view_get_change*(diff_view: Rid, change: cint, left_line: ptr cint, l
   ## no such change.
 proc Rdiff_view_go_to_change*(diff_view: Rid, change: cint) {.rapi.}
   ## Scrolls to a change (from 0) and marks it as the current one.
+proc Rdiff_view_set_change_settled*(diff_view: Rid, change: cint, settled: cint) {.rapi.}
+  ## Marks a change as dealt with: its lines fade back and its first
+  ## one has a tick. New texts start with none settled.
+proc Rdiff_view_is_change_settled*(diff_view: Rid, change: cint): cint {.rapi.}
 proc Rdiff_view_get_current_change*(diff_view: Rid): cint {.rapi.}
   ## The current change, -1 before the first one is gone to.
 proc Rdiff_view_next_change*(diff_view: Rid): cint {.rapi.}
@@ -6250,6 +6254,10 @@ proc Rdiff_view_get_row_rect*(diff_view: Rid, row: cint, x: ptr cfloat, y: ptr c
   ## Where a row is drawn, in the coordinates of the window (as Rwidget_get_rect): it
   ## places something beside a line, such as the actions of a change. Follows the scrolling.
   ## Returns: R_TRUE when the whole row is in view.
+proc Rdiff_view_get_row_text_span*(diff_view: Rid, row: cint, side: RDiffSide, x: ptr cfloat, width: ptr cfloat, room: ptr cfloat): cint {.rapi.}
+  ## The code of a row on a side: where it starts in the window, how
+  ## wide it is, and the room its side gives it (unified: the one column).
+  ## Returns: R_FALSE when the row has no line of code there.
 proc Rdiff_view_get_row_at*(diff_view: Rid, x: cfloat, y: cfloat): cint {.rapi.}
   ## The row under a point of the window, -1 when there is none.
 proc Rdiff_view_add_annotation*(diff_view: Rid, side: RDiffSide, line: cint, text: cstring) {.rapi.}

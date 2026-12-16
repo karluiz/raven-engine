@@ -18006,6 +18006,24 @@ def Rdiff_view_go_to_change(diff_view, change):
     _lib.Rdiff_view_go_to_change(diff_view, change)
 
 
+_lib.Rdiff_view_set_change_settled.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rdiff_view_set_change_settled.restype = None
+
+
+def Rdiff_view_set_change_settled(diff_view, change, settled):
+    """Marks a change as dealt with: its lines fade back and its first
+    one has a tick. New texts start with none settled."""
+    _lib.Rdiff_view_set_change_settled(diff_view, change, settled)
+
+
+_lib.Rdiff_view_is_change_settled.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_is_change_settled.restype = ctypes.c_int
+
+
+def Rdiff_view_is_change_settled(diff_view, change):
+    return _lib.Rdiff_view_is_change_settled(diff_view, change)
+
+
 _lib.Rdiff_view_get_current_change.argtypes = [ctypes.c_uint32]
 _lib.Rdiff_view_get_current_change.restype = ctypes.c_int
 
@@ -18105,6 +18123,21 @@ def Rdiff_view_get_row_rect(diff_view, row):
     height_ = ctypes.c_float()
     result = _lib.Rdiff_view_get_row_rect(diff_view, row, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
     return (result, x_.value, y_.value, width_.value, height_.value)
+
+
+_lib.Rdiff_view_get_row_text_span.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rdiff_view_get_row_text_span.restype = ctypes.c_int
+
+
+def Rdiff_view_get_row_text_span(diff_view, row, side):
+    """The code of a row on a side: where it starts in the window, how
+    wide it is, and the room its side gives it (unified: the one column).
+    Returns: R_FALSE when the row has no line of code there."""
+    x_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    room_ = ctypes.c_float()
+    result = _lib.Rdiff_view_get_row_text_span(diff_view, row, int(side), ctypes.byref(x_), ctypes.byref(width_), ctypes.byref(room_))
+    return (result, x_.value, width_.value, room_.value)
 
 
 _lib.Rdiff_view_get_row_at.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float]

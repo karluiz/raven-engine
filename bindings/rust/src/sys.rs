@@ -6240,6 +6240,10 @@ extern "C" {
     pub fn Rdiff_view_get_change(diff_view: Rid, change: c_int, left_line: *mut c_int, left_count: *mut c_int, right_line: *mut c_int, right_count: *mut c_int) -> c_int;
     /// Scrolls to a change (from 0) and marks it as the current one.
     pub fn Rdiff_view_go_to_change(diff_view: Rid, change: c_int);
+    /// Marks a change as dealt with: its lines fade back and its first
+    /// one has a tick. New texts start with none settled.
+    pub fn Rdiff_view_set_change_settled(diff_view: Rid, change: c_int, settled: c_int);
+    pub fn Rdiff_view_is_change_settled(diff_view: Rid, change: c_int) -> c_int;
     /// The current change, -1 before the first one is gone to.
     pub fn Rdiff_view_get_current_change(diff_view: Rid) -> c_int;
     /// Goes to the next / previous change. Returns: Its index, -1 when there is none.
@@ -6263,6 +6267,10 @@ extern "C" {
     /// places something beside a line, such as the actions of a change. Follows the scrolling.
     /// Returns: R_TRUE when the whole row is in view.
     pub fn Rdiff_view_get_row_rect(diff_view: Rid, row: c_int, x: *mut f32, y: *mut f32, width: *mut f32, height: *mut f32) -> c_int;
+    /// The code of a row on a side: where it starts in the window, how
+    /// wide it is, and the room its side gives it (unified: the one column).
+    /// Returns: R_FALSE when the row has no line of code there.
+    pub fn Rdiff_view_get_row_text_span(diff_view: Rid, row: c_int, side: RDiffSide, x: *mut f32, width: *mut f32, room: *mut f32) -> c_int;
     /// The row under a point of the window, -1 when there is none.
     pub fn Rdiff_view_get_row_at(diff_view: Rid, x: f32, y: f32) -> c_int;
     /// Attaches a short note to a line (a review comment, an error): a

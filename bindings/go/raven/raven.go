@@ -9381,6 +9381,16 @@ func DiffViewGoToChange(diff_view ID, change int) {
 	C.Rdiff_view_go_to_change(C.Rid(diff_view), C.int(change))
 }
 
+// DiffViewSetChangeSettled: Marks a change as dealt with: its lines fade back and its first one has a tick.
+// New texts start with none settled.
+func DiffViewSetChangeSettled(diff_view ID, change int, settled int) {
+	C.Rdiff_view_set_change_settled(C.Rid(diff_view), C.int(change), C.int(settled))
+}
+
+func DiffViewIsChangeSettled(diff_view ID, change int) int {
+	return int(C.Rdiff_view_is_change_settled(C.Rid(diff_view), C.int(change)))
+}
+
 // DiffViewGetCurrentChange: The current change, -1 before the first one is gone to.
 func DiffViewGetCurrentChange(diff_view ID) int {
 	return int(C.Rdiff_view_get_current_change(C.Rid(diff_view)))
@@ -9445,6 +9455,19 @@ func DiffViewGetRowRect(diff_view ID, row int) (result int, x float32, y float32
 	y = float32(y_)
 	width = float32(width_)
 	height = float32(height_)
+	return
+}
+
+// DiffViewGetRowTextSpan: The code of a row on a side: where it starts in the window, how wide it is, and the
+// room its side gives it (unified: the one column). Returns: R_FALSE when the row has no line of code there.
+func DiffViewGetRowTextSpan(diff_view ID, row int, side RDiffSide) (result int, x float32, width float32, room float32) {
+	var x_ C.float
+	var width_ C.float
+	var room_ C.float
+	result = int(C.Rdiff_view_get_row_text_span(C.Rid(diff_view), C.int(row), C.RDiffSide(side), &x_, &width_, &room_))
+	x = float32(x_)
+	width = float32(width_)
+	room = float32(room_)
 	return
 }
 

@@ -926,6 +926,12 @@ extern "C" {
 	RAVEN_API int Rdiff_view_get_change(Rid diff_view, int change, int* left_line, int* left_count, int* right_line, int* right_count);
 	/** @brief Scrolls to a change (from 0) and marks it as the current one. */
 	RAVEN_API void Rdiff_view_go_to_change(Rid diff_view, int change);
+	/**
+	 * @brief Marks a change as dealt with: its lines fade back and its first
+	 * one has a tick. New texts start with none settled.
+	 */
+	RAVEN_API void Rdiff_view_set_change_settled(Rid diff_view, int change, int settled);
+	RAVEN_API int Rdiff_view_is_change_settled(Rid diff_view, int change);
 	/** @brief The current change, -1 before the first one is gone to. */
 	RAVEN_API int Rdiff_view_get_current_change(Rid diff_view);
 	/** @brief Goes to the next / previous change. @return Its index, -1 when there is none. */
@@ -956,6 +962,12 @@ extern "C" {
 	 * @return R_TRUE when the whole row is in view.
 	 */
 	RAVEN_API int Rdiff_view_get_row_rect(Rid diff_view, int row, float* x, float* y, float* width, float* height);
+	/**
+	 * @brief The code of a row on a side: where it starts in the window, how
+	 * wide it is, and the room its side gives it (unified: the one column).
+	 * @return R_FALSE when the row has no line of code there.
+	 */
+	RAVEN_API int Rdiff_view_get_row_text_span(Rid diff_view, int row, RDiffSide side, float* x, float* width, float* room);
 	/** @brief The row under a point of the window, -1 when there is none. */
 	RAVEN_API int Rdiff_view_get_row_at(Rid diff_view, float x, float y);
 

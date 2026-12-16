@@ -6167,6 +6167,12 @@ inline int diff_view_get_change(Rid diff_view, int change, int* left_line, int* 
 /// Scrolls to a change (from 0) and marks it as the current one.
 inline void diff_view_go_to_change(Rid diff_view, int change) { Rdiff_view_go_to_change(diff_view, change); }
 
+/// Marks a change as dealt with: its lines fade back and its first
+/// one has a tick. New texts start with none settled.
+inline void diff_view_set_change_settled(Rid diff_view, int change, int settled) { Rdiff_view_set_change_settled(diff_view, change, settled); }
+
+inline int diff_view_is_change_settled(Rid diff_view, int change) { return Rdiff_view_is_change_settled(diff_view, change); }
+
 /// The current change, -1 before the first one is gone to.
 inline int diff_view_get_current_change(Rid diff_view) { return Rdiff_view_get_current_change(diff_view); }
 
@@ -6199,6 +6205,11 @@ inline void diff_view_scroll_to_row(Rid diff_view, int row) { Rdiff_view_scroll_
 /// places something beside a line, such as the actions of a change. Follows the scrolling.
 /// Returns: R_TRUE when the whole row is in view.
 inline int diff_view_get_row_rect(Rid diff_view, int row, float* x, float* y, float* width, float* height) { return Rdiff_view_get_row_rect(diff_view, row, x, y, width, height); }
+
+/// The code of a row on a side: where it starts in the window, how
+/// wide it is, and the room its side gives it (unified: the one column).
+/// Returns: R_FALSE when the row has no line of code there.
+inline int diff_view_get_row_text_span(Rid diff_view, int row, RDiffSide side, float* x, float* width, float* room) { return Rdiff_view_get_row_text_span(diff_view, row, side, x, width, room); }
 
 /// The row under a point of the window, -1 when there is none.
 inline int diff_view_get_row_at(Rid diff_view, float x, float y) { return Rdiff_view_get_row_at(diff_view, x, y); }

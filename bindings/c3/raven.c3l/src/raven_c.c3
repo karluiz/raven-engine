@@ -8785,6 +8785,14 @@ extern fn CInt r_diff_view_get_change(Rid diff_view, CInt change, CInt* left_lin
 <* Scrolls to a change (from 0) and marks it as the current one. *>
 extern fn void r_diff_view_go_to_change(Rid diff_view, CInt change) @cname("Rdiff_view_go_to_change");
 
+<*
+ Marks a change as dealt with: its lines fade back and its first
+ one has a tick. New texts start with none settled.
+*>
+extern fn void r_diff_view_set_change_settled(Rid diff_view, CInt change, CInt settled) @cname("Rdiff_view_set_change_settled");
+
+extern fn CInt r_diff_view_is_change_settled(Rid diff_view, CInt change) @cname("Rdiff_view_is_change_settled");
+
 <* The current change, -1 before the first one is gone to. *>
 extern fn CInt r_diff_view_get_current_change(Rid diff_view) @cname("Rdiff_view_get_current_change");
 
@@ -8823,6 +8831,13 @@ extern fn void r_diff_view_scroll_to_row(Rid diff_view, CInt row) @cname("Rdiff_
  Returns R_TRUE when the whole row is in view.
 *>
 extern fn CInt r_diff_view_get_row_rect(Rid diff_view, CInt row, float* x, float* y, float* width, float* height) @cname("Rdiff_view_get_row_rect");
+
+<*
+ The code of a row on a side: where it starts in the window, how
+ wide it is, and the room its side gives it (unified: the one column).
+ Returns R_FALSE when the row has no line of code there.
+*>
+extern fn CInt r_diff_view_get_row_text_span(Rid diff_view, CInt row, RDiffSide side, float* x, float* width, float* room) @cname("Rdiff_view_get_row_text_span");
 
 <* The row under a point of the window, -1 when there is none. *>
 extern fn CInt r_diff_view_get_row_at(Rid diff_view, float x, float y) @cname("Rdiff_view_get_row_at");

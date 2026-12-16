@@ -10027,6 +10027,14 @@ export function Rdiff_view_get_change(diff_view: Rid, change: number): [result: 
 /** Scrolls to a change (from 0) and marks it as the current one. */
 export function Rdiff_view_go_to_change(diff_view: Rid, change: number): void;
 
+/**
+ * Marks a change as dealt with: its lines fade back and its first
+ * one has a tick. New texts start with none settled.
+ */
+export function Rdiff_view_set_change_settled(diff_view: Rid, change: number, settled: number): void;
+
+export function Rdiff_view_is_change_settled(diff_view: Rid, change: number): number;
+
 /** The current change, -1 before the first one is gone to. */
 export function Rdiff_view_get_current_change(diff_view: Rid): number;
 
@@ -10065,6 +10073,13 @@ export function Rdiff_view_scroll_to_row(diff_view: Rid, row: number): void;
  * Returns: R_TRUE when the whole row is in view.
  */
 export function Rdiff_view_get_row_rect(diff_view: Rid, row: number): [result: number, x: number, y: number, width: number, height: number];
+
+/**
+ * The code of a row on a side: where it starts in the window, how
+ * wide it is, and the room its side gives it (unified: the one column).
+ * Returns: R_FALSE when the row has no line of code there.
+ */
+export function Rdiff_view_get_row_text_span(diff_view: Rid, row: number, side: RDiffSide): [result: number, x: number, width: number, room: number];
 
 /** The row under a point of the window, -1 when there is none. */
 export function Rdiff_view_get_row_at(diff_view: Rid, x: number, y: number): number;

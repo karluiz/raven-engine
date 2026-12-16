@@ -32124,6 +32124,35 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rdiff_view_set_change_settled$;
+
+    /**
+     * Marks a change as dealt with: its lines fade back and its first
+     * one has a tick. New texts start with none settled.
+     */
+    public static void Rdiff_view_set_change_settled(int diff_view, int change, int settled) {
+        MethodHandle $h = Rdiff_view_set_change_settled$;
+        if ($h == null) Rdiff_view_set_change_settled$ = $h = find("Rdiff_view_set_change_settled", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(diff_view, change, settled);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdiff_view_is_change_settled$;
+
+    public static int Rdiff_view_is_change_settled(int diff_view, int change) {
+        MethodHandle $h = Rdiff_view_is_change_settled$;
+        if ($h == null) Rdiff_view_is_change_settled$ = $h = find("Rdiff_view_is_change_settled", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(diff_view, change);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rdiff_view_get_current_change$;
 
     /**
@@ -32288,6 +32317,30 @@ public final class R {
             if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
             if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
             if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdiff_view_get_row_text_span$;
+
+    /**
+     * The code of a row on a side: where it starts in the window, how
+     * wide it is, and the room its side gives it (unified: the one column).
+     * Returns: R_FALSE when the row has no line of code there.
+     */
+    public static int Rdiff_view_get_row_text_span(int diff_view, int row, int side, float[] x, float[] width, float[] room) {
+        MethodHandle $h = Rdiff_view_get_row_text_span$;
+        if ($h == null) Rdiff_view_get_row_text_span$ = $h = find("Rdiff_view_get_row_text_span", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment width$ = width == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment room$ = room == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            int $r = (int) $h.invokeExact(diff_view, row, side, x$, width$, room$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
+            if (room != null && room.length > 0) room[0] = room$.get(JAVA_FLOAT, 0);
             return $r;
         } catch (Throwable $t) {
             throw fail($t);

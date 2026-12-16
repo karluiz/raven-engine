@@ -227,6 +227,22 @@ static void test_navigation(void) {
 	CHECK(Rdiff_view_get_current_change(view) == 0);
 	CHECK(Rdiff_view_get_first_visible_row(view) <= 19);
 
+	/* a settled change stays so until it is taken back, or other texts come */
+	CHECK(!Rdiff_view_is_change_settled(view, 1));
+	Rdiff_view_set_change_settled(view, 1, R_TRUE);
+	CHECK(Rdiff_view_is_change_settled(view, 1) && !Rdiff_view_is_change_settled(view, 0));
+	Rdraw_frame();
+	Rdiff_view_set_change_settled(view, 1, R_FALSE);
+	CHECK(!Rdiff_view_is_change_settled(view, 1));
+	CHECK(!Rdiff_view_is_change_settled(view, 99));
+	{
+		float span_x = 0.0f, span_w = 0.0f, room = 0.0f;
+		int at = Rdiff_view_get_first_visible_row(view);
+		CHECK(Rdiff_view_get_row_text_span(view, at, R_DIFF_RIGHT, &span_x, &span_w, &room));
+		CHECK(span_x > 0.0f && span_w >= 0.0f && room > 0.0f);
+		CHECK(!Rdiff_view_get_row_text_span(view, -1, R_DIFF_RIGHT, &span_x, &span_w, &room));
+	}
+
 	/* the keys: F7 / Shift+F7, Alt+Down / Alt+Up */
 	Rwidget_focus(view);
 	Rwindow_inject_key(g_window, R_KEY_F7, R_TRUE, 0);

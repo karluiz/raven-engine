@@ -1542,6 +1542,8 @@ static struct {
 	int (*Rdiff_view_get_change_count)(Rid);
 	int (*Rdiff_view_get_change)(Rid, int, int*, int*, int*, int*);
 	void (*Rdiff_view_go_to_change)(Rid, int);
+	void (*Rdiff_view_set_change_settled)(Rid, int, int);
+	int (*Rdiff_view_is_change_settled)(Rid, int);
 	int (*Rdiff_view_get_current_change)(Rid);
 	int (*Rdiff_view_next_change)(Rid);
 	int (*Rdiff_view_prev_change)(Rid);
@@ -1552,6 +1554,7 @@ static struct {
 	int (*Rdiff_view_get_first_visible_row)(Rid);
 	void (*Rdiff_view_scroll_to_row)(Rid, int);
 	int (*Rdiff_view_get_row_rect)(Rid, int, float*, float*, float*, float*);
+	int (*Rdiff_view_get_row_text_span)(Rid, int, RDiffSide, float*, float*, float*);
 	int (*Rdiff_view_get_row_at)(Rid, float, float);
 	void (*Rdiff_view_add_annotation)(Rid, RDiffSide, int, const char*);
 	void (*Rdiff_view_clear_annotations)(Rid);
@@ -3380,6 +3383,8 @@ static const struct {
 	{"Rdiff_view_get_change_count", offsetof(__typeof__(rn), Rdiff_view_get_change_count)},
 	{"Rdiff_view_get_change", offsetof(__typeof__(rn), Rdiff_view_get_change)},
 	{"Rdiff_view_go_to_change", offsetof(__typeof__(rn), Rdiff_view_go_to_change)},
+	{"Rdiff_view_set_change_settled", offsetof(__typeof__(rn), Rdiff_view_set_change_settled)},
+	{"Rdiff_view_is_change_settled", offsetof(__typeof__(rn), Rdiff_view_is_change_settled)},
 	{"Rdiff_view_get_current_change", offsetof(__typeof__(rn), Rdiff_view_get_current_change)},
 	{"Rdiff_view_next_change", offsetof(__typeof__(rn), Rdiff_view_next_change)},
 	{"Rdiff_view_prev_change", offsetof(__typeof__(rn), Rdiff_view_prev_change)},
@@ -3390,6 +3395,7 @@ static const struct {
 	{"Rdiff_view_get_first_visible_row", offsetof(__typeof__(rn), Rdiff_view_get_first_visible_row)},
 	{"Rdiff_view_scroll_to_row", offsetof(__typeof__(rn), Rdiff_view_scroll_to_row)},
 	{"Rdiff_view_get_row_rect", offsetof(__typeof__(rn), Rdiff_view_get_row_rect)},
+	{"Rdiff_view_get_row_text_span", offsetof(__typeof__(rn), Rdiff_view_get_row_text_span)},
 	{"Rdiff_view_get_row_at", offsetof(__typeof__(rn), Rdiff_view_get_row_at)},
 	{"Rdiff_view_add_annotation", offsetof(__typeof__(rn), Rdiff_view_add_annotation)},
 	{"Rdiff_view_clear_annotations", offsetof(__typeof__(rn), Rdiff_view_clear_annotations)},
@@ -31270,6 +31276,37 @@ static napi_value rn_w_Rdiff_view_go_to_change(napi_env env, napi_callback_info 
 	return result_;
 }
 
+static napi_value rn_w_Rdiff_view_set_change_settled(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rdiff_view_set_change_settled((Rid)a0, (int)a1, (int)a2);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_is_change_settled(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rdiff_view_is_change_settled((Rid)a0, (int)a1);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rdiff_view_get_current_change(napi_env env, napi_callback_info info) {
 	size_t argc = 1;
 	napi_value argv[1];
@@ -31437,6 +31474,38 @@ static napi_value rn_w_Rdiff_view_get_row_rect(napi_env env, napi_callback_info 
 		{
 			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
 			result_ = rn_tuple(env, 5, values_);
+		}
+	}
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_row_text_span(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3 = 0;
+	float a4 = 0;
+	float a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	int value_ = rn.Rdiff_view_get_row_text_span((Rid)a0, (int)a1, (RDiffSide)a2, &a3, &a4, &a5);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a3, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a4, &o1_);
+		napi_value o2_;
+		napi_create_double(env, (double)a5, &o2_);
+		{
+			const napi_value values_[4] = {result_, o0_, o1_, o2_};
+			result_ = rn_tuple(env, 4, values_);
 		}
 	}
 	return result_;
@@ -38245,6 +38314,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdiff_view_get_change_count", NULL, rn_w_Rdiff_view_get_change_count, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_change", NULL, rn_w_Rdiff_view_get_change, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_go_to_change", NULL, rn_w_Rdiff_view_go_to_change, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_change_settled", NULL, rn_w_Rdiff_view_set_change_settled, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_is_change_settled", NULL, rn_w_Rdiff_view_is_change_settled, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_current_change", NULL, rn_w_Rdiff_view_get_current_change, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_next_change", NULL, rn_w_Rdiff_view_next_change, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_prev_change", NULL, rn_w_Rdiff_view_prev_change, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -38255,6 +38326,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdiff_view_get_first_visible_row", NULL, rn_w_Rdiff_view_get_first_visible_row, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_scroll_to_row", NULL, rn_w_Rdiff_view_scroll_to_row, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_row_rect", NULL, rn_w_Rdiff_view_get_row_rect, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_row_text_span", NULL, rn_w_Rdiff_view_get_row_text_span, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_row_at", NULL, rn_w_Rdiff_view_get_row_at, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_add_annotation", NULL, rn_w_Rdiff_view_add_annotation, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_clear_annotations", NULL, rn_w_Rdiff_view_clear_annotations, NULL, NULL, NULL, napi_enumerable, NULL},

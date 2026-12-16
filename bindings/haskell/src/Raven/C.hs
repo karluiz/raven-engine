@@ -10243,6 +10243,12 @@ foreign import ccall safe "Rdiff_view_get_change" rdiff_view_get_change :: Rid -
 -- | Scrolls to a change (from 0) and marks it as the current one.
 foreign import ccall safe "Rdiff_view_go_to_change" rdiff_view_go_to_change :: Rid -> CInt -> IO ()
 
+-- | Marks a change as dealt with: its lines fade back and its first
+-- one has a tick. New texts start with none settled.
+foreign import ccall safe "Rdiff_view_set_change_settled" rdiff_view_set_change_settled :: Rid -> CInt -> CInt -> IO ()
+
+foreign import ccall safe "Rdiff_view_is_change_settled" rdiff_view_is_change_settled :: Rid -> CInt -> IO CInt
+
 -- | The current change, -1 before the first one is gone to.
 foreign import ccall safe "Rdiff_view_get_current_change" rdiff_view_get_current_change :: Rid -> IO CInt
 
@@ -10275,6 +10281,11 @@ foreign import ccall safe "Rdiff_view_scroll_to_row" rdiff_view_scroll_to_row ::
 -- places something beside a line, such as the actions of a change. Follows the scrolling.
 -- Returns: R_TRUE when the whole row is in view.
 foreign import ccall safe "Rdiff_view_get_row_rect" rdiff_view_get_row_rect :: Rid -> CInt -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
+
+-- | The code of a row on a side: where it starts in the window, how
+-- wide it is, and the room its side gives it (unified: the one column).
+-- Returns: R_FALSE when the row has no line of code there.
+foreign import ccall safe "Rdiff_view_get_row_text_span" rdiff_view_get_row_text_span :: Rid -> CInt -> RDiffSide -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
 
 -- | The row under a point of the window, -1 when there is none.
 foreign import ccall safe "Rdiff_view_get_row_at" rdiff_view_get_row_at :: Rid -> CFloat -> CFloat -> IO CInt

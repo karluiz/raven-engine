@@ -1666,6 +1666,8 @@ const _symbols = {
 	Rdiff_view_get_change_count: { args: ["u32"], returns: "i32" },
 	Rdiff_view_get_change: { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rdiff_view_go_to_change: { args: ["u32", "i32"], returns: "void" },
+	Rdiff_view_set_change_settled: { args: ["u32", "i32", "i32"], returns: "void" },
+	Rdiff_view_is_change_settled: { args: ["u32", "i32"], returns: "i32" },
 	Rdiff_view_get_current_change: { args: ["u32"], returns: "i32" },
 	Rdiff_view_next_change: { args: ["u32"], returns: "i32" },
 	Rdiff_view_prev_change: { args: ["u32"], returns: "i32" },
@@ -1676,6 +1678,7 @@ const _symbols = {
 	Rdiff_view_get_first_visible_row: { args: ["u32"], returns: "i32" },
 	Rdiff_view_scroll_to_row: { args: ["u32", "i32"], returns: "void" },
 	Rdiff_view_get_row_rect: { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
+	Rdiff_view_get_row_text_span: { args: ["u32", "i32", "i32", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rdiff_view_get_row_at: { args: ["u32", "f32", "f32"], returns: "i32" },
 	Rdiff_view_add_annotation: { args: ["u32", "i32", "i32", "ptr"], returns: "void" },
 	Rdiff_view_clear_annotations: { args: ["u32"], returns: "void" },
@@ -18643,6 +18646,18 @@ export function Rdiff_view_go_to_change(diff_view: Rid, change: number): void {
 	_lib.Rdiff_view_go_to_change(diff_view, change);
 }
 
+/**
+ * Marks a change as dealt with: its lines fade back and its first
+ * one has a tick. New texts start with none settled.
+ */
+export function Rdiff_view_set_change_settled(diff_view: Rid, change: number, settled: number): void {
+	_lib.Rdiff_view_set_change_settled(diff_view, change, settled);
+}
+
+export function Rdiff_view_is_change_settled(diff_view: Rid, change: number): number {
+	return _lib.Rdiff_view_is_change_settled(diff_view, change);
+}
+
 /** The current change, -1 before the first one is gone to. */
 export function Rdiff_view_get_current_change(diff_view: Rid): number {
 	return _lib.Rdiff_view_get_current_change(diff_view);
@@ -18708,6 +18723,19 @@ export function Rdiff_view_get_row_rect(diff_view: Rid, row: number): [result: n
 	const height_ = new Float32Array(1);
 	const result_ = _lib.Rdiff_view_get_row_rect(diff_view, row, x_, y_, width_, height_);
 	return [result_, x_[0]!, y_[0]!, width_[0]!, height_[0]!];
+}
+
+/**
+ * The code of a row on a side: where it starts in the window, how
+ * wide it is, and the room its side gives it (unified: the one column).
+ * Returns: R_FALSE when the row has no line of code there.
+ */
+export function Rdiff_view_get_row_text_span(diff_view: Rid, row: number, side: RDiffSide): [result: number, x: number, width: number, room: number] {
+	const x_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const room_ = new Float32Array(1);
+	const result_ = _lib.Rdiff_view_get_row_text_span(diff_view, row, side, x_, width_, room_);
+	return [result_, x_[0]!, width_[0]!, room_[0]!];
 }
 
 /** The row under a point of the window, -1 when there is none. */

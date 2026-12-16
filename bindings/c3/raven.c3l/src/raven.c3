@@ -7535,6 +7535,14 @@ fn bool DiffView.get_change(self, CInt change, CInt* left_line, CInt* left_count
 <* Scrolls to a change (from 0) and marks it as the current one. *>
 fn void DiffView.go_to_change(self, CInt change) @inline => c::r_diff_view_go_to_change((c::Rid)self, change);
 
+<*
+ Marks a change as dealt with: its lines fade back and its first
+ one has a tick. New texts start with none settled.
+*>
+fn void DiffView.set_change_settled(self, CInt change, CInt settled) @inline => c::r_diff_view_set_change_settled((c::Rid)self, change, settled);
+
+fn bool DiffView.is_change_settled(self, CInt change) @inline => c::r_diff_view_is_change_settled((c::Rid)self, change) != 0;
+
 <* The current change, -1 before the first one is gone to. *>
 fn CInt DiffView.get_current_change(self) @inline => c::r_diff_view_get_current_change((c::Rid)self);
 
@@ -7573,6 +7581,13 @@ fn void DiffView.scroll_to_row(self, CInt row) @inline => c::r_diff_view_scroll_
  Returns R_TRUE when the whole row is in view.
 *>
 fn bool DiffView.get_row_rect(self, CInt row, float* x, float* y, float* width, float* height) @inline => c::r_diff_view_get_row_rect((c::Rid)self, row, x, y, width, height) != 0;
+
+<*
+ The code of a row on a side: where it starts in the window, how
+ wide it is, and the room its side gives it (unified: the one column).
+ Returns R_FALSE when the row has no line of code there.
+*>
+fn bool DiffView.get_row_text_span(self, CInt row, DiffSide side, float* x, float* width, float* room) @inline => c::r_diff_view_get_row_text_span((c::Rid)self, row, (c::RDiffSide)side, x, width, room) != 0;
 
 <* The row under a point of the window, -1 when there is none. *>
 fn CInt DiffView.get_row_at(self, float x, float y) @inline => c::r_diff_view_get_row_at((c::Rid)self, x, y);

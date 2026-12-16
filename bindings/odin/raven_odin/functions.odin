@@ -14,11 +14,11 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1319 of the 1832 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 481 are raw only: call them through the package `raven`, imported as `raw`.
+// 1319 of the 1835 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 484 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
-//   a handle that is not known (233):
+//   a handle that is not known (236):
 //     Rwindow_set_owner Rmenu_add_menu Rchart_set_kind Rchart_get_kind Rchart_set_title Rchart_get_title
 //     Rchart_set_format Rchart_set_color Rchart_set_legend Rchart_clear Rchart_get_hovered Rchart_add_slice
 //     Rchart_remove_slice Rchart_get_slice_count Rchart_set_slice_value Rchart_get_slice_value
@@ -67,9 +67,10 @@
 //     Rdiff_view_get_mode Rdiff_view_set_context Rdiff_view_get_context Rdiff_view_set_flags
 //     Rdiff_view_get_flags Rdiff_view_set_word_diff Rdiff_view_set_line_numbers Rdiff_view_set_language
 //     Rdiff_view_get_change_count Rdiff_view_get_change Rdiff_view_go_to_change
-//     Rdiff_view_get_current_change Rdiff_view_next_change Rdiff_view_prev_change Rdiff_view_get_row_count
-//     Rdiff_view_get_row Rdiff_view_get_row_text Rdiff_view_expand Rdiff_view_get_first_visible_row
-//     Rdiff_view_scroll_to_row Rdiff_view_get_row_rect Rdiff_view_get_row_at Rdiff_view_add_annotation
+//     Rdiff_view_set_change_settled Rdiff_view_is_change_settled Rdiff_view_get_current_change
+//     Rdiff_view_next_change Rdiff_view_prev_change Rdiff_view_get_row_count Rdiff_view_get_row
+//     Rdiff_view_get_row_text Rdiff_view_expand Rdiff_view_get_first_visible_row Rdiff_view_scroll_to_row
+//     Rdiff_view_get_row_rect Rdiff_view_get_row_text_span Rdiff_view_get_row_at Rdiff_view_add_annotation
 //     Rdiff_view_clear_annotations Rdiff_view_get_selected_text Rdiff_view_set_line_clicked_callback
 //     Rmermaid_view_set_source Rmermaid_view_get_source Rmermaid_view_load_file Rmermaid_view_get_kind
 //     Rmermaid_view_get_error_line Rmermaid_view_get_error Rmermaid_view_get_summary

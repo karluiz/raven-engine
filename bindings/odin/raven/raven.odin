@@ -6197,6 +6197,10 @@ foreign lib {
 	Rdiff_view_get_change :: proc(diff_view: Rid, change: i32, left_line: ^i32, left_count: ^i32, right_line: ^i32, right_count: ^i32) -> i32 ---
 	// Scrolls to a change (from 0) and marks it as the current one.
 	Rdiff_view_go_to_change :: proc(diff_view: Rid, change: i32) ---
+	// Marks a change as dealt with: its lines fade back and its first
+	// one has a tick. New texts start with none settled.
+	Rdiff_view_set_change_settled :: proc(diff_view: Rid, change: i32, settled: i32) ---
+	Rdiff_view_is_change_settled :: proc(diff_view: Rid, change: i32) -> i32 ---
 	// The current change, -1 before the first one is gone to.
 	Rdiff_view_get_current_change :: proc(diff_view: Rid) -> i32 ---
 	// Goes to the next / previous change. Returns: Its index, -1 when there is none.
@@ -6220,6 +6224,10 @@ foreign lib {
 	// places something beside a line, such as the actions of a change. Follows the scrolling.
 	// Returns: R_TRUE when the whole row is in view.
 	Rdiff_view_get_row_rect :: proc(diff_view: Rid, row: i32, x: ^f32, y: ^f32, width: ^f32, height: ^f32) -> i32 ---
+	// The code of a row on a side: where it starts in the window, how
+	// wide it is, and the room its side gives it (unified: the one column).
+	// Returns: R_FALSE when the row has no line of code there.
+	Rdiff_view_get_row_text_span :: proc(diff_view: Rid, row: i32, side: RDiffSide, x: ^f32, width: ^f32, room: ^f32) -> i32 ---
 	// The row under a point of the window, -1 when there is none.
 	Rdiff_view_get_row_at :: proc(diff_view: Rid, x: f32, y: f32) -> i32 ---
 	// Attaches a short note to a line (a review comment, an error): a

@@ -78,6 +78,7 @@ typedef struct rvn_dv_hunk_t {
 typedef struct rvn_dv_change_t {
 	uint32_t first, end;
 	int left, left_count, right, right_count;
+	uint8_t settled;
 } rvn_dv_change_t;
 
 typedef struct rvn_dv_note_t {
@@ -1075,6 +1076,15 @@ static void rvn_dv_paint(rvn_widget_t* widget, RPainter* painter) {
 			default:
 				break;
 		}
+		/* a settled change: faded back into the ground, a tick on its first line */
+		if (r->kind == RVN_DV_ROW_LINE || r->kind == RVN_DV_ROW_PAIR) {
+			int change = rvn_dv_row_change(dv, i);
+			if (change >= 0 && dv->changes[change].settled) {
+				rvn_paint_rect(painter, line, rvn_color_fade(rvn_widget_color(widget, R_COLOR_INPUT), 0.42f));
+				if (i == 0 || rvn_dv_row_change(dv, i - 1) != change)
+					rvn_paint_icon(painter, RVN_ICON_CHECK, m.body.x + RVN_DV_MARK + 7.0f, y + m.row * 0.5f, 8.0f, accent);
+			}
+		}
 		/* the current change: a bar of the accent at the left */
 		if (dv->current >= 0 && (r->kind == RVN_DV_ROW_LINE || r->kind == RVN_DV_ROW_PAIR) && rvn_dv_row_change(dv, i) == dv->current) {
 			rvn_paint_rect(painter, rvn_rect(m.body.x, y, RVN_DV_MARK, m.row), accent);
@@ -1746,6 +1756,27 @@ void Rdiff_view_go_to_change(Rid id, int change) {
 	rvn_dv_go_to((rvn_diff_view_t*)widget, change);
 }
 
+void Rdiff_view_set_change_settled(Rid id, int change, int settled) {
+	rvn_diff_view_t* dv;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);
+	dv = (rvn_diff_view_t*)widget;
+	rvn_dv_ensure(dv);
+	if (change < 0 || change >= (int)dv->change_count) {
+		rvn_error(R_ERROR_INVALID_VALUE, R_SEVERITY_ERROR, "Rdiff_view_set_change_settled: invalid change %d", change);
+		return;
+	}
+	if (dv->changes[change].settled == (settled ? 1 : 0)) return;
+	dv->changes[change].settled = settled ? 1 : 0;
+	Rwidget_invalidate(id);
+}
+
+int Rdiff_view_is_change_settled(Rid id, int change) {
+	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, R_FALSE);
+	rvn_dv_ensure((rvn_diff_view_t*)widget);
+	if (change < 0 || change >= (int)((rvn_diff_view_t*)widget)->change_count) return R_FALSE;
+	return ((rvn_diff_view_t*)widget)->changes[change].settled;
+}
+
 int Rdiff_view_get_current_change(Rid id) {
 	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, -1);
 	rvn_dv_ensure((rvn_diff_view_t*)widget);
@@ -1893,6 +1924,26 @@ int Rdiff_view_get_row_rect(Rid id, int row, float* x, float* y, float* width, f
 	if (width) *width = m.body.w;
 	if (height) *height = m.row;
 	return row >= 0 && row < (int)dv->row_count && top >= -0.5f && top + m.row <= m.body.h + 0.5f;
+}
+
+int Rdiff_view_get_row_text_span(Rid id, int row, RDiffSide side, float* x, float* width, float* room) {
+	rvn_diff_view_t* dv;
+	rvn_dv_metrics_t m;
+	const char* text;
+	int entry, length = 0, pane;
+	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, R_FALSE);
+	dv = (rvn_diff_view_t*)widget;
+	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
+	rvn_dv_ensure(dv);
+	entry = rvn_dv_row_entry(dv, row, side);
+	if (entry < 0) return R_FALSE;
+	rvn_dv_metrics(dv, &m);
+	text = rvn_dv_entry_text(dv, entry, side, m.panes == 1, &length);
+	pane = m.panes == 2 && side == R_DIFF_RIGHT ? 1 : 0;
+	if (x) *x = rvn_widget_origin(widget).x + m.text_x[pane] + RVN_DV_PAD * 0.5f - dv->hbar.offset;
+	if (width) *width = text ? rvn_dv_advance(&m, text, length) : 0.0f;
+	if (room) *room = rvn_maxf(0.0f, m.text_w - RVN_DV_PAD * 0.5f);
+	return R_TRUE;
 }
 
 int Rdiff_view_get_row_at(Rid id, float x, float y) {

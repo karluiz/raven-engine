@@ -13519,6 +13519,16 @@ namespace Raven
         public static extern void Rdiff_view_go_to_change(uint diff_view, int change);
 
         /// <summary>
+        /// Marks a change as dealt with: its lines fade back and its first
+        /// one has a tick. New texts start with none settled.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_change_settled(uint diff_view, int change, int settled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_is_change_settled(uint diff_view, int change);
+
+        /// <summary>
         /// The current change, -1 before the first one is gone to.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -13577,6 +13587,14 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rdiff_view_get_row_rect(uint diff_view, int row, out float x, out float y, out float width, out float height);
+
+        /// <summary>
+        /// The code of a row on a side: where it starts in the window, how
+        /// wide it is, and the room its side gives it (unified: the one column).
+        /// Returns: R_FALSE when the row has no line of code there.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_row_text_span(uint diff_view, int row, RDiffSide side, out float x, out float width, out float room);
 
         /// <summary>
         /// The row under a point of the window, -1 when there is none.
