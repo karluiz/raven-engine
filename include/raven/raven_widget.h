@@ -464,6 +464,15 @@ extern "C" {
 	 * inherited by its descendants.
 	 */
 	RAVEN_API void Rwidget_set_color(Rid widget, RColorRole role, float r, float g, float b, float a);
+	/**
+	 * @brief Gives a color of one widget another role of the theme: a label
+	 * in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+	 * a color read with Rwidget_get_color and set with Rwidget_set_color, it
+	 * follows the theme when that changes.
+	 * @param from The role of the theme of the widget to take (not a color set on the widget or by a style).
+	 * @param alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+	 */
+	RAVEN_API void Rwidget_set_color_role(Rid widget, RColorRole role, RColorRole from, float alpha);
 	RAVEN_API void Rwidget_clear_color(Rid widget, RColorRole role);
 	/**
 	 * @brief The color the widget is drawn with for a role: its own, else

@@ -465,6 +465,8 @@ extern "C" {
 	 * the text around it until a tint is given; then in the tint. XML: Tint.
 	 */
 	RAVEN_API void Rimage_set_tint_color(Rid image, float r, float g, float b, float a);
+	/** @brief Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). */
+	RAVEN_API void Rimage_set_tint_role(Rid image, RColorRole role, float alpha);
 	/** @brief R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText. */
 	RAVEN_API void Rimage_set_tint_text(Rid image, int enabled);
 	RAVEN_API void Rimage_set_stretch(Rid image, RStretch stretch);

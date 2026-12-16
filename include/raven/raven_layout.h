@@ -93,6 +93,8 @@ extern "C" {
 	RAVEN_API void Rborder_set_background(Rid border, float r, float g, float b, float a);
 	/** @brief Outline width and color. Width 0 draws no outline (default). */
 	RAVEN_API void Rborder_set_outline(Rid border, float width, float r, float g, float b, float a);
+	/** @brief Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). */
+	RAVEN_API void Rborder_set_outline_role(Rid border, float width, RColorRole role, float alpha);
 	RAVEN_API void Rborder_set_corner_radius(Rid border, float top_left, float top_right, float bottom_right, float bottom_left);
 	/** @brief Soft drop shadow behind the border. Blur 0 disables it (default). */
 	RAVEN_API void Rborder_set_shadow(Rid border, float blur, float offset_x, float offset_y);

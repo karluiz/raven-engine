@@ -18,7 +18,7 @@
 #define RVN_COLOR_INDEX(role) ((int)(role) - (int)R_COLOR_WINDOW)
 #define RVN_METRIC_INDEX(metric) ((int)(metric) - (int)R_METRIC_FONT_SIZE)
 
-static int rvn_color_valid(RColorRole role) {
+int rvn_color_valid(RColorRole role) {
 	return role >= R_COLOR_WINDOW && role < R_COLOR_LAST_;
 }
 
@@ -1135,7 +1135,13 @@ rvn_color_t rvn_widget_color(const rvn_widget_t* widget, RColorRole role) {
 	int index = RVN_COLOR_INDEX(role);
 	uint64_t bit = (uint64_t)1 << index;
 	const rvn_style_match_t* match;
-	if (widget->style && (widget->style->color_mask & bit)) return widget->style->colors[index];
+	if (widget->style && (widget->style->color_mask & bit)) {
+		/* a color by role (Rwidget_set_color_role): the one of the theme now, as strong as its alpha */
+		if (widget->style->links[index]) {
+			return rvn_color_fade(rvn_widget_theme(widget)->colors[widget->style->links[index] - 1], (float)rvn_color_a(widget->style->colors[index]) / 255.0f);
+		}
+		return widget->style->colors[index];
+	}
 	match = rvn_widget_match(widget);
 	if (match && (match->style.color_mask & bit)) return match->style.colors[index];
 	return rvn_widget_theme(widget)->colors[index];
@@ -1212,8 +1218,21 @@ void rvn_widget_set_color(rvn_widget_t* widget, RColorRole role, rvn_color_t col
 	rvn_style_t* style = rvn_widget_style(widget);
 	int index = RVN_COLOR_INDEX(role);
 	/* the same again changes nothing: an application that says it every frame must not keep the window drawing */
-	if ((style->color_mask & ((uint64_t)1 << index)) && style->colors[index] == color) return;
+	if ((style->color_mask & ((uint64_t)1 << index)) && !style->links[index] && style->colors[index] == color) return;
 	style->colors[index] = color;
+	style->links[index] = 0;
+	style->color_mask |= (uint64_t)1 << index;
+	rvn_widget_invalidate_paint(widget);
+}
+
+static void rvn_widget_link_color(rvn_widget_t* widget, RColorRole role, RColorRole from, float alpha) {
+	rvn_style_t* style = rvn_widget_style(widget);
+	int index = RVN_COLOR_INDEX(role);
+	uint8_t link = (uint8_t)(RVN_COLOR_INDEX(from) + 1);
+	rvn_color_t strength = rvn_rgba(1.0f, 1.0f, 1.0f, alpha);
+	if ((style->color_mask & ((uint64_t)1 << index)) && style->links[index] == link && style->colors[index] == strength) return;
+	style->colors[index] = strength;
+	style->links[index] = link;
 	style->color_mask |= (uint64_t)1 << index;
 	rvn_widget_invalidate_paint(widget);
 }
@@ -1355,6 +1374,15 @@ void Rwidget_set_color(Rid id, RColorRole role, float r, float g, float b, float
 		return;
 	}
 	rvn_widget_set_color(widget, role, rvn_rgba(r, g, b, a));
+}
+
+void Rwidget_set_color_role(Rid id, RColorRole role, RColorRole from, float alpha) {
+	RVN_WIDGET_VOID(widget, id, 0);
+	if (!rvn_color_valid(role) || !rvn_color_valid(from)) {
+		rvn_error(R_ERROR_INVALID_ENUM, R_SEVERITY_ERROR, "Rwidget_set_color_role: invalid color role");
+		return;
+	}
+	rvn_widget_link_color(widget, role, from, alpha);
 }
 
 void Rwidget_clear_color(Rid id, RColorRole role) {

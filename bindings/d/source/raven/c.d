@@ -4126,6 +4126,13 @@ void Rwidget_invalidate(Rid widget);
 /// Overrides a theme color for one widget. R_COLOR_TEXT is also
 /// inherited by its descendants.
 void Rwidget_set_color(Rid widget, RColorRole role, float r, float g, float b, float a);
+/// Gives a color of one widget another role of the theme: a label
+/// in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+/// a color read with Rwidget_get_color and set with Rwidget_set_color, it
+/// follows the theme when that changes.
+/// from The role of the theme of the widget to take (not a color set on the widget or by a style).
+/// alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+void Rwidget_set_color_role(Rid widget, RColorRole role, RColorRole from, float alpha);
 void Rwidget_clear_color(Rid widget, RColorRole role);
 /// The color the widget is drawn with for a role: its own, else
 /// the one of the styles of its theme that apply to it, else the one of
@@ -4192,6 +4199,8 @@ void Rborder_set_padding(Rid border, float left, float top, float right, float b
 void Rborder_set_background(Rid border, float r, float g, float b, float a);
 /// Outline width and color. Width 0 draws no outline (default).
 void Rborder_set_outline(Rid border, float width, float r, float g, float b, float a);
+/// Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+void Rborder_set_outline_role(Rid border, float width, RColorRole role, float alpha);
 void Rborder_set_corner_radius(Rid border, float top_left, float top_right, float bottom_right, float bottom_left);
 /// Soft drop shadow behind the border. Blur 0 disables it (default).
 void Rborder_set_shadow(Rid border, float blur, float offset_x, float offset_y);
@@ -4409,6 +4418,8 @@ void Rimage_set_texture(Rid image, Rid texture);
 /// currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
 /// the text around it until a tint is given; then in the tint. XML: Tint.
 void Rimage_set_tint_color(Rid image, float r, float g, float b, float a);
+/// Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+void Rimage_set_tint_role(Rid image, RColorRole role, float alpha);
 /// R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
 void Rimage_set_tint_text(Rid image, int enabled);
 void Rimage_set_stretch(Rid image, RStretch stretch);

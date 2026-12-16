@@ -6672,6 +6672,14 @@ foreign import ccall safe "Rwidget_invalidate" rwidget_invalidate :: Rid -> IO (
 -- inherited by its descendants.
 foreign import ccall safe "Rwidget_set_color" rwidget_set_color :: Rid -> RColorRole -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
+-- | Gives a color of one widget another role of the theme: a label
+-- in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+-- a color read with Rwidget_get_color and set with Rwidget_set_color, it
+-- follows the theme when that changes.
+-- from The role of the theme of the widget to take (not a color set on the widget or by a style).
+-- alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+foreign import ccall safe "Rwidget_set_color_role" rwidget_set_color_role :: Rid -> RColorRole -> RColorRole -> CFloat -> IO ()
+
 foreign import ccall safe "Rwidget_clear_color" rwidget_clear_color :: Rid -> RColorRole -> IO ()
 
 -- | The color the widget is drawn with for a role: its own, else
@@ -6762,6 +6770,9 @@ foreign import ccall safe "Rborder_set_background" rborder_set_background :: Rid
 
 -- | Outline width and color. Width 0 draws no outline (default).
 foreign import ccall safe "Rborder_set_outline" rborder_set_outline :: Rid -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
+
+-- | Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+foreign import ccall safe "Rborder_set_outline_role" rborder_set_outline_role :: Rid -> CFloat -> RColorRole -> CFloat -> IO ()
 
 foreign import ccall safe "Rborder_set_corner_radius" rborder_set_corner_radius :: Rid -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
@@ -7079,6 +7090,9 @@ foreign import ccall safe "Rimage_set_texture" rimage_set_texture :: Rid -> Rid 
 -- currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
 -- the text around it until a tint is given; then in the tint. XML: Tint.
 foreign import ccall safe "Rimage_set_tint_color" rimage_set_tint_color :: Rid -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
+
+-- | Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+foreign import ccall safe "Rimage_set_tint_role" rimage_set_tint_role :: Rid -> RColorRole -> CFloat -> IO ()
 
 -- | R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
 foreign import ccall safe "Rimage_set_tint_text" rimage_set_tint_text :: Rid -> CInt -> IO ()

@@ -6052,6 +6052,16 @@ export function Rwidget_invalidate(widget: Rid): void;
  */
 export function Rwidget_set_color(widget: Rid, role: RColorRole, r: number, g: number, b: number, a: number): void;
 
+/**
+ * Gives a color of one widget another role of the theme: a label
+ * in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+ * a color read with Rwidget_get_color and set with Rwidget_set_color, it
+ * follows the theme when that changes.
+ * from The role of the theme of the widget to take (not a color set on the widget or by a style).
+ * alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+ */
+export function Rwidget_set_color_role(widget: Rid, role: RColorRole, from: RColorRole, alpha: number): void;
+
 export function Rwidget_clear_color(widget: Rid, role: RColorRole): void;
 
 /**
@@ -6158,6 +6168,9 @@ export function Rborder_set_background(border: Rid, r: number, g: number, b: num
 
 /** Outline width and color. Width 0 draws no outline (default). */
 export function Rborder_set_outline(border: Rid, width: number, r: number, g: number, b: number, a: number): void;
+
+/** Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). */
+export function Rborder_set_outline_role(border: Rid, width: number, role: RColorRole, alpha: number): void;
 
 export function Rborder_set_corner_radius(border: Rid, top_left: number, top_right: number, bottom_right: number, bottom_left: number): void;
 
@@ -6513,6 +6526,9 @@ export function Rimage_set_texture(image: Rid, texture: Rid): void;
  * the text around it until a tint is given; then in the tint. XML: Tint.
  */
 export function Rimage_set_tint_color(image: Rid, r: number, g: number, b: number, a: number): void;
+
+/** Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). */
+export function Rimage_set_tint_role(image: Rid, role: RColorRole, alpha: number): void;
 
 /** R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText. */
 export function Rimage_set_tint_text(image: Rid, enabled: number): void;

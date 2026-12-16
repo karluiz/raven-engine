@@ -487,6 +487,7 @@ RVN_INLINE int rvn_widget_liquid(const rvn_widget_t* widget) {
 }
 int rvn_parse_material(const char* text, RMaterial* material);
 
+int rvn_color_valid(RColorRole role);
 rvn_color_t rvn_widget_color(const rvn_widget_t* widget, RColorRole role);
 float rvn_widget_metric(const rvn_widget_t* widget, RMetric metric);
 int   rvn_widget_has_color(const rvn_widget_t* widget, RColorRole role);

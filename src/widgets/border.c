@@ -16,6 +16,8 @@ typedef struct rvn_border_t {
 	float outline_width;
 	rvn_color_t outline_color;
 	int outline_themed;
+	/* the role of the theme the outline is drawn in (Rborder_set_outline_role), 0: none; outline_color then holds its strength */
+	RColorRole outline_role;
 	float shadow_blur;
 	rvn_vec2_t shadow_offset;
 	/* an effect as the background (raven_shader.h), or R_INVALID_ID */
@@ -131,6 +133,7 @@ static void rvn_border_paint(rvn_widget_t* widget, RPainter* painter) {
 	float radii[4];
 	rvn_color_t outline = border->outline_themed ? rvn_widget_color(widget, R_COLOR_BORDER) : border->outline_color;
 	int i;
+	if (border->outline_role) outline = rvn_color_fade(RVN_THEME_COLOR_OF(rvn_widget_theme(widget), border->outline_role), (float)rvn_color_a(border->outline_color) / 255.0f);
 
 	/* (a border without a color is only a padding) */
 	if (rvn_color_a(rvn_widget_color(widget, R_COLOR_PANEL)) == 0 && border->outline_width <= 0.0f && border->effect == R_INVALID_ID) return;
@@ -200,6 +203,7 @@ static int rvn_border_set_attribute(rvn_widget_t* widget, const char* name, cons
 	} else if (RVN_ATTR("BorderColor")) {
 		if (!rvn_parse_color(value, &border->outline_color)) return R_FALSE;
 		border->outline_themed = R_FALSE;
+		border->outline_role = (RColorRole)0;
 		if (border->outline_width <= 0.0f) border->outline_width = 1.0f;
 	} else if (RVN_ATTR("BorderWidth")) {
 		if (!rvn_parse_float(value, &border->outline_width)) return R_FALSE;
@@ -309,7 +313,18 @@ void Rborder_set_outline(Rid id, float width, float r, float g, float b, float a
 	((rvn_border_t*)widget)->outline_width = width > 0.0f ? width : 0.0f;
 	((rvn_border_t*)widget)->outline_color = rvn_rgba(r, g, b, a);
 	((rvn_border_t*)widget)->outline_themed = R_FALSE;
+	((rvn_border_t*)widget)->outline_role = (RColorRole)0;
 	rvn_widget_invalidate_paint(widget);
+}
+
+void Rborder_set_outline_role(Rid id, float width, RColorRole role, float alpha) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_BORDER);
+	if (!rvn_color_valid(role)) {
+		rvn_error(R_ERROR_INVALID_ENUM, R_SEVERITY_ERROR, "Rborder_set_outline_role: invalid color role");
+		return;
+	}
+	Rborder_set_outline(id, width, 1.0f, 1.0f, 1.0f, alpha);
+	((rvn_border_t*)widget)->outline_role = role;
 }
 
 void Rborder_set_corner_radius(Rid id, float top_left, float top_right, float bottom_right, float bottom_left) {

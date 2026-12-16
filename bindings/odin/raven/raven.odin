@@ -3779,6 +3779,13 @@ foreign lib {
 	// Overrides a theme color for one widget. R_COLOR_TEXT is also
 	// inherited by its descendants.
 	Rwidget_set_color :: proc(widget: Rid, role: RColorRole, r: f32, g: f32, b: f32, a: f32) ---
+	// Gives a color of one widget another role of the theme: a label
+	// in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+	// a color read with Rwidget_get_color and set with Rwidget_set_color, it
+	// follows the theme when that changes.
+	// from The role of the theme of the widget to take (not a color set on the widget or by a style).
+	// alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+	Rwidget_set_color_role :: proc(widget: Rid, role: RColorRole, from: RColorRole, alpha: f32) ---
 	Rwidget_clear_color :: proc(widget: Rid, role: RColorRole) ---
 	// The color the widget is drawn with for a role: its own, else
 	// the one of the styles of its theme that apply to it, else the one of
@@ -3845,6 +3852,8 @@ foreign lib {
 	Rborder_set_background :: proc(border: Rid, r: f32, g: f32, b: f32, a: f32) ---
 	// Outline width and color. Width 0 draws no outline (default).
 	Rborder_set_outline :: proc(border: Rid, width: f32, r: f32, g: f32, b: f32, a: f32) ---
+	// Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+	Rborder_set_outline_role :: proc(border: Rid, width: f32, role: RColorRole, alpha: f32) ---
 	Rborder_set_corner_radius :: proc(border: Rid, top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) ---
 	// Soft drop shadow behind the border. Blur 0 disables it (default).
 	Rborder_set_shadow :: proc(border: Rid, blur: f32, offset_x: f32, offset_y: f32) ---
@@ -4062,6 +4071,8 @@ foreign lib {
 	// currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
 	// the text around it until a tint is given; then in the tint. XML: Tint.
 	Rimage_set_tint_color :: proc(image: Rid, r: f32, g: f32, b: f32, a: f32) ---
+	// Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+	Rimage_set_tint_role :: proc(image: Rid, role: RColorRole, alpha: f32) ---
 	// R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
 	Rimage_set_tint_text :: proc(image: Rid, enabled: i32) ---
 	Rimage_set_stretch :: proc(image: Rid, stretch: RStretch) ---

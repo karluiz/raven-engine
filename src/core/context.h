@@ -20,6 +20,8 @@ typedef struct rvn_style_t {
 	uint64_t color_mask;
 	uint32_t metric_mask;
 	rvn_color_t colors[R_COLOR_COUNT];
+	/** For each color, the role of the theme it takes plus one (Rwidget_set_color_role), 0: none. The color then holds only its strength, in its alpha. */
+	uint8_t links[R_COLOR_COUNT];
 	float metrics[R_METRIC_COUNT];
 } rvn_style_t;
 

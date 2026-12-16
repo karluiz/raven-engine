@@ -435,6 +435,7 @@ typedef struct rl_table {
 	void (*Rwidget_set_context_menu)(Rid, Rid);
 	void (*Rwidget_invalidate)(Rid);
 	void (*Rwidget_set_color)(Rid, RColorRole, float, float, float, float);
+	void (*Rwidget_set_color_role)(Rid, RColorRole, RColorRole, float);
 	void (*Rwidget_clear_color)(Rid, RColorRole);
 	void (*Rwidget_get_color)(Rid, RColorRole, float*, float*, float*, float*);
 	void (*Rwidget_set_material)(Rid, RMaterial);
@@ -460,6 +461,7 @@ typedef struct rl_table {
 	void (*Rborder_set_padding)(Rid, float, float, float, float);
 	void (*Rborder_set_background)(Rid, float, float, float, float);
 	void (*Rborder_set_outline)(Rid, float, float, float, float, float);
+	void (*Rborder_set_outline_role)(Rid, float, RColorRole, float);
 	void (*Rborder_set_corner_radius)(Rid, float, float, float, float);
 	void (*Rborder_set_shadow)(Rid, float, float, float);
 	void (*Rborder_set_material)(Rid, RMaterial);
@@ -560,6 +562,7 @@ typedef struct rl_table {
 	float (*Rprogress_bar_get_value)(Rid);
 	void (*Rimage_set_texture)(Rid, Rid);
 	void (*Rimage_set_tint_color)(Rid, float, float, float, float);
+	void (*Rimage_set_tint_role)(Rid, RColorRole, float);
 	void (*Rimage_set_tint_text)(Rid, int);
 	void (*Rimage_set_stretch)(Rid, RStretch);
 	void (*Rimage_set_region)(Rid, float, float, float, float);
@@ -2283,6 +2286,7 @@ static const struct {
 	{"Rwidget_set_context_menu", offsetof(rl_table, Rwidget_set_context_menu)},
 	{"Rwidget_invalidate", offsetof(rl_table, Rwidget_invalidate)},
 	{"Rwidget_set_color", offsetof(rl_table, Rwidget_set_color)},
+	{"Rwidget_set_color_role", offsetof(rl_table, Rwidget_set_color_role)},
 	{"Rwidget_clear_color", offsetof(rl_table, Rwidget_clear_color)},
 	{"Rwidget_get_color", offsetof(rl_table, Rwidget_get_color)},
 	{"Rwidget_set_material", offsetof(rl_table, Rwidget_set_material)},
@@ -2308,6 +2312,7 @@ static const struct {
 	{"Rborder_set_padding", offsetof(rl_table, Rborder_set_padding)},
 	{"Rborder_set_background", offsetof(rl_table, Rborder_set_background)},
 	{"Rborder_set_outline", offsetof(rl_table, Rborder_set_outline)},
+	{"Rborder_set_outline_role", offsetof(rl_table, Rborder_set_outline_role)},
 	{"Rborder_set_corner_radius", offsetof(rl_table, Rborder_set_corner_radius)},
 	{"Rborder_set_shadow", offsetof(rl_table, Rborder_set_shadow)},
 	{"Rborder_set_material", offsetof(rl_table, Rborder_set_material)},
@@ -2408,6 +2413,7 @@ static const struct {
 	{"Rprogress_bar_get_value", offsetof(rl_table, Rprogress_bar_get_value)},
 	{"Rimage_set_texture", offsetof(rl_table, Rimage_set_texture)},
 	{"Rimage_set_tint_color", offsetof(rl_table, Rimage_set_tint_color)},
+	{"Rimage_set_tint_role", offsetof(rl_table, Rimage_set_tint_role)},
 	{"Rimage_set_tint_text", offsetof(rl_table, Rimage_set_tint_text)},
 	{"Rimage_set_stretch", offsetof(rl_table, Rimage_set_stretch)},
 	{"Rimage_set_region", offsetof(rl_table, Rimage_set_region)},
@@ -15123,6 +15129,22 @@ static int rl_w_Rwidget_set_color(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rwidget_set_color_role(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 4);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_enum(L, 2, NULL);
+	a2 = rl_enum(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	RL(Rwidget_set_color_role)((Rid)a0, (RColorRole)a1, (RColorRole)a2, (float)a3);
+	return results_;
+}
+
 static int rl_w_Rwidget_clear_color(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -15487,6 +15509,22 @@ static int rl_w_Rborder_set_outline(lua_State* L) {
 	a4 = (float)rl_number(L, 5, NULL);
 	a5 = (float)rl_number(L, 6, NULL);
 	RL(Rborder_set_outline)((Rid)a0, (float)a1, (float)a2, (float)a3, (float)a4, (float)a5);
+	return results_;
+}
+
+static int rl_w_Rborder_set_outline_role(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	int a2;
+	float a3;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 4);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = rl_enum(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	RL(Rborder_set_outline_role)((Rid)a0, (float)a1, (RColorRole)a2, (float)a3);
 	return results_;
 }
 
@@ -16911,6 +16949,20 @@ static int rl_w_Rimage_set_tint_color(lua_State* L) {
 	a3 = (float)rl_number(L, 4, NULL);
 	a4 = (float)rl_number(L, 5, NULL);
 	RL(Rimage_set_tint_color)((Rid)a0, (float)a1, (float)a2, (float)a3, (float)a4);
+	return results_;
+}
+
+static int rl_w_Rimage_set_tint_role(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	float a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_enum(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	RL(Rimage_set_tint_role)((Rid)a0, (RColorRole)a1, (float)a2);
 	return results_;
 }
 
@@ -38116,6 +38168,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rwidget_set_context_menu", rl_w_Rwidget_set_context_menu},
 	{"Rwidget_invalidate", rl_w_Rwidget_invalidate},
 	{"Rwidget_set_color", rl_w_Rwidget_set_color},
+	{"Rwidget_set_color_role", rl_w_Rwidget_set_color_role},
 	{"Rwidget_clear_color", rl_w_Rwidget_clear_color},
 	{"Rwidget_get_color", rl_w_Rwidget_get_color},
 	{"Rwidget_set_material", rl_w_Rwidget_set_material},
@@ -38141,6 +38194,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rborder_set_padding", rl_w_Rborder_set_padding},
 	{"Rborder_set_background", rl_w_Rborder_set_background},
 	{"Rborder_set_outline", rl_w_Rborder_set_outline},
+	{"Rborder_set_outline_role", rl_w_Rborder_set_outline_role},
 	{"Rborder_set_corner_radius", rl_w_Rborder_set_corner_radius},
 	{"Rborder_set_shadow", rl_w_Rborder_set_shadow},
 	{"Rborder_set_material", rl_w_Rborder_set_material},
@@ -38241,6 +38295,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rprogress_bar_get_value", rl_w_Rprogress_bar_get_value},
 	{"Rimage_set_texture", rl_w_Rimage_set_texture},
 	{"Rimage_set_tint_color", rl_w_Rimage_set_tint_color},
+	{"Rimage_set_tint_role", rl_w_Rimage_set_tint_role},
 	{"Rimage_set_tint_text", rl_w_Rimage_set_tint_text},
 	{"Rimage_set_stretch", rl_w_Rimage_set_stretch},
 	{"Rimage_set_region", rl_w_Rimage_set_region},

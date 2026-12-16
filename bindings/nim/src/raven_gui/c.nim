@@ -3809,6 +3809,13 @@ proc Rwidget_invalidate*(widget: Rid) {.rapi.}
 proc Rwidget_set_color*(widget: Rid, role: RColorRole, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
   ## Overrides a theme color for one widget. R_COLOR_TEXT is also
   ## inherited by its descendants.
+proc Rwidget_set_color_role*(widget: Rid, role: RColorRole, `from`: RColorRole, alpha: cfloat) {.rapi.}
+  ## Gives a color of one widget another role of the theme: a label
+  ## in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+  ## a color read with Rwidget_get_color and set with Rwidget_set_color, it
+  ## follows the theme when that changes.
+  ## from The role of the theme of the widget to take (not a color set on the widget or by a style).
+  ## alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
 proc Rwidget_clear_color*(widget: Rid, role: RColorRole) {.rapi.}
 proc Rwidget_get_color*(widget: Rid, role: RColorRole, r: ptr cfloat, g: ptr cfloat, b: ptr cfloat, a: ptr cfloat) {.rapi.}
   ## The color the widget is drawn with for a role: its own, else
@@ -3875,6 +3882,8 @@ proc Rborder_set_background*(border: Rid, r: cfloat, g: cfloat, b: cfloat, a: cf
   ## Background color (R_COLOR_PANEL of this widget). Alpha 0 draws no background.
 proc Rborder_set_outline*(border: Rid, width: cfloat, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
   ## Outline width and color. Width 0 draws no outline (default).
+proc Rborder_set_outline_role*(border: Rid, width: cfloat, role: RColorRole, alpha: cfloat) {.rapi.}
+  ## Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
 proc Rborder_set_corner_radius*(border: Rid, top_left: cfloat, top_right: cfloat, bottom_right: cfloat, bottom_left: cfloat) {.rapi.}
 proc Rborder_set_shadow*(border: Rid, blur: cfloat, offset_x: cfloat, offset_y: cfloat) {.rapi.}
   ## Soft drop shadow behind the border. Blur 0 disables it (default).
@@ -4092,6 +4101,8 @@ proc Rimage_set_tint_color*(image: Rid, r: cfloat, g: cfloat, b: cfloat, a: cflo
   ## Color the image is multiplied by (white by default). An SVG in
   ## currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
   ## the text around it until a tint is given; then in the tint. XML: Tint.
+proc Rimage_set_tint_role*(image: Rid, role: RColorRole, alpha: cfloat) {.rapi.}
+  ## Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
 proc Rimage_set_tint_text*(image: Rid, enabled: cint) {.rapi.}
   ## R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
 proc Rimage_set_stretch*(image: Rid, stretch: RStretch) {.rapi.}

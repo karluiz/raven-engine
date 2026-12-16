@@ -4877,6 +4877,14 @@ extern fn void r_widget_invalidate(Rid widget) @cname("Rwidget_invalidate");
 *>
 extern fn void r_widget_set_color(Rid widget, RColorRole role, float r, float g, float b, float a) @cname("Rwidget_set_color");
 
+<*
+ Gives a color of one widget another role of the theme: a label
+ in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+ a color read with Rwidget_get_color and set with Rwidget_set_color, it
+ follows the theme when that changes.
+*>
+extern fn void r_widget_set_color_role(Rid widget, RColorRole role, RColorRole from, float alpha) @cname("Rwidget_set_color_role");
+
 extern fn void r_widget_clear_color(Rid widget, RColorRole role) @cname("Rwidget_clear_color");
 
 <*
@@ -4980,6 +4988,9 @@ extern fn void r_border_set_background(Rid border, float r, float g, float b, fl
 
 <* Outline width and color. Width 0 draws no outline (default). *>
 extern fn void r_border_set_outline(Rid border, float width, float r, float g, float b, float a) @cname("Rborder_set_outline");
+
+<* Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). *>
+extern fn void r_border_set_outline_role(Rid border, float width, RColorRole role, float alpha) @cname("Rborder_set_outline_role");
 
 extern fn void r_border_set_corner_radius(Rid border, float top_left, float top_right, float bottom_right, float bottom_left) @cname("Rborder_set_corner_radius");
 
@@ -5335,6 +5346,9 @@ extern fn void r_image_set_texture(Rid image, Rid texture) @cname("Rimage_set_te
  the text around it until a tint is given; then in the tint. XML: Tint.
 *>
 extern fn void r_image_set_tint_color(Rid image, float r, float g, float b, float a) @cname("Rimage_set_tint_color");
+
+<* Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). *>
+extern fn void r_image_set_tint_role(Rid image, RColorRole role, float alpha) @cname("Rimage_set_tint_role");
 
 <* R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText. *>
 extern fn void r_image_set_tint_text(Rid image, CInt enabled) @cname("Rimage_set_tint_text");

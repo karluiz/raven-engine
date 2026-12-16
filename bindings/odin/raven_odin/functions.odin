@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1322 of the 1840 functions of the C API are here, 32 are written by hand (the other files of this
+// 1325 of the 1843 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 486 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -1973,6 +1973,16 @@ widget_set_color :: proc(widget: Widget, role: Color_Role, r: f32, g: f32, b: f3
 	raw.Rwidget_set_color(raw.Rid(widget), raw.RColorRole(role), r, g, b, a)
 }
 
+// Gives a color of one widget another role of the theme: a label
+// in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+// a color read with Rwidget_get_color and set with Rwidget_set_color, it
+// follows the theme when that changes.
+// from The role of the theme of the widget to take (not a color set on the widget or by a style).
+// alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+widget_set_color_role :: proc(widget: Widget, role: Color_Role, from: Color_Role, alpha: f32) {
+	raw.Rwidget_set_color_role(raw.Rid(widget), raw.RColorRole(role), raw.RColorRole(from), alpha)
+}
+
 widget_clear_color :: proc(widget: Widget, role: Color_Role) {
 	raw.Rwidget_clear_color(raw.Rid(widget), raw.RColorRole(role))
 }
@@ -2119,6 +2129,11 @@ border_set_background :: proc(border: Widget, r: f32, g: f32, b: f32, a: f32) {
 // Outline width and color. Width 0 draws no outline (default).
 border_set_outline :: proc(border: Widget, width: f32, r: f32, g: f32, b: f32, a: f32) {
 	raw.Rborder_set_outline(raw.Rid(border), width, r, g, b, a)
+}
+
+// Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+border_set_outline_role :: proc(border: Widget, width: f32, role: Color_Role, alpha: f32) {
+	raw.Rborder_set_outline_role(raw.Rid(border), width, raw.RColorRole(role), alpha)
 }
 
 border_set_corner_radius :: proc(border: Widget, top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) {
@@ -2622,6 +2637,11 @@ image_set_texture :: proc(image: Widget, texture: Texture) {
 // the text around it until a tint is given; then in the tint. XML: Tint.
 image_set_tint_color :: proc(image: Widget, r: f32, g: f32, b: f32, a: f32) {
 	raw.Rimage_set_tint_color(raw.Rid(image), r, g, b, a)
+}
+
+// Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+image_set_tint_role :: proc(image: Widget, role: Color_Role, alpha: f32) {
+	raw.Rimage_set_tint_role(raw.Rid(image), raw.RColorRole(role), alpha)
 }
 
 // R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.

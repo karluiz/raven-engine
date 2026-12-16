@@ -7259,6 +7259,17 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rwidget_set_color(uint widget, RColorRole role, float r, float g, float b, float a);
 
+        /// <summary>
+        /// Gives a color of one widget another role of the theme: a label
+        /// in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+        /// a color read with Rwidget_get_color and set with Rwidget_set_color, it
+        /// follows the theme when that changes.
+        /// from The role of the theme of the widget to take (not a color set on the widget or by a style).
+        /// alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_color_role(uint widget, RColorRole role, RColorRole from, float alpha);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rwidget_clear_color(uint widget, RColorRole role);
 
@@ -7410,6 +7421,12 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rborder_set_outline(uint border, float width, float r, float g, float b, float a);
+
+        /// <summary>
+        /// Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rborder_set_outline_role(uint border, float width, RColorRole role, float alpha);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rborder_set_corner_radius(uint border, float top_left, float top_right, float bottom_right, float bottom_left);
@@ -7935,6 +7952,12 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rimage_set_tint_color(uint image, float r, float g, float b, float a);
+
+        /// <summary>
+        /// Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rimage_set_tint_role(uint image, RColorRole role, float alpha);
 
         /// <summary>
         /// R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.

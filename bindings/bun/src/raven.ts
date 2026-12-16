@@ -513,6 +513,7 @@ const _symbols = {
 	Rwidget_set_context_menu: { args: ["u32", "u32"], returns: "void" },
 	Rwidget_invalidate: { args: ["u32"], returns: "void" },
 	Rwidget_set_color: { args: ["u32", "i32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rwidget_set_color_role: { args: ["u32", "i32", "i32", "f32"], returns: "void" },
 	Rwidget_clear_color: { args: ["u32", "i32"], returns: "void" },
 	Rwidget_get_color: { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "void" },
 	Rwidget_set_material: { args: ["u32", "i32"], returns: "void" },
@@ -538,6 +539,7 @@ const _symbols = {
 	Rborder_set_padding: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rborder_set_background: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rborder_set_outline: { args: ["u32", "f32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rborder_set_outline_role: { args: ["u32", "f32", "i32", "f32"], returns: "void" },
 	Rborder_set_corner_radius: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rborder_set_shadow: { args: ["u32", "f32", "f32", "f32"], returns: "void" },
 	Rborder_set_material: { args: ["u32", "i32"], returns: "void" },
@@ -638,6 +640,7 @@ const _symbols = {
 	Rprogress_bar_get_value: { args: ["u32"], returns: "f32" },
 	Rimage_set_texture: { args: ["u32", "u32"], returns: "void" },
 	Rimage_set_tint_color: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rimage_set_tint_role: { args: ["u32", "i32", "f32"], returns: "void" },
 	Rimage_set_tint_text: { args: ["u32", "i32"], returns: "void" },
 	Rimage_set_stretch: { args: ["u32", "i32"], returns: "void" },
 	Rimage_set_region: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
@@ -12164,6 +12167,18 @@ export function Rwidget_set_color(widget: Rid, role: RColorRole, r: number, g: n
 	_lib.Rwidget_set_color(widget, role, r, g, b, a);
 }
 
+/**
+ * Gives a color of one widget another role of the theme: a label
+ * in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+ * a color read with Rwidget_get_color and set with Rwidget_set_color, it
+ * follows the theme when that changes.
+ * from The role of the theme of the widget to take (not a color set on the widget or by a style).
+ * alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+ */
+export function Rwidget_set_color_role(widget: Rid, role: RColorRole, from: RColorRole, alpha: number): void {
+	_lib.Rwidget_set_color_role(widget, role, from, alpha);
+}
+
 export function Rwidget_clear_color(widget: Rid, role: RColorRole): void {
 	_lib.Rwidget_clear_color(widget, role);
 }
@@ -12324,6 +12339,11 @@ export function Rborder_set_background(border: Rid, r: number, g: number, b: num
 /** Outline width and color. Width 0 draws no outline (default). */
 export function Rborder_set_outline(border: Rid, width: number, r: number, g: number, b: number, a: number): void {
 	_lib.Rborder_set_outline(border, width, r, g, b, a);
+}
+
+/** Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). */
+export function Rborder_set_outline_role(border: Rid, width: number, role: RColorRole, alpha: number): void {
+	_lib.Rborder_set_outline_role(border, width, role, alpha);
 }
 
 export function Rborder_set_corner_radius(border: Rid, top_left: number, top_right: number, bottom_right: number, bottom_left: number): void {
@@ -12895,6 +12915,11 @@ export function Rimage_set_texture(image: Rid, texture: Rid): void {
  */
 export function Rimage_set_tint_color(image: Rid, r: number, g: number, b: number, a: number): void {
 	_lib.Rimage_set_tint_color(image, r, g, b, a);
+}
+
+/** Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). */
+export function Rimage_set_tint_role(image: Rid, role: RColorRole, alpha: number): void {
+	_lib.Rimage_set_tint_role(image, role, alpha);
 }
 
 /** R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText. */

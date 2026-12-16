@@ -28,6 +28,8 @@ typedef struct rvn_image_t {
 	int tint_text;
 	/** R_TRUE once a tint was given: an SVG in currentColor is then drawn in it, not in the text color. */
 	int tint_set;
+	/** The role of the theme it is tinted in (Rimage_set_tint_role), 0: none; `tint` then holds its strength. */
+	RColorRole tint_role;
 
 	/* ---- playback of an animated texture ---- */
 	/** Plays when its texture is set (XML Animate). */
@@ -299,6 +301,7 @@ static void rvn_image_paint(rvn_widget_t* widget, RPainter* painter) {
 	int clip;
 
 	if (image->texture == R_INVALID_ID) return;
+	if (image->tint_role) tint = rvn_color_fade(RVN_THEME_COLOR_OF(rvn_widget_theme(widget), image->tint_role), (float)rvn_color_a(tint) / 255.0f);
 	texture = rvn_texture_get(image->texture);
 	shown = texture && texture->anim ? rvn_image_animate(widget, image, texture, painter) : image->texture;
 	/* (the texture is no longer an animation: Rtexture_update) */
@@ -351,6 +354,7 @@ static int rvn_image_set_attribute(rvn_widget_t* widget, const char* name, const
 	} else if (RVN_ATTR("Tint")) {
 		if (!rvn_parse_color(value, &image->tint)) return R_FALSE;
 		image->tint_set = R_TRUE;
+		image->tint_role = (RColorRole)0;
 	} else if (RVN_ATTR("TintText")) {
 		if (!rvn_parse_bool(value, &image->tint_text)) return R_FALSE;
 	} else if (RVN_ATTR("Stretch")) {
@@ -391,9 +395,25 @@ void Rimage_set_texture(Rid id, Rid texture) {
 
 void Rimage_set_tint_color(Rid id, float r, float g, float b, float a) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_IMAGE);
-	if (((rvn_image_t*)widget)->tint_set && ((rvn_image_t*)widget)->tint == rvn_rgba(r, g, b, a)) return;
+	if (((rvn_image_t*)widget)->tint_set && !((rvn_image_t*)widget)->tint_role && ((rvn_image_t*)widget)->tint == rvn_rgba(r, g, b, a)) return;
 	((rvn_image_t*)widget)->tint = rvn_rgba(r, g, b, a);
 	((rvn_image_t*)widget)->tint_set = R_TRUE;
+	((rvn_image_t*)widget)->tint_role = (RColorRole)0;
+	rvn_widget_invalidate_paint(widget);
+}
+
+void Rimage_set_tint_role(Rid id, RColorRole role, float alpha) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_IMAGE);
+	rvn_image_t* image = (rvn_image_t*)widget;
+	rvn_color_t strength = rvn_rgba(1.0f, 1.0f, 1.0f, alpha);
+	if (!rvn_color_valid(role)) {
+		rvn_error(R_ERROR_INVALID_ENUM, R_SEVERITY_ERROR, "Rimage_set_tint_role: invalid color role");
+		return;
+	}
+	if (image->tint_role == role && image->tint == strength) return;
+	image->tint = strength;
+	image->tint_set = R_TRUE;
+	image->tint_role = role;
 	rvn_widget_invalidate_paint(widget);
 }
 

@@ -309,6 +309,14 @@ public:
 	/// inherited by its descendants.
 	void set_color(RColorRole role, float r, float g, float b, float a) const { Rwidget_set_color(id_, role, r, g, b, a); }
 
+	/// Gives a color of one widget another role of the theme: a label
+	/// in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+	/// a color read with Rwidget_get_color and set with Rwidget_set_color, it
+	/// follows the theme when that changes.
+	/// from The role of the theme of the widget to take (not a color set on the widget or by a style).
+	/// alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+	void set_color_role(RColorRole role, RColorRole from, float alpha) const { Rwidget_set_color_role(id_, role, from, alpha); }
+
 	void clear_color(RColorRole role) const { Rwidget_clear_color(id_, role); }
 
 	/// The color the widget is drawn with for a role: its own, else
@@ -741,6 +749,9 @@ public:
 	/// currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
 	/// the text around it until a tint is given; then in the tint. XML: Tint.
 	void set_tint_color(float r, float g, float b, float a) const { Rimage_set_tint_color(id_, r, g, b, a); }
+
+	/// Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+	void set_tint_role(RColorRole role, float alpha) const { Rimage_set_tint_role(id_, role, alpha); }
 
 	/// R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
 	void set_tint_text(int enabled) const { Rimage_set_tint_text(id_, enabled); }
@@ -1249,6 +1260,9 @@ public:
 
 	/// Outline width and color. Width 0 draws no outline (default).
 	void set_outline(float width, float r, float g, float b, float a) const { Rborder_set_outline(id_, width, r, g, b, a); }
+
+	/// Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+	void set_outline_role(float width, RColorRole role, float alpha) const { Rborder_set_outline_role(id_, width, role, alpha); }
 
 	void set_corner_radius(float top_left, float top_right, float bottom_right, float bottom_left) const { Rborder_set_corner_radius(id_, top_left, top_right, bottom_right, bottom_left); }
 

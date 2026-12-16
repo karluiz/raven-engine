@@ -125,6 +125,17 @@ For one widget and what it contains: `Rwidget_set_color`,
 `Rwidget_set_metric`, `Rwidget_set_material`, or in XML `Color.Accent="#F00"`,
 `Metric.CornerRadius="4"`, `Material="Glass"`.
 
+A color that is another one of the theme is given by its role, so that it
+follows the theme when that changes (a color that was read and set stays as
+it was read):
+
+```c
+Rwidget_set_color_role(label, R_COLOR_TEXT, R_COLOR_DANGER, 1);      /* a label in the danger color    */
+Rwidget_set_color_role(card, R_COLOR_PANEL, R_COLOR_ACCENT, 0.1f);   /* a card tinted with the accent  */
+Rborder_set_outline_role(card, 1, R_COLOR_BORDER, 1);
+Rimage_set_tint_role(icon, R_COLOR_SUCCESS, 1);
+```
+
 ## Styles and classes
 
 A style gives values to the widgets of a type, of a class, or of both:

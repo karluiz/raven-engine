@@ -389,6 +389,7 @@ static struct {
 	void (*Rwidget_set_context_menu)(Rid, Rid);
 	void (*Rwidget_invalidate)(Rid);
 	void (*Rwidget_set_color)(Rid, RColorRole, float, float, float, float);
+	void (*Rwidget_set_color_role)(Rid, RColorRole, RColorRole, float);
 	void (*Rwidget_clear_color)(Rid, RColorRole);
 	void (*Rwidget_get_color)(Rid, RColorRole, float*, float*, float*, float*);
 	void (*Rwidget_set_material)(Rid, RMaterial);
@@ -414,6 +415,7 @@ static struct {
 	void (*Rborder_set_padding)(Rid, float, float, float, float);
 	void (*Rborder_set_background)(Rid, float, float, float, float);
 	void (*Rborder_set_outline)(Rid, float, float, float, float, float);
+	void (*Rborder_set_outline_role)(Rid, float, RColorRole, float);
 	void (*Rborder_set_corner_radius)(Rid, float, float, float, float);
 	void (*Rborder_set_shadow)(Rid, float, float, float);
 	void (*Rborder_set_material)(Rid, RMaterial);
@@ -514,6 +516,7 @@ static struct {
 	float (*Rprogress_bar_get_value)(Rid);
 	void (*Rimage_set_texture)(Rid, Rid);
 	void (*Rimage_set_tint_color)(Rid, float, float, float, float);
+	void (*Rimage_set_tint_role)(Rid, RColorRole, float);
 	void (*Rimage_set_tint_text)(Rid, int);
 	void (*Rimage_set_stretch)(Rid, RStretch);
 	void (*Rimage_set_region)(Rid, float, float, float, float);
@@ -2235,6 +2238,7 @@ static const struct {
 	{"Rwidget_set_context_menu", offsetof(__typeof__(rn), Rwidget_set_context_menu)},
 	{"Rwidget_invalidate", offsetof(__typeof__(rn), Rwidget_invalidate)},
 	{"Rwidget_set_color", offsetof(__typeof__(rn), Rwidget_set_color)},
+	{"Rwidget_set_color_role", offsetof(__typeof__(rn), Rwidget_set_color_role)},
 	{"Rwidget_clear_color", offsetof(__typeof__(rn), Rwidget_clear_color)},
 	{"Rwidget_get_color", offsetof(__typeof__(rn), Rwidget_get_color)},
 	{"Rwidget_set_material", offsetof(__typeof__(rn), Rwidget_set_material)},
@@ -2260,6 +2264,7 @@ static const struct {
 	{"Rborder_set_padding", offsetof(__typeof__(rn), Rborder_set_padding)},
 	{"Rborder_set_background", offsetof(__typeof__(rn), Rborder_set_background)},
 	{"Rborder_set_outline", offsetof(__typeof__(rn), Rborder_set_outline)},
+	{"Rborder_set_outline_role", offsetof(__typeof__(rn), Rborder_set_outline_role)},
 	{"Rborder_set_corner_radius", offsetof(__typeof__(rn), Rborder_set_corner_radius)},
 	{"Rborder_set_shadow", offsetof(__typeof__(rn), Rborder_set_shadow)},
 	{"Rborder_set_material", offsetof(__typeof__(rn), Rborder_set_material)},
@@ -2360,6 +2365,7 @@ static const struct {
 	{"Rprogress_bar_get_value", offsetof(__typeof__(rn), Rprogress_bar_get_value)},
 	{"Rimage_set_texture", offsetof(__typeof__(rn), Rimage_set_texture)},
 	{"Rimage_set_tint_color", offsetof(__typeof__(rn), Rimage_set_tint_color)},
+	{"Rimage_set_tint_role", offsetof(__typeof__(rn), Rimage_set_tint_role)},
 	{"Rimage_set_tint_text", offsetof(__typeof__(rn), Rimage_set_tint_text)},
 	{"Rimage_set_stretch", offsetof(__typeof__(rn), Rimage_set_stretch)},
 	{"Rimage_set_region", offsetof(__typeof__(rn), Rimage_set_region)},
@@ -12167,6 +12173,24 @@ static napi_value rn_w_Rwidget_set_color(napi_env env, napi_callback_info info) 
 	return result_;
 }
 
+static napi_value rn_w_Rwidget_set_color_role(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	float a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_float(env, argv[3], &a3)) return NULL;
+	rn.Rwidget_set_color_role((Rid)a0, (RColorRole)a1, (RColorRole)a2, (float)a3);
+	return result_;
+}
+
 static napi_value rn_w_Rwidget_clear_color(napi_env env, napi_callback_info info) {
 	size_t argc = 2;
 	napi_value argv[2];
@@ -12573,6 +12597,24 @@ static napi_value rn_w_Rborder_set_outline(napi_env env, napi_callback_info info
 	if (!rn_get_float(env, argv[4], &a4)) return NULL;
 	if (!rn_get_float(env, argv[5], &a5)) return NULL;
 	rn.Rborder_set_outline((Rid)a0, (float)a1, (float)a2, (float)a3, (float)a4, (float)a5);
+	return result_;
+}
+
+static napi_value rn_w_Rborder_set_outline_role(napi_env env, napi_callback_info info) {
+	size_t argc = 4;
+	napi_value argv[4];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	int a2;
+	float a3;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	if (!rn_get_float(env, argv[3], &a3)) return NULL;
+	rn.Rborder_set_outline_role((Rid)a0, (float)a1, (RColorRole)a2, (float)a3);
 	return result_;
 }
 
@@ -14164,6 +14206,22 @@ static napi_value rn_w_Rimage_set_tint_color(napi_env env, napi_callback_info in
 	if (!rn_get_float(env, argv[3], &a3)) return NULL;
 	if (!rn_get_float(env, argv[4], &a4)) return NULL;
 	rn.Rimage_set_tint_color((Rid)a0, (float)a1, (float)a2, (float)a3, (float)a4);
+	return result_;
+}
+
+static napi_value rn_w_Rimage_set_tint_role(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	float a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	rn.Rimage_set_tint_role((Rid)a0, (RColorRole)a1, (float)a2);
 	return result_;
 }
 
@@ -37240,6 +37298,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rwidget_set_context_menu", NULL, rn_w_Rwidget_set_context_menu, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_invalidate", NULL, rn_w_Rwidget_invalidate, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_color", NULL, rn_w_Rwidget_set_color, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwidget_set_color_role", NULL, rn_w_Rwidget_set_color_role, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_clear_color", NULL, rn_w_Rwidget_clear_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_get_color", NULL, rn_w_Rwidget_get_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_material", NULL, rn_w_Rwidget_set_material, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -37265,6 +37324,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rborder_set_padding", NULL, rn_w_Rborder_set_padding, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rborder_set_background", NULL, rn_w_Rborder_set_background, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rborder_set_outline", NULL, rn_w_Rborder_set_outline, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rborder_set_outline_role", NULL, rn_w_Rborder_set_outline_role, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rborder_set_corner_radius", NULL, rn_w_Rborder_set_corner_radius, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rborder_set_shadow", NULL, rn_w_Rborder_set_shadow, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rborder_set_material", NULL, rn_w_Rborder_set_material, NULL, NULL, NULL, napi_enumerable, NULL},
@@ -37365,6 +37425,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rprogress_bar_get_value", NULL, rn_w_Rprogress_bar_get_value, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_set_texture", NULL, rn_w_Rimage_set_texture, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_set_tint_color", NULL, rn_w_Rimage_set_tint_color, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rimage_set_tint_role", NULL, rn_w_Rimage_set_tint_role, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_set_tint_text", NULL, rn_w_Rimage_set_tint_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_set_stretch", NULL, rn_w_Rimage_set_stretch, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rimage_set_region", NULL, rn_w_Rimage_set_region, NULL, NULL, NULL, napi_enumerable, NULL},

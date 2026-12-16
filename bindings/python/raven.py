@@ -7314,6 +7314,20 @@ def Rwidget_set_color(widget, role, r, g, b, a):
     _lib.Rwidget_set_color(widget, int(role), r, g, b, a)
 
 
+_lib.Rwidget_set_color_role.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_float]
+_lib.Rwidget_set_color_role.restype = None
+
+
+def Rwidget_set_color_role(widget, role, from_, alpha):
+    """Gives a color of one widget another role of the theme: a label
+    in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+    a color read with Rwidget_get_color and set with Rwidget_set_color, it
+    follows the theme when that changes.
+    from The role of the theme of the widget to take (not a color set on the widget or by a style).
+    alpha How much of it, 0 to 1: multiplies the alpha the theme gives it."""
+    _lib.Rwidget_set_color_role(widget, int(role), int(from_), alpha)
+
+
 _lib.Rwidget_clear_color.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rwidget_clear_color.restype = None
 
@@ -7558,6 +7572,15 @@ _lib.Rborder_set_outline.restype = None
 def Rborder_set_outline(border, width, r, g, b, a):
     """Outline width and color. Width 0 draws no outline (default)."""
     _lib.Rborder_set_outline(border, width, r, g, b, a)
+
+
+_lib.Rborder_set_outline_role.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_int, ctypes.c_float]
+_lib.Rborder_set_outline_role.restype = None
+
+
+def Rborder_set_outline_role(border, width, role, alpha):
+    """Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role)."""
+    _lib.Rborder_set_outline_role(border, width, int(role), alpha)
 
 
 _lib.Rborder_set_corner_radius.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
@@ -8491,6 +8514,15 @@ def Rimage_set_tint_color(image, r, g, b, a):
     currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
     the text around it until a tint is given; then in the tint. XML: Tint."""
     _lib.Rimage_set_tint_color(image, r, g, b, a)
+
+
+_lib.Rimage_set_tint_role.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_float]
+_lib.Rimage_set_tint_role.restype = None
+
+
+def Rimage_set_tint_role(image, role, alpha):
+    """Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role)."""
+    _lib.Rimage_set_tint_role(image, int(role), alpha)
 
 
 _lib.Rimage_set_tint_text.argtypes = [ctypes.c_uint32, ctypes.c_int]

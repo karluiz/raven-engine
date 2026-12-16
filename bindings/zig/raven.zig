@@ -3767,6 +3767,13 @@ pub extern fn Rwidget_invalidate(widget: Rid) void;
 /// Overrides a theme color for one widget. R_COLOR_TEXT is also
 /// inherited by its descendants.
 pub extern fn Rwidget_set_color(widget: Rid, role: RColorRole, r: f32, g: f32, b: f32, a: f32) void;
+/// Gives a color of one widget another role of the theme: a label
+/// in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+/// a color read with Rwidget_get_color and set with Rwidget_set_color, it
+/// follows the theme when that changes.
+/// from The role of the theme of the widget to take (not a color set on the widget or by a style).
+/// alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+pub extern fn Rwidget_set_color_role(widget: Rid, role: RColorRole, from: RColorRole, alpha: f32) void;
 pub extern fn Rwidget_clear_color(widget: Rid, role: RColorRole) void;
 /// The color the widget is drawn with for a role: its own, else
 /// the one of the styles of its theme that apply to it, else the one of
@@ -3833,6 +3840,8 @@ pub extern fn Rborder_set_padding(border: Rid, left: f32, top: f32, right: f32, 
 pub extern fn Rborder_set_background(border: Rid, r: f32, g: f32, b: f32, a: f32) void;
 /// Outline width and color. Width 0 draws no outline (default).
 pub extern fn Rborder_set_outline(border: Rid, width: f32, r: f32, g: f32, b: f32, a: f32) void;
+/// Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+pub extern fn Rborder_set_outline_role(border: Rid, width: f32, role: RColorRole, alpha: f32) void;
 pub extern fn Rborder_set_corner_radius(border: Rid, top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) void;
 /// Soft drop shadow behind the border. Blur 0 disables it (default).
 pub extern fn Rborder_set_shadow(border: Rid, blur: f32, offset_x: f32, offset_y: f32) void;
@@ -4050,6 +4059,8 @@ pub extern fn Rimage_set_texture(image: Rid, texture: Rid) void;
 /// currentColor (Ricon_get, Rtexture_create_from_svg) is drawn in the color of
 /// the text around it until a tint is given; then in the tint. XML: Tint.
 pub extern fn Rimage_set_tint_color(image: Rid, r: f32, g: f32, b: f32, a: f32) void;
+/// Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+pub extern fn Rimage_set_tint_role(image: Rid, role: RColorRole, alpha: f32) void;
 /// R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText.
 pub extern fn Rimage_set_tint_text(image: Rid, enabled: c_int) void;
 pub extern fn Rimage_set_stretch(image: Rid, stretch: RStretch) void;

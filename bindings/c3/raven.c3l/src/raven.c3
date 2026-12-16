@@ -3776,6 +3776,14 @@ fn void Widget.invalidate(self) @inline => c::r_widget_invalidate((c::Rid)self);
 *>
 fn void Widget.set_color(self, ColorRole role, float r, float g, float b, float a) @inline => c::r_widget_set_color((c::Rid)self, (c::RColorRole)role, r, g, b, a);
 
+<*
+ Gives a color of one widget another role of the theme: a label
+ in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+ a color read with Rwidget_get_color and set with Rwidget_set_color, it
+ follows the theme when that changes.
+*>
+fn void Widget.set_color_role(self, ColorRole role, ColorRole from, float alpha) @inline => c::r_widget_set_color_role((c::Rid)self, (c::RColorRole)role, (c::RColorRole)from, alpha);
+
 fn void Widget.clear_color(self, ColorRole role) @inline => c::r_widget_clear_color((c::Rid)self, (c::RColorRole)role);
 
 <*
@@ -4238,6 +4246,9 @@ fn void Image.set_texture(self, Id texture) @inline => c::r_image_set_texture((c
 *>
 fn void Image.set_tint_color(self, float r, float g, float b, float a) @inline => c::r_image_set_tint_color((c::Rid)self, r, g, b, a);
 
+<* Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). *>
+fn void Image.set_tint_role(self, ColorRole role, float alpha) @inline => c::r_image_set_tint_role((c::Rid)self, (c::RColorRole)role, alpha);
+
 <* R_TRUE: the image is tinted with the text color around it (white icons that follow the theme). XML: TintText. *>
 fn void Image.set_tint_text(self, bool enabled) @inline => c::r_image_set_tint_text((c::Rid)self, (CInt)enabled);
 
@@ -4677,6 +4688,9 @@ fn void Border.set_background(self, float r, float g, float b, float a) @inline 
 
 <* Outline width and color. Width 0 draws no outline (default). *>
 fn void Border.set_outline(self, float width, float r, float g, float b, float a) @inline => c::r_border_set_outline((c::Rid)self, width, r, g, b, a);
+
+<* Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role). *>
+fn void Border.set_outline_role(self, float width, ColorRole role, float alpha) @inline => c::r_border_set_outline_role((c::Rid)self, width, (c::RColorRole)role, alpha);
 
 fn void Border.set_corner_radius(self, float top_left, float top_right, float bottom_right, float bottom_left) @inline => c::r_border_set_corner_radius((c::Rid)self, top_left, top_right, bottom_right, bottom_left);
 

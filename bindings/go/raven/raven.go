@@ -3350,6 +3350,15 @@ func WidgetSetColor(widget ID, role RColorRole, r float32, g float32, b float32,
 	C.Rwidget_set_color(C.Rid(widget), C.RColorRole(role), C.float(r), C.float(g), C.float(b), C.float(a))
 }
 
+// WidgetSetColorRole: Gives a color of one widget another role of the theme: a label in R_COLOR_DANGER, a
+// border filled with R_COLOR_ACCENT at 0.1. Unlike a color read with Rwidget_get_color and set with
+// Rwidget_set_color, it follows the theme when that changes. from The role of the theme of the widget to take
+// (not a color set on the widget or by a style). alpha How much of it, 0 to 1: multiplies the alpha the theme
+// gives it.
+func WidgetSetColorRole(widget ID, role RColorRole, from RColorRole, alpha float32) {
+	C.Rwidget_set_color_role(C.Rid(widget), C.RColorRole(role), C.RColorRole(from), C.float(alpha))
+}
+
 func WidgetClearColor(widget ID, role RColorRole) {
 	C.Rwidget_clear_color(C.Rid(widget), C.RColorRole(role))
 }
@@ -3500,6 +3509,12 @@ func BorderSetBackground(border ID, r float32, g float32, b float32, a float32) 
 // BorderSetOutline: Outline width and color. Width 0 draws no outline (default).
 func BorderSetOutline(border ID, width float32, r float32, g float32, b float32, a float32) {
 	C.Rborder_set_outline(C.Rid(border), C.float(width), C.float(r), C.float(g), C.float(b), C.float(a))
+}
+
+// BorderSetOutlineRole: Outline in a color of the theme, which follows it when it changes (see
+// Rwidget_set_color_role).
+func BorderSetOutlineRole(border ID, width float32, role RColorRole, alpha float32) {
+	C.Rborder_set_outline_role(C.Rid(border), C.float(width), C.RColorRole(role), C.float(alpha))
 }
 
 func BorderSetCornerRadius(border ID, top_left float32, top_right float32, bottom_right float32, bottom_left float32) {
@@ -4011,6 +4026,12 @@ func ImageSetTexture(image ID, texture ID) {
 // tint. XML: Tint.
 func ImageSetTintColor(image ID, r float32, g float32, b float32, a float32) {
 	C.Rimage_set_tint_color(C.Rid(image), C.float(r), C.float(g), C.float(b), C.float(a))
+}
+
+// ImageSetTintRole: Tint in a color of the theme, which follows it when it changes (see
+// Rwidget_set_color_role).
+func ImageSetTintRole(image ID, role RColorRole, alpha float32) {
+	C.Rimage_set_tint_role(C.Rid(image), C.RColorRole(role), C.float(alpha))
 }
 
 // ImageSetTintText: R_TRUE: the image is tinted with the text color around it (white icons that follow the

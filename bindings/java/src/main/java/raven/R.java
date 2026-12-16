@@ -14117,6 +14117,26 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rwidget_set_color_role$;
+
+    /**
+     * Gives a color of one widget another role of the theme: a label
+     * in R_COLOR_DANGER, a border filled with R_COLOR_ACCENT at 0.1. Unlike
+     * a color read with Rwidget_get_color and set with Rwidget_set_color, it
+     * follows the theme when that changes.
+     * from The role of the theme of the widget to take (not a color set on the widget or by a style).
+     * alpha How much of it, 0 to 1: multiplies the alpha the theme gives it.
+     */
+    public static void Rwidget_set_color_role(int widget, int role, int from, float alpha) {
+        MethodHandle $h = Rwidget_set_color_role$;
+        if ($h == null) Rwidget_set_color_role$ = $h = find("Rwidget_set_color_role", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(widget, role, from, alpha);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rwidget_clear_color$;
 
     public static void Rwidget_clear_color(int widget, int role) {
@@ -14508,6 +14528,21 @@ public final class R {
         if ($h == null) Rborder_set_outline$ = $h = find("Rborder_set_outline", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
         try {
             $h.invokeExact(border, width, r, g, b, a);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rborder_set_outline_role$;
+
+    /**
+     * Outline in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+     */
+    public static void Rborder_set_outline_role(int border, float width, int role, float alpha) {
+        MethodHandle $h = Rborder_set_outline_role$;
+        if ($h == null) Rborder_set_outline_role$ = $h = find("Rborder_set_outline_role", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT, JAVA_INT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(border, width, role, alpha);
         } catch (Throwable $t) {
             throw fail($t);
         }
@@ -16022,6 +16057,21 @@ public final class R {
         if ($h == null) Rimage_set_tint_color$ = $h = find("Rimage_set_tint_color", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
         try {
             $h.invokeExact(image, r, g, b, a);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rimage_set_tint_role$;
+
+    /**
+     * Tint in a color of the theme, which follows it when it changes (see Rwidget_set_color_role).
+     */
+    public static void Rimage_set_tint_role(int image, int role, float alpha) {
+        MethodHandle $h = Rimage_set_tint_role$;
+        if ($h == null) Rimage_set_tint_role$ = $h = find("Rimage_set_tint_role", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(image, role, alpha);
         } catch (Throwable $t) {
             throw fail($t);
         }

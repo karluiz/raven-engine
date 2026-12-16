@@ -250,6 +250,43 @@ static const char g_theme_xml[] =
 	"  <Style Widget=\"Button\" ControlHeight=\"36\"/>\n"
 	"</Theme>\n";
 
+/* a color by role follows the theme of its widget; a color that is set does not */
+static void test_color_roles(void) {
+	const char* xml = "<Window Width=\"200\" Height=\"100\"><VBox><Label Name=\"l\">A</Label><Border Name=\"b\"><Image Name=\"i\"/></Border></VBox></Window>";
+	Rid window, label, border;
+	unsigned dark;
+	Rtheme_apply(R_THEME_DARK);
+	window = Rwindow_create_from_xml(xml, strlen(xml));
+	label = Rwidget_find(window, "l");
+	border = Rwidget_find(window, "b");
+	Rwidget_set_color_role(label, R_COLOR_TEXT, R_COLOR_DANGER, 1.0f);
+	Rwidget_set_color_role(border, R_COLOR_PANEL, R_COLOR_CONTROL, 0.5f);
+	Rborder_set_outline_role(border, 1.0f, R_COLOR_BORDER, 1.0f);
+	Rimage_set_tint_role(Rwidget_find(window, "i"), R_COLOR_ACCENT, 1.0f);
+	dark = theme_color(R_COLOR_DANGER);
+	CHECK(color_of(label, R_COLOR_TEXT) == dark);
+	CHECK((color_of(border, R_COLOR_PANEL) & 0xFFFFFF00u) == (theme_color(R_COLOR_CONTROL) & 0xFFFFFF00u));
+	CHECK((color_of(border, R_COLOR_PANEL) & 0xFFu) == ((theme_color(R_COLOR_CONTROL) & 0xFFu) + 1u) / 2u);
+	Rdraw_frame();
+	Rtheme_apply(R_THEME_HIGH_CONTRAST_LIGHT);
+	CHECK(theme_color(R_COLOR_DANGER) != dark);
+	CHECK(color_of(label, R_COLOR_TEXT) == theme_color(R_COLOR_DANGER));
+	CHECK((color_of(border, R_COLOR_PANEL) & 0xFFFFFF00u) == (theme_color(R_COLOR_CONTROL) & 0xFFFFFF00u));
+	Rdraw_frame();
+	/* the role of itself: the one of the theme, not of the widget */
+	Rwidget_set_color_role(label, R_COLOR_TEXT, R_COLOR_TEXT, 1.0f);
+	CHECK(color_of(label, R_COLOR_TEXT) == theme_color(R_COLOR_TEXT));
+	/* a color takes the place of the role, and back */
+	Rlabel_set_color(label, 1.0f, 1.0f, 1.0f, 1.0f);
+	CHECK(color_of(label, R_COLOR_TEXT) == 0xFFFFFFFFu);
+	Rwidget_set_color_role(label, R_COLOR_TEXT, R_COLOR_LINK, 1.0f);
+	CHECK(color_of(label, R_COLOR_TEXT) == theme_color(R_COLOR_LINK));
+	Rwidget_clear_color(label, R_COLOR_TEXT);
+	CHECK(color_of(label, R_COLOR_TEXT) == theme_color(R_COLOR_TEXT));
+	Rwindow_destroy(window);
+	Rtheme_apply(R_THEME_DARK);
+}
+
 static void test_theme_files(void) {
 	const char* xml = "<Window Width=\"400\" Height=\"300\"><VBox><Button Name=\"a\" Text=\"A\"/><Button Name=\"b\" Class=\"danger\" Text=\"B\"/><Label Name=\"l\">L</Label></VBox></Window>";
 	Rid window = Rwindow_create_from_xml(xml, strlen(xml));
@@ -928,6 +965,7 @@ int main(void) {
 	}
 	RUN(test_styles);
 	RUN(test_accent_and_scopes);
+	RUN(test_color_roles);
 	RUN(test_theme_files);
 	RUN(test_live_reload);
 	RUN(test_looks);
