@@ -17,6 +17,8 @@ typedef struct rvn_label_t {
 	int wrap;
 	/** R_TRUE once the application chose whether to wrap: Markdown then stops deciding. */
 	int wrap_chosen;
+	/** R_TRUE: a wrapped label asks for the width of its text, not the one it last had (Rlabel_set_hug). */
+	int hug;
 	/** Width received at the last arrange, used to wrap; 0 before the first one. */
 	float wrap_width;
 	/** One line that takes the room it is given and ends in "…" when it does not fit (Rlabel_set_ellipsis). */
@@ -188,7 +190,12 @@ static rvn_vec2_t rvn_label_measure(rvn_widget_t* widget) {
 	int lines, wraps = rvn_label_wraps(label);
 
 	if (!font) return rvn_vec2(0.0f, 0.0f);
-	if (label->markdown) return rvn_md_layout(rvn_label_md(label), widget, label->font, size, wraps ? label->wrap_width : 0.0f);
+	if (label->markdown) {
+		rvn_md_t* md = rvn_label_md(label);
+		float natural = wraps && label->hug ? rvn_md_full_width(md, widget, label->font, size) : 0.0f;
+		rvn_vec2_t wrapped = rvn_md_layout(md, widget, label->font, size, wraps ? label->wrap_width : 0.0f);
+		return natural > 0.0f ? rvn_vec2(natural, wrapped.y) : wrapped;
+	}
 	rvn_font_metrics(font, size, &metrics);
 	if (label->ellipsis && !wraps) {
 		/* it asks only for the room of the "…": the rest is what the parent gives it (Slot.Fill) */
@@ -197,7 +204,8 @@ static rvn_vec2_t rvn_label_measure(rvn_widget_t* widget) {
 	lines = rvn_label_lines(label, font, size, wraps ? label->wrap_width : 0.0f, &width, NULL, NULL);
 	/* a wrapped label keeps the width it was given, or it would be re-wrapped
 	 * narrower and narrower by a parent that sizes it to its content */
-	if (wraps && label->wrap_width > 0.0f && lines > 1) width = rvn_maxf(width, label->wrap_width);
+	if (wraps && label->hug) rvn_label_lines(label, font, size, 0.0f, &width, NULL, NULL);
+	else if (wraps && label->wrap_width > 0.0f && lines > 1) width = rvn_maxf(width, label->wrap_width);
 	return rvn_vec2(ceilf(width), ceilf(metrics.line_height * (float)lines));
 }
 
@@ -1040,6 +1048,13 @@ void Rlabel_set_wrap(Rid id, int wrap) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
 	((rvn_label_t*)widget)->wrap = wrap != 0;
 	((rvn_label_t*)widget)->wrap_chosen = R_TRUE;
+	rvn_widget_invalidate_layout(widget);
+}
+
+void Rlabel_set_hug(Rid id, int hug) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
+	if (((rvn_label_t*)widget)->hug == (hug != 0)) return;
+	((rvn_label_t*)widget)->hug = hug != 0;
 	rvn_widget_invalidate_layout(widget);
 }
 

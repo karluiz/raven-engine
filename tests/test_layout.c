@@ -353,6 +353,41 @@ static void test_window_resize_and_text(void) {
 	CHECK(h < single_h * 3);
 }
 
+/* a bubble sized to its text is wide again after it had to be narrow */
+static void test_hug(int markdown) {
+	Rid box = Rwidget_create(R_WIDGET_VBOX);
+	Rid label = Rwidget_add_child(box, Rlabel_create("The quick brown fox jumps over the dog"));
+	float natural, w, h, line;
+	Rlabel_set_markdown(label, markdown);
+	Rlabel_set_wrap(label, R_TRUE);
+	Rslot_set_halign(label, R_HALIGN_RIGHT);
+	Rwindow_set_size(g_window, 600, 300);
+	Rwindow_set_content(g_window, box);
+	Rwidget_get_rect(label, NULL, NULL, &natural, &line);
+	CHECK(natural > 120 && natural < 600);
+	Rwindow_set_size(g_window, 110, 300);
+	Rwidget_get_rect(label, NULL, NULL, &w, &h);
+	CHECK(w <= 110 && h > line * 1.5f);
+	Rwindow_set_size(g_window, 600, 300);
+	Rwidget_get_rect(label, NULL, NULL, &w, NULL);
+	CHECK(w < natural * 0.6f);
+	Rlabel_set_hug(label, R_TRUE);
+	Rwidget_get_rect(label, NULL, NULL, &w, &h);
+	CHECK_NEAR(w, natural);
+	CHECK_NEAR(h, line);
+	Rwindow_set_size(g_window, 110, 300);
+	Rwidget_get_rect(label, NULL, NULL, &w, &h);
+	CHECK(w <= 110 && h > line * 1.5f);
+	Rwindow_set_size(g_window, 600, 300);
+	Rwidget_get_rect(label, NULL, NULL, &w, &h);
+	CHECK_NEAR(w, natural);
+	CHECK_NEAR(h, line);
+	Rwindow_set_size(g_window, 400, 300);
+}
+
+static void test_hug_plain(void) { test_hug(R_FALSE); }
+static void test_hug_markdown(void) { test_hug(R_TRUE); }
+
 static void test_tree_api(void) {
 	Rid box = Rwidget_create(R_WIDGET_VBOX);
 	Rid a = Rwidget_add_child(box, block(10, 10));
@@ -404,6 +439,8 @@ int main(void) {
 	RUN(test_scroll_box);
 	RUN(test_splitter_and_wrap);
 	RUN(test_window_resize_and_text);
+	RUN(test_hug_plain);
+	RUN(test_hug_markdown);
 	RUN(test_tree_api);
 
 	Rshutdown();

@@ -6937,6 +6937,12 @@ foreign import ccall safe "Rlabel_set_text_align" rlabel_set_text_align :: Rid -
 -- | R_TRUE wraps the text on the width given by the parent.
 foreign import ccall safe "Rlabel_set_wrap" rlabel_set_wrap :: Rid -> CInt -> IO ()
 
+-- | For a wrapped label its parent sizes to its content (a chat
+-- bubble): R_TRUE asks for the width of the whole text, so the label
+-- widens again after it had to be narrow. By default a wrapped label
+-- keeps the width it was last given.
+foreign import ccall safe "Rlabel_set_hug" rlabel_set_hug :: Rid -> CInt -> IO ()
+
 -- | R_TRUE: one line that takes the width it is given and, when its
 -- text is longer, is cut and closed with "…". It asks for no more width
 -- than the mark, so give it Slot.Fill. Ignored while it wraps or shows

@@ -4010,6 +4010,14 @@ fn void Label.set_text_align(self, TextAlign align) @inline => c::r_label_set_te
 fn void Label.set_wrap(self, bool wrap) @inline => c::r_label_set_wrap((c::Rid)self, (CInt)wrap);
 
 <*
+ For a wrapped label its parent sizes to its content (a chat
+ bubble): R_TRUE asks for the width of the whole text, so the label
+ widens again after it had to be narrow. By default a wrapped label
+ keeps the width it was last given.
+*>
+fn void Label.set_hug(self, CInt hug) @inline => c::r_label_set_hug((c::Rid)self, hug);
+
+<*
  R_TRUE: one line that takes the width it is given and, when its
  text is longer, is cut and closed with "…". It asks for no more width
  than the mark, so give it Slot.Fill. Ignored while it wraps or shows

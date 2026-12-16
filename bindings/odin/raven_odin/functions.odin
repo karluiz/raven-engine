@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1315 of the 1828 functions of the C API are here, 32 are written by hand (the other files of this
+// 1316 of the 1829 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 481 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -2398,6 +2398,14 @@ label_set_text_align :: proc(label: Widget, align: Text_Align) {
 // R_TRUE wraps the text on the width given by the parent.
 label_set_wrap :: proc(label: Widget, wrap: bool) {
 	raw.Rlabel_set_wrap(raw.Rid(label), (1 if wrap else 0))
+}
+
+// For a wrapped label its parent sizes to its content (a chat
+// bubble): R_TRUE asks for the width of the whole text, so the label
+// widens again after it had to be narrow. By default a wrapped label
+// keeps the width it was last given.
+label_set_hug :: proc(label: Widget, hug: i32) {
+	raw.Rlabel_set_hug(raw.Rid(label), hug)
 }
 
 // R_TRUE: one line that takes the width it is given and, when its

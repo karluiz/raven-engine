@@ -517,6 +517,7 @@ typedef struct rl_table {
 	void (*Rlabel_set_text_size)(Rid, float);
 	void (*Rlabel_set_text_align)(Rid, RTextAlign);
 	void (*Rlabel_set_wrap)(Rid, int);
+	void (*Rlabel_set_hug)(Rid, int);
 	void (*Rlabel_set_ellipsis)(Rid, int);
 	void (*Rlabel_set_color)(Rid, float, float, float, float);
 	void (*Rlabel_set_markdown)(Rid, int);
@@ -2353,6 +2354,7 @@ static const struct {
 	{"Rlabel_set_text_size", offsetof(rl_table, Rlabel_set_text_size)},
 	{"Rlabel_set_text_align", offsetof(rl_table, Rlabel_set_text_align)},
 	{"Rlabel_set_wrap", offsetof(rl_table, Rlabel_set_wrap)},
+	{"Rlabel_set_hug", offsetof(rl_table, Rlabel_set_hug)},
 	{"Rlabel_set_ellipsis", offsetof(rl_table, Rlabel_set_ellipsis)},
 	{"Rlabel_set_color", offsetof(rl_table, Rlabel_set_color)},
 	{"Rlabel_set_markdown", offsetof(rl_table, Rlabel_set_markdown)},
@@ -16246,6 +16248,18 @@ static int rl_w_Rlabel_set_wrap(lua_State* L) {
 	a0 = rl_u32(L, 1, NULL);
 	a1 = rl_int(L, 2, NULL);
 	RL(Rlabel_set_wrap)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rlabel_set_hug(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rlabel_set_hug)((Rid)a0, (int)a1);
 	return results_;
 }
 
@@ -37976,6 +37990,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rlabel_set_text_size", rl_w_Rlabel_set_text_size},
 	{"Rlabel_set_text_align", rl_w_Rlabel_set_text_align},
 	{"Rlabel_set_wrap", rl_w_Rlabel_set_wrap},
+	{"Rlabel_set_hug", rl_w_Rlabel_set_hug},
 	{"Rlabel_set_ellipsis", rl_w_Rlabel_set_ellipsis},
 	{"Rlabel_set_color", rl_w_Rlabel_set_color},
 	{"Rlabel_set_markdown", rl_w_Rlabel_set_markdown},

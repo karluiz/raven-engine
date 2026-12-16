@@ -471,6 +471,7 @@ static struct {
 	void (*Rlabel_set_text_size)(Rid, float);
 	void (*Rlabel_set_text_align)(Rid, RTextAlign);
 	void (*Rlabel_set_wrap)(Rid, int);
+	void (*Rlabel_set_hug)(Rid, int);
 	void (*Rlabel_set_ellipsis)(Rid, int);
 	void (*Rlabel_set_color)(Rid, float, float, float, float);
 	void (*Rlabel_set_markdown)(Rid, int);
@@ -2305,6 +2306,7 @@ static const struct {
 	{"Rlabel_set_text_size", offsetof(__typeof__(rn), Rlabel_set_text_size)},
 	{"Rlabel_set_text_align", offsetof(__typeof__(rn), Rlabel_set_text_align)},
 	{"Rlabel_set_wrap", offsetof(__typeof__(rn), Rlabel_set_wrap)},
+	{"Rlabel_set_hug", offsetof(__typeof__(rn), Rlabel_set_hug)},
 	{"Rlabel_set_ellipsis", offsetof(__typeof__(rn), Rlabel_set_ellipsis)},
 	{"Rlabel_set_color", offsetof(__typeof__(rn), Rlabel_set_color)},
 	{"Rlabel_set_markdown", offsetof(__typeof__(rn), Rlabel_set_markdown)},
@@ -13430,6 +13432,20 @@ static napi_value rn_w_Rlabel_set_wrap(napi_env env, napi_callback_info info) {
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	rn.Rlabel_set_wrap((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_set_hug(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rlabel_set_hug((Rid)a0, (int)a1);
 	return result_;
 }
 
@@ -37095,6 +37111,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rlabel_set_text_size", NULL, rn_w_Rlabel_set_text_size, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_text_align", NULL, rn_w_Rlabel_set_text_align, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_wrap", NULL, rn_w_Rlabel_set_wrap, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_set_hug", NULL, rn_w_Rlabel_set_hug, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_ellipsis", NULL, rn_w_Rlabel_set_ellipsis, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_color", NULL, rn_w_Rlabel_set_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_markdown", NULL, rn_w_Rlabel_set_markdown, NULL, NULL, NULL, napi_enumerable, NULL},

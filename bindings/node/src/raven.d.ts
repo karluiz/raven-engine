@@ -6350,6 +6350,14 @@ export function Rlabel_set_text_align(label: Rid, align: RTextAlign): void;
 export function Rlabel_set_wrap(label: Rid, wrap: number): void;
 
 /**
+ * For a wrapped label its parent sizes to its content (a chat
+ * bubble): R_TRUE asks for the width of the whole text, so the label
+ * widens again after it had to be narrow. By default a wrapped label
+ * keeps the width it was last given.
+ */
+export function Rlabel_set_hug(label: Rid, hug: number): void;
+
+/**
  * R_TRUE: one line that takes the width it is given and, when its
  * text is longer, is cut and closed with "…". It asks for no more width
  * than the mark, so give it Slot.Fill. Ignored while it wraps or shows

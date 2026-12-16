@@ -8079,6 +8079,18 @@ def Rlabel_set_wrap(label, wrap):
     _lib.Rlabel_set_wrap(label, wrap)
 
 
+_lib.Rlabel_set_hug.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlabel_set_hug.restype = None
+
+
+def Rlabel_set_hug(label, hug):
+    """For a wrapped label its parent sizes to its content (a chat
+    bubble): R_TRUE asks for the width of the whole text, so the label
+    widens again after it had to be narrow. By default a wrapped label
+    keeps the width it was last given."""
+    _lib.Rlabel_set_hug(label, hug)
+
+
 _lib.Rlabel_set_ellipsis.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rlabel_set_ellipsis.restype = None
 

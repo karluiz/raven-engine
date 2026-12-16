@@ -3992,6 +3992,11 @@ proc Rlabel_set_text_size*(label: Rid, size: cfloat) {.rapi.}
 proc Rlabel_set_text_align*(label: Rid, align: RTextAlign) {.rapi.}
 proc Rlabel_set_wrap*(label: Rid, wrap: cint) {.rapi.}
   ## R_TRUE wraps the text on the width given by the parent.
+proc Rlabel_set_hug*(label: Rid, hug: cint) {.rapi.}
+  ## For a wrapped label its parent sizes to its content (a chat
+  ## bubble): R_TRUE asks for the width of the whole text, so the label
+  ## widens again after it had to be narrow. By default a wrapped label
+  ## keeps the width it was last given.
 proc Rlabel_set_ellipsis*(label: Rid, ellipsis: cint) {.rapi.}
   ## R_TRUE: one line that takes the width it is given and, when its
   ## text is longer, is cut and closed with "…". It asks for no more width

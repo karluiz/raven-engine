@@ -169,6 +169,8 @@ struct rvn_md_t {
 	float laid_size;
 	Rid laid_font;
 	uint32_t laid_generation;
+	/** rvn_md_full_width, for the text and the style last laid out. */
+	float natural_width;
 	int laid;
 	rvn_vec2_t size;
 };
@@ -1761,6 +1763,12 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
 	md->laid_font = font;
 	md->laid_generation = g_rvn.style_generation;
 	return md->size;
+}
+
+float rvn_md_full_width(rvn_md_t* md, const rvn_widget_t* widget, Rid font, float size) {
+	if (!md->laid || md->laid_size != size || md->laid_font != font || md->laid_generation != g_rvn.style_generation || md->natural_width <= 0.0f)
+		md->natural_width = rvn_md_layout(md, widget, font, size, 0.0f).x;
+	return md->natural_width;
 }
 
 /* ---------------------------------------------------------------------------

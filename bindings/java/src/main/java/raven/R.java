@@ -15355,6 +15355,24 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rlabel_set_hug$;
+
+    /**
+     * For a wrapped label its parent sizes to its content (a chat
+     * bubble): R_TRUE asks for the width of the whole text, so the label
+     * widens again after it had to be narrow. By default a wrapped label
+     * keeps the width it was last given.
+     */
+    public static void Rlabel_set_hug(int label, int hug) {
+        MethodHandle $h = Rlabel_set_hug$;
+        if ($h == null) Rlabel_set_hug$ = $h = find("Rlabel_set_hug", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(label, hug);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlabel_set_ellipsis$;
 
     /**

@@ -4530,6 +4530,7 @@ export const Rlabel_set_font = _lib.Rlabel_set_font;
 export const Rlabel_set_text_size = _lib.Rlabel_set_text_size;
 export const Rlabel_set_text_align = _lib.Rlabel_set_text_align;
 export const Rlabel_set_wrap = _lib.Rlabel_set_wrap;
+export const Rlabel_set_hug = _lib.Rlabel_set_hug;
 export const Rlabel_set_ellipsis = _lib.Rlabel_set_ellipsis;
 export const Rlabel_set_color = _lib.Rlabel_set_color;
 export const Rlabel_set_markdown = _lib.Rlabel_set_markdown;

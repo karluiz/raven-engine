@@ -1995,6 +1995,7 @@ void Rlabel_set_font(Rid label, Rid font);
 void Rlabel_set_text_size(Rid label, float size);
 void Rlabel_set_text_align(Rid label, RTextAlign align);
 void Rlabel_set_wrap(Rid label, int wrap);
+void Rlabel_set_hug(Rid label, int hug);
 void Rlabel_set_ellipsis(Rid label, int ellipsis);
 void Rlabel_set_color(Rid label, float r, float g, float b, float a);
 void Rlabel_set_markdown(Rid label, int enabled);

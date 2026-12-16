@@ -595,6 +595,7 @@ const _symbols = {
 	Rlabel_set_text_size: { args: ["u32", "f32"], returns: "void" },
 	Rlabel_set_text_align: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_set_wrap: { args: ["u32", "i32"], returns: "void" },
+	Rlabel_set_hug: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_set_ellipsis: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_set_color: { args: ["u32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rlabel_set_markdown: { args: ["u32", "i32"], returns: "void" },
@@ -12619,6 +12620,16 @@ export function Rlabel_set_text_align(label: Rid, align: RTextAlign): void {
 /** R_TRUE wraps the text on the width given by the parent. */
 export function Rlabel_set_wrap(label: Rid, wrap: number): void {
 	_lib.Rlabel_set_wrap(label, wrap);
+}
+
+/**
+ * For a wrapped label its parent sizes to its content (a chat
+ * bubble): R_TRUE asks for the width of the whole text, so the label
+ * widens again after it had to be narrow. By default a wrapped label
+ * keeps the width it was last given.
+ */
+export function Rlabel_set_hug(label: Rid, hug: number): void {
+	_lib.Rlabel_set_hug(label, hug);
 }
 
 /**
