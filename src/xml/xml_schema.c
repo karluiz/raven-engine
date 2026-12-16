@@ -218,6 +218,7 @@ static const rvn_schema_attribute_t g_label[] = {
 	N("TextSize", "Size of the text; 0 uses the theme."),
 	C("TextAlign", "Left|Center|Right", "Where the lines sit across the label."),
 	B("Wrap", "Long lines continue on the next one."),
+	B("Hug", "A wrapped text asks for its whole width, so it widens again after it had to be narrow (for a label that is not stretched)."),
 	K("Color", "Color of the text."),
 	F("Font", "Font file, or \"monospace\"."),
 	B("Markdown", "The text is Markdown: headings, emphasis, lists, quotes, code, tables, links."),

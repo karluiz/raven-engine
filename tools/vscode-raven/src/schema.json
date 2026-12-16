@@ -1263,6 +1263,11 @@
 					"description": "Long lines continue on the next one."
 				},
 				{
+					"name": "Hug",
+					"kind": "bool",
+					"description": "A wrapped text asks for its whole width, so it widens again after it had to be narrow (for a label that is not stretched)."
+				},
+				{
 					"name": "Color",
 					"kind": "color",
 					"description": "Color of the text."

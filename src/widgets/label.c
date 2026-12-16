@@ -934,6 +934,10 @@ static int rvn_label_set_attribute(rvn_widget_t* widget, const char* name, const
 		else if (rvn_stricmp(value, "Center") == 0) label->align = R_TEXT_ALIGN_CENTER;
 		else if (rvn_stricmp(value, "Right") == 0) label->align = R_TEXT_ALIGN_RIGHT;
 		else return R_FALSE;
+	} else if (RVN_ATTR("Hug")) {
+		if (!rvn_parse_bool(value, &label->hug)) return R_FALSE;
+		rvn_widget_invalidate_layout(widget);
+		return R_TRUE;
 	} else if (RVN_ATTR("Ellipsis")) {
 		if (!rvn_parse_bool(value, &label->ellipsis)) return R_FALSE;
 		rvn_widget_invalidate_layout(widget);
