@@ -1281,6 +1281,50 @@ static void test_device_lost(void) {
 	g_big_pixels = NULL;
 }
 
+static int g_stuck;
+static void on_device_stuck(void* user_data) { (void)user_data; g_stuck++; }
+
+/* A call of the driver that never returns: the application is told, and gets its hands back. (Nothing is drawn after it: last.) */
+static void test_driver_stuck(void) {
+	static const uint8_t white[4] = { 255, 255, 255, 255 };
+	Rid window = window_from("<Window Width=\"100\" Height=\"100\" ClearColor=\"#0000FF\"/>");
+	double start;
+	int i;
+	capture(window);
+	Rset_device_stuck_callback(on_device_stuck, NULL);
+
+	/* one that returns late is waited for */
+	Rvulkan_simulate_stuck(3.0f);
+	start = Rget_time();
+	capture(window);
+	CHECK(Rget_time() - start > 2.0);
+	CHECK_PIXEL(50, 50, 0, 0, 255);
+	CHECK(g_stuck == 0);
+
+	EXPECT_ERRORS_BEGIN();
+	Rvulkan_simulate_stuck(600.0f);
+	start = Rget_time();
+	while (g_stuck == 0 && Rget_time() - start < 30.0) {
+		Rwindow_request_redraw(window);
+		Rwait_frame(0.01);
+	}
+	printf("  stuck for good: the application was told after %.1f s\n", Rget_time() - start);
+	CHECK(g_stuck == 1 && Rget_time() - start < 12.0);
+
+	/* from here everything returns at once */
+	start = Rget_time();
+	for (i = 0; i < 20; i++) {
+		Rid texture = Rtexture_create_from_pixels(white, 1, 1);
+		Rwindow_request_redraw(window);
+		Rwait_frame(0.0);
+		Rtexture_destroy(texture);
+	}
+	Rwindow_destroy(window);
+	Rdraw_frame();
+	EXPECT_ERRORS_END(1);
+	CHECK(g_stuck == 1 && Rget_time() - start < 1.0);
+}
+
 #endif /* RAVEN_TEST_VULKAN */
 
 /* ---------------------------------------------------------------------------
@@ -1475,7 +1519,7 @@ static void test_default_backend(void) {
 }
 #endif
 
-int main(void) {
+int main(int argc, char** argv) {
 	/* failures to start are expected on machines without a GPU: stay quiet */
 	/* RAVEN_TEST_WINDOWED=1 forces a real window, to test the window system path too */
 	int windowed = getenv("RAVEN_TEST_WINDOWED") != NULL;
@@ -1496,6 +1540,18 @@ int main(void) {
 	g_test_expect_errors = 0;
 	g_test_checks = 0;
 	g_test_failures = 0;
+
+#if RAVEN_TEST_VULKAN
+	if (argc > 1 && strcmp(argv[1], "--stuck") == 0) {
+		/* in a process of its own, which is left as it is: the driver holds its memory for ever */
+		if (g_backend == R_BACKEND_VULKAN) RUN(test_driver_stuck);
+		printf("test_render --stuck: %d checks, %d failures\n", g_test_checks, g_test_failures);
+		fflush(stdout);
+		_Exit(g_test_failures ? 1 : 0);
+	}
+#else
+	(void)argc; (void)argv;
+#endif
 
 	RUN(test_shapes);
 	RUN(test_border_theme);

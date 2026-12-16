@@ -68,7 +68,20 @@ static struct {
 	rvn_atomic_t device_lost;
 	/** A frame was not drawn since the last update (rvn_renderer_frame_dropped). */
 	rvn_atomic_t dropped;
+	/** R_TRUE: the UI thread gives up on a render thread that does not come back (rvn_renderer_set_give_up). */
+	int give_up;
+	/** What the render thread is doing: counts up at every command, and while it waits on purpose (rvn_renderer_alive). */
+	rvn_atomic_t pulse;
+	/** The command being executed starts the backend, which may compile its pipelines. */
+	rvn_atomic_t starting;
+	/** The render thread was given up: nothing is sent to it any more, and it stops if it ever comes back. */
+	int abandoned;
+	rvn_atomic_t stuck;
 } g_renderer;
+
+/* How long one call of the driver may last before the render thread is given up, and the same while the backend starts. */
+#define RVN_RENDERER_STUCK_SECONDS 8.0
+#define RVN_RENDERER_STUCK_START_SECONDS 45.0
 
 /* ---------------------------------------------------------------------------
  *  Execution (render thread, or the UI thread when not threaded)
@@ -170,7 +183,17 @@ static void rvn_render_thread(void* arg) {
 		rvn_mutex_unlock(&g_renderer.mutex);
 
 		stop = cmd->type == RVN_RCMD_STOP;
+		rvn_atomic_store(&g_renderer.starting, cmd->type == RVN_RCMD_INIT);
+		rvn_renderer_alive();
 		result = rvn_rcmd_execute(cmd);
+		rvn_renderer_alive();
+		rvn_mutex_lock(&g_renderer.mutex);
+		if (g_renderer.abandoned) {
+			/* back after it was given up: nobody waits any more, and what was queued speaks of things that are gone */
+			rvn_mutex_unlock(&g_renderer.mutex);
+			break;
+		}
+		rvn_mutex_unlock(&g_renderer.mutex);
 		if (cmd->wait) {
 			rvn_mutex_lock(&g_renderer.mutex);
 			cmd->wait->result = result;
@@ -189,17 +212,57 @@ static void rvn_render_thread(void* arg) {
  * the render thread (see rvn_renderer_set_wait_service): the wait is then cut
  * into short slices with a call to the service in between. The caller loops
  * on its predicate, so returning early is harmless.
+ *
+ * A call of the driver can stay inside for ever (seen on Linux: after a sleep
+ * of the computer, vkDestroySwapchainKHR waits for a fence that was lost).
+ * Nothing can take the render thread out of it. When the application said
+ * what to do then (Rset_device_stuck_callback), R_FALSE is returned once the
+ * thread has given no sign of life for a while: the renderer is abandoned,
+ * every call to it returns at once, and the caller must stop waiting.
  */
-static void rvn_renderer_wait(rvn_cond_t* cond) {
+typedef struct rvn_renderer_patience_t {
+	int pulse;
+	double since;
+} rvn_renderer_patience_t;
+
+static int rvn_renderer_wait(rvn_cond_t* cond, rvn_renderer_patience_t* patience) {
+	int pulse;
+	double now;
 	if (!g_renderer.wait_service) {
-		rvn_cond_wait(cond, &g_renderer.mutex);
-		return;
+		if (!g_renderer.give_up) {
+			rvn_cond_wait(cond, &g_renderer.mutex);
+			return R_TRUE;
+		}
+		if (rvn_cond_wait_timeout(cond, &g_renderer.mutex, 0.25)) return R_TRUE;
+	} else {
+		if (rvn_cond_wait_timeout(cond, &g_renderer.mutex, 0.002)) return R_TRUE;
+		rvn_mutex_unlock(&g_renderer.mutex);
+		g_renderer.wait_service();
+		rvn_mutex_lock(&g_renderer.mutex);
+		if (!g_renderer.give_up) return R_TRUE;
 	}
-	if (rvn_cond_wait_timeout(cond, &g_renderer.mutex, 0.002)) return;
-	rvn_mutex_unlock(&g_renderer.mutex);
-	g_renderer.wait_service();
-	rvn_mutex_lock(&g_renderer.mutex);
+	if (g_renderer.abandoned) return R_FALSE;
+	pulse = rvn_atomic_load(&g_renderer.pulse);
+	now = rvn_clock_seconds();
+	if (patience->since <= 0.0 || pulse != patience->pulse) {
+		patience->pulse = pulse;
+		patience->since = now;
+		return R_TRUE;
+	}
+	if (now - patience->since < (rvn_atomic_load(&g_renderer.starting) ? RVN_RENDERER_STUCK_START_SECONDS : RVN_RENDERER_STUCK_SECONDS)) return R_TRUE;
+	g_renderer.abandoned = R_TRUE;
+	g_renderer.running = R_FALSE;
+	rvn_atomic_store(&g_renderer.stuck, 1);
+	/* the application is told at the next update (rvn_device_check) */
+	rvn_wake();
+	return R_FALSE;
 }
+
+void rvn_renderer_alive(void) { rvn_atomic_add(&g_renderer.pulse, 1); }
+
+void rvn_renderer_set_give_up(int give_up) { g_renderer.give_up = give_up; }
+
+int rvn_renderer_take_stuck(void) { return rvn_atomic_exchange(&g_renderer.stuck, 0) != 0; }
 
 void rvn_renderer_set_wait_service(void (*service)(void)) {
 	g_renderer.wait_service = service;
@@ -210,8 +273,9 @@ void rvn_renderer_set_wait_service(void (*service)(void)) {
  * its result. Takes ownership of `cmd`.
  */
 static int rvn_rcmd_submit(rvn_rcmd_t* cmd, int wait) {
-	rvn_rcmd_wait_t waiter;
-	int result;
+	rvn_rcmd_wait_t* waiter = NULL;
+	rvn_renderer_patience_t patience = { 0, 0.0 };
+	int result = R_TRUE;
 
 	if (!g_renderer.running) {
 		/* renderer not started or already stopped: drop the command */
@@ -231,9 +295,11 @@ static int rvn_rcmd_submit(rvn_rcmd_t* cmd, int wait) {
 		return result;
 	}
 
-	waiter.done = R_FALSE;
-	waiter.result = R_TRUE;
-	cmd->wait = wait ? &waiter : NULL;
+	if (wait) {
+		waiter = (rvn_rcmd_wait_t*)rvn_calloc(sizeof(rvn_rcmd_wait_t));
+		waiter->result = R_TRUE;
+	}
+	cmd->wait = waiter;
 	cmd->next = NULL;
 
 	rvn_mutex_lock(&g_renderer.mutex);
@@ -242,10 +308,17 @@ static int rvn_rcmd_submit(rvn_rcmd_t* cmd, int wait) {
 	g_renderer.tail = cmd;
 	rvn_cond_signal(&g_renderer.queue_cv);
 	if (wait) {
-		while (!waiter.done) rvn_renderer_wait(&g_renderer.done_cv);
+		while (!waiter->done) {
+			if (rvn_renderer_wait(&g_renderer.done_cv, &patience)) continue;
+			/* (the waiter is left to the thread that may still write to it) */
+			rvn_mutex_unlock(&g_renderer.mutex);
+			return R_FALSE;
+		}
+		result = waiter->result;
 	}
 	rvn_mutex_unlock(&g_renderer.mutex);
-	return waiter.result;
+	rvn_free(waiter);
+	return result;
 }
 
 static rvn_rcmd_t* rvn_rcmd_new(rvn_rcmd_type_t type, Rid id) {
@@ -316,6 +389,10 @@ void rvn_renderer_shutdown(void) {
 	rvn_cond_destroy(&g_renderer.queue_cv);
 	rvn_mutex_destroy(&g_renderer.mutex);
 	memset(&g_renderer, 0, sizeof(g_renderer));
+}
+
+int rvn_renderer_running(void) {
+	return g_renderer.running;
 }
 
 int rvn_renderer_is_threaded(void) {
@@ -476,9 +553,10 @@ rvn_frame_t* rvn_renderer_acquire_frame(void) {
 }
 
 void rvn_renderer_throttle(rvn_atomic_t* frames_in_flight, int max_frames) {
+	rvn_renderer_patience_t patience = { 0, 0.0 };
 	if (!g_renderer.running || !g_renderer.threaded) return;
 	rvn_mutex_lock(&g_renderer.mutex);
-	while (rvn_atomic_load(frames_in_flight) >= max_frames) rvn_renderer_wait(&g_renderer.frame_cv);
+	while (rvn_atomic_load(frames_in_flight) >= max_frames && rvn_renderer_wait(&g_renderer.frame_cv, &patience)) {}
 	rvn_mutex_unlock(&g_renderer.mutex);
 }
 

@@ -96,6 +96,12 @@ extern "C" {
 	 * seconds the device is made again as when it is lost.
 	 */
 	RAVEN_API void Rvulkan_simulate_stall(float seconds);
+	/**
+	 * @brief Behaves as if a call of the driver stayed inside for so many
+	 * seconds, to test what an application does when it never returns
+	 * (Rset_device_stuck_callback).
+	 */
+	RAVEN_API void Rvulkan_simulate_stuck(float seconds);
 
 
 	/* ============================================================================

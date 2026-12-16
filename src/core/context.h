@@ -224,6 +224,8 @@ typedef struct rvn_context_t {
 	/* loss of the device (render/device.c) */
 	RDeviceResetCallback device_reset_callback;
 	void* device_reset_user;
+	RDeviceStuckCallback device_stuck_callback;
+	void* device_stuck_user;
 	/** What Rinit gave the backend: it is started again with the same. */
 	char* app_name;
 	int enable_validation;

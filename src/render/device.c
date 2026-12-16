@@ -45,6 +45,15 @@ void rvn_device_check(void) {
 	RBackendInitInfo info;
 	uint32_t i;
 
+	if (rvn_renderer_take_stuck()) {
+		rvn_error(R_ERROR_BACKEND, R_SEVERITY_FATAL, "the GPU driver does not return from a call: nothing can be drawn any more in this process");
+		if (g_rvn.device_stuck_callback) {
+			rvn_dispatch_begin();
+			g_rvn.device_stuck_callback(g_rvn.device_stuck_user);
+			rvn_dispatch_end();
+		}
+		return;
+	}
 	if (rvn_renderer_take_dropped()) {
 		/* what was to be shown was not */
 		rvn_windows_repaint();
@@ -62,6 +71,8 @@ void rvn_device_check(void) {
 	/* (nothing of the old device may be used once it is shut down) */
 	rvn_renderer_sync();
 	if (!rvn_renderer_restart(&info)) {
+		/* given up: the next update tells the application */
+		if (!rvn_renderer_running()) return;
 		if (!g_rvn.device_retry_reported) {
 			rvn_error(R_ERROR_BACKEND, R_SEVERITY_ERROR, "the GPU device was lost and cannot be started again yet: trying again every second");
 			g_rvn.device_retry_reported = R_TRUE;

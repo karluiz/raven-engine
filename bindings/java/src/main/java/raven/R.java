@@ -5637,6 +5637,40 @@ public final class R {
     }
 
     /**
+     * Registers a function called when the GPU driver does not return
+     * from a call, so that nothing can be drawn any more in this process.
+     *
+     * Some drivers do that after a sleep of the computer: the device is lost,
+     * and closing it never ends. Without this function the UI thread waits
+     * with the driver. With it, the UI thread stops waiting after 8 seconds
+     * without a sign of life (45 while the backend starts), the windows keep
+     * their last picture, and the function is called once: save what must not
+     * be lost, then end the process, or start it again. Every function of
+     * Raven can still be called, and draws nothing. Do not count on Rshutdown
+     * to close the windows: the driver still holds them.
+     *
+     * Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+     * Rinit; NULL removes it.
+     */
+    @FunctionalInterface
+    public interface RDeviceStuckCallback {
+        void invoke(MemorySegment user_data);
+    }
+
+    private static void RDeviceStuckCallback$raw(RDeviceStuckCallback f, MemorySegment user_data) {
+        try {
+            f.invoke(user_data);
+        } catch (Throwable t) {
+            // an exception must not cross C: it is reported here
+            t.printStackTrace();
+        }
+    }
+
+    private static MemorySegment upcall(RDeviceStuckCallback f) {
+        return stub(f, RDeviceStuckCallback.class, "RDeviceStuckCallback$raw", FunctionDescriptor.ofVoid(ADDRESS));
+    }
+
+    /**
      * The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden.
      */
     @FunctionalInterface
@@ -9395,6 +9429,22 @@ public final class R {
 
     public static void Rset_device_reset_callback(RDeviceResetCallback callback) {
         Rset_device_reset_callback(callback, (MemorySegment) null);
+    }
+
+    private static MethodHandle Rset_device_stuck_callback$;
+
+    public static void Rset_device_stuck_callback(RDeviceStuckCallback callback, MemorySegment user_data) {
+        MethodHandle $h = Rset_device_stuck_callback$;
+        if ($h == null) Rset_device_stuck_callback$ = $h = find("Rset_device_stuck_callback", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
+        try {
+            $h.invokeExact(upcall(callback), (MemorySegment) (user_data == null ? MemorySegment.NULL : user_data));
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    public static void Rset_device_stuck_callback(RDeviceStuckCallback callback) {
+        Rset_device_stuck_callback(callback, (MemorySegment) null);
     }
 
     private static MethodHandle Rwindow_get_frame_stats$;

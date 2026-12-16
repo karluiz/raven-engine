@@ -1084,6 +1084,7 @@ typedef void (*RActionCallback)(Rid sender, const char* action, void* user_data)
 typedef void (*RActionParametersCallback)(RActionContext* context, void* user_data);
 typedef void (*RErrorCallback)(RError code, RSeverity severity, const char* detail);
 typedef void (*RDeviceResetCallback)(void* user_data);
+typedef void (*RDeviceStuckCallback)(void* user_data);
 typedef void (*RKeyboardCallback)(Rid window, int visible, float height, void* user_data);
 typedef int (*RDropCallback)(Rid target, const RDropEvent* event, void* user_data);
 typedef void (*RDragFinishedCallback)(Rid source, RDragOperation operation, void* user_data);
@@ -1632,6 +1633,7 @@ const char* Rerror_to_string(RError error);
 const char* Rseverity_to_string(RSeverity severity);
 void Rerror_set_callback(RErrorCallback callback);
 void Rset_device_reset_callback(RDeviceResetCallback callback, void* user_data);
+void Rset_device_stuck_callback(RDeviceStuckCallback callback, void* user_data);
 void Rwindow_get_frame_stats(Rid window, RFrameStats* stats);
 Rid Rwindow_create(const char* title, int width, int height, Ruint flags);
 void Rwindow_destroy(Rid window);

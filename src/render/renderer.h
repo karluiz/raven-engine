@@ -234,6 +234,8 @@ uint8_t* rvn_image_decode_anim(const uint8_t* data, size_t size, float svg_scale
 int  rvn_renderer_init(const RBackendVTable* backend, const RBackendInitInfo* info, int threaded);
 void rvn_renderer_shutdown(void);
 int  rvn_renderer_is_threaded(void);
+/** R_FALSE before the start, after the end, and once the render thread was given up. */
+int  rvn_renderer_running(void);
 /**
  * Sets a function called every few milliseconds while the UI thread is
  * blocked on the render thread (rvn_platform_t::wait_service). NULL = none.
@@ -274,6 +276,12 @@ int rvn_renderer_take_dropped(void);
  * afterwards: the caller makes them again (render/device.c).
  */
 int rvn_renderer_restart(const RBackendInitInfo* info);
+/** Render thread: it waits on purpose, in slices, and is not stuck in a call of the driver. */
+void rvn_renderer_alive(void);
+/** R_TRUE: the UI thread does not wait for ever for a render thread stuck in the driver (Rset_device_stuck_callback). */
+void rvn_renderer_set_give_up(int give_up);
+/** R_TRUE once after the render thread was given up: nothing is drawn any more. */
+int rvn_renderer_take_stuck(void);
 /** Remakes everything after the loss of the device, if it was lost (render/device.c). UI thread. */
 void rvn_device_check(void);
 

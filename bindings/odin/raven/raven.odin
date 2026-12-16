@@ -1663,6 +1663,21 @@ RErrorCallback :: #type proc "c" (code: RError, severity: RSeverity, detail: cst
 // Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
 // Rinit; NULL removes it.
 RDeviceResetCallback :: #type proc "c" (user_data: rawptr)
+// Registers a function called when the GPU driver does not return
+// from a call, so that nothing can be drawn any more in this process.
+//
+// Some drivers do that after a sleep of the computer: the device is lost,
+// and closing it never ends. Without this function the UI thread waits
+// with the driver. With it, the UI thread stops waiting after 8 seconds
+// without a sign of life (45 while the backend starts), the windows keep
+// their last picture, and the function is called once: save what must not
+// be lost, then end the process, or start it again. Every function of
+// Raven can still be called, and draws nothing. Do not count on Rshutdown
+// to close the windows: the driver still holds them.
+//
+// Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+// Rinit; NULL removes it.
+RDeviceStuckCallback :: #type proc "c" (user_data: rawptr)
 // The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden.
 RKeyboardCallback :: #type proc "c" (window: Rid, visible: i32, height: f32, user_data: rawptr)
 // Called for a drop target (a widget, or a window: `target` is its
@@ -2912,6 +2927,7 @@ foreign lib {
 	Rseverity_to_string :: proc(severity: RSeverity) -> cstring ---
 	Rerror_set_callback :: proc(callback: RErrorCallback) ---
 	Rset_device_reset_callback :: proc(callback: RDeviceResetCallback, user_data: rawptr) ---
+	Rset_device_stuck_callback :: proc(callback: RDeviceStuckCallback, user_data: rawptr) ---
 	Rwindow_get_frame_stats :: proc(window: Rid, stats: ^RFrameStats) ---
 	// Opens a top-level window.
 	// width,height Client size in logical units.

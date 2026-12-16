@@ -78,6 +78,7 @@ int rvn_vk_fence_wait(VkFence fence, double seconds) {
 	for (;;) {
 		VkResult result;
 		if (g_vk.device_lost) return R_FALSE;
+		rvn_renderer_alive();
 		if (rvn_clock_seconds() < g_vk_stall_until) {
 			rvn_sleep_ms((int)(RVN_VK_SLICE * 1000.0));
 			result = VK_TIMEOUT;

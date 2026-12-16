@@ -2731,6 +2731,14 @@ def _adapt_RDeviceResetCallback(function):
         function(user_data)
     return call
 
+RDeviceStuckCallback = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
+
+
+def _adapt_RDeviceStuckCallback(function):
+    def call(user_data):
+        function(user_data)
+    return call
+
 RKeyboardCallback = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.c_int, ctypes.c_float, ctypes.c_void_p)
 
 
@@ -4424,6 +4432,14 @@ _lib.Rset_device_reset_callback.restype = None
 
 def Rset_device_reset_callback(callback, user_data=None):
     _lib.Rset_device_reset_callback(_callback(RDeviceResetCallback, _adapt_RDeviceResetCallback, callback), user_data)
+
+
+_lib.Rset_device_stuck_callback.argtypes = [RDeviceStuckCallback, ctypes.c_void_p]
+_lib.Rset_device_stuck_callback.restype = None
+
+
+def Rset_device_stuck_callback(callback, user_data=None):
+    _lib.Rset_device_stuck_callback(_callback(RDeviceStuckCallback, _adapt_RDeviceStuckCallback, callback), user_data)
 
 
 _lib.Rwindow_get_frame_stats.argtypes = [ctypes.c_uint32, ctypes.POINTER(RFrameStats)]

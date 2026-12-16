@@ -817,6 +817,13 @@ void Rset_device_reset_callback(RDeviceResetCallback callback, void* user_data) 
 	g_rvn.device_reset_user = user_data;
 }
 
+void Rset_device_stuck_callback(RDeviceStuckCallback callback, void* user_data) {
+	RVN_API_GUARD_VOID();
+	g_rvn.device_stuck_callback = callback;
+	g_rvn.device_stuck_user = user_data;
+	rvn_renderer_set_give_up(callback != NULL);
+}
+
 void Rset_frame_callback(RFrameCallback callback, void* user_data) {
 	RVN_API_GUARD_VOID();
 	g_rvn.frame_callback = callback;

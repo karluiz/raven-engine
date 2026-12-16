@@ -10932,9 +10932,9 @@ func TestGetScriptError() string {
 // Raction_get_sender, Raction_get_name, Raction_get_argument_count, Raction_get_number, Raction_get_string
 // Raction_get_bool, Raction_return_number, Raction_return_string, Raction_return_bool, Raction_fail
 // Rclipboard_set_data, Rclipboard_get_data, Rclipboard_set_image, Rclipboard_get_image, Rerror_get_last
-// Rerror_set_callback, Rset_device_reset_callback, Rwindow_get_frame_stats, Rwindow_get_safe_area
-// Rwindow_get_keyboard_area, Rwindow_set_keyboard_callback, Rwindow_set_back_callback, Rwindow_set_icon
-// Rwindow_set_close_callback, Rwindow_set_resize_callback, Rwindow_set_drop_callback
+// Rerror_set_callback, Rset_device_reset_callback, Rset_device_stuck_callback, Rwindow_get_frame_stats
+// Rwindow_get_safe_area, Rwindow_get_keyboard_area, Rwindow_set_keyboard_callback, Rwindow_set_back_callback
+// Rwindow_set_icon, Rwindow_set_close_callback, Rwindow_set_resize_callback, Rwindow_set_drop_callback
 // Rwindow_set_user_handle, Rwindow_get_user_handle, Rwindow_get_native_handle, Rwindow_capture
 // Rwindow_inject_drop, Rwindow_get_text_input_info, Rwindow_set_event_hook, Rdrag_begin_external
 // Rdrag_set_image, Rtouch_get_settings, Rtouch_set_settings, Rtouch_get_default_settings

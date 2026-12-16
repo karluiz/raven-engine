@@ -233,6 +233,7 @@ const _symbols = {
 	Rseverity_to_string: { args: ["i32"], returns: "cstring" },
 	Rerror_set_callback: { args: ["ptr"], returns: "void" },
 	Rset_device_reset_callback: { args: ["ptr", "ptr"], returns: "void" },
+	Rset_device_stuck_callback: { args: ["ptr", "ptr"], returns: "void" },
 	Rwindow_get_frame_stats: { args: ["u32", "ptr"], returns: "void" },
 	Rwindow_create: { args: ["ptr", "i32", "i32", "u32"], returns: "u32" },
 	Rwindow_destroy: { args: ["u32"], returns: "void" },
@@ -7648,6 +7649,37 @@ function _adapt_RDeviceResetCallback(function_: RDeviceResetCallback | Pointer |
 	}, { args: ["ptr"], returns: "void", threadsafe }));
 }
 
+/**
+ * Registers a function called when the GPU driver does not return
+ * from a call, so that nothing can be drawn any more in this process.
+ *
+ * Some drivers do that after a sleep of the computer: the device is lost,
+ * and closing it never ends. Without this function the UI thread waits
+ * with the driver. With it, the UI thread stops waiting after 8 seconds
+ * without a sign of life (45 while the backend starts), the windows keep
+ * their last picture, and the function is called once: save what must not
+ * be lost, then end the process, or start it again. Every function of
+ * Raven can still be called, and draws nothing. Do not count on Rshutdown
+ * to close the windows: the driver still holds them.
+ *
+ * Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+ * Rinit; NULL removes it.
+ */
+export type RDeviceStuckCallback = (user_data: Pointer | null) => void;
+
+function _adapt_RDeviceStuckCallback(function_: RDeviceStuckCallback | Pointer | null, threadsafe = false): Pointer | null {
+	if (typeof function_ !== "function") {
+		return function_;
+	}
+	return _keep(new _JSCallback((user_data: Pointer | null): void => {
+		try {
+			function_(user_data);
+		} catch (error) {
+			_report(error as Error);
+		}
+	}, { args: ["ptr"], returns: "void", threadsafe }));
+}
+
 /** The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden. */
 export type RKeyboardCallback = (window: Rid, visible: number, height: number, user_data: Pointer | null) => void;
 
@@ -10174,6 +10206,10 @@ export function Rerror_set_callback(callback: RErrorCallback | Pointer | null): 
 
 export function Rset_device_reset_callback(callback: RDeviceResetCallback | Pointer | null, user_data: RPointer = null): void {
 	_lib.Rset_device_reset_callback(_adapt_RDeviceResetCallback(callback), user_data);
+}
+
+export function Rset_device_stuck_callback(callback: RDeviceStuckCallback | Pointer | null, user_data: RPointer = null): void {
+	_lib.Rset_device_stuck_callback(_adapt_RDeviceStuckCallback(callback), user_data);
 }
 
 export function Rwindow_get_frame_stats(window: Rid, stats: RFrameStats | null): void {

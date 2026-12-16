@@ -4023,6 +4023,25 @@ namespace Raven
     public delegate void RDeviceResetCallback(IntPtr user_data);
 
     /// <summary>
+    /// Registers a function called when the GPU driver does not return
+    /// from a call, so that nothing can be drawn any more in this process.
+    /// 
+    /// Some drivers do that after a sleep of the computer: the device is lost,
+    /// and closing it never ends. Without this function the UI thread waits
+    /// with the driver. With it, the UI thread stops waiting after 8 seconds
+    /// without a sign of life (45 while the backend starts), the windows keep
+    /// their last picture, and the function is called once: save what must not
+    /// be lost, then end the process, or start it again. Every function of
+    /// Raven can still be called, and draws nothing. Do not count on Rshutdown
+    /// to close the windows: the driver still holds them.
+    /// 
+    /// Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+    /// Rinit; NULL removes it.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void RDeviceStuckCallback(IntPtr user_data);
+
+    /// <summary>
     /// The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden.
     /// </summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -5329,6 +5348,9 @@ namespace Raven
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rset_device_reset_callback(RDeviceResetCallback callback, IntPtr user_data);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rset_device_stuck_callback(RDeviceStuckCallback callback, IntPtr user_data);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rwindow_get_frame_stats(uint window, ref RFrameStats stats);

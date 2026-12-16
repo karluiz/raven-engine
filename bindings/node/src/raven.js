@@ -4132,6 +4132,7 @@ export const Rerror_to_string = _lib.Rerror_to_string;
 export const Rseverity_to_string = _lib.Rseverity_to_string;
 export const Rerror_set_callback = _lib.Rerror_set_callback;
 export const Rset_device_reset_callback = _lib.Rset_device_reset_callback;
+export const Rset_device_stuck_callback = _lib.Rset_device_stuck_callback;
 export function Rwindow_get_frame_stats(window, stats) {
 	return _lib.Rwindow_get_frame_stats(window, _p(stats));
 }

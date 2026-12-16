@@ -95,6 +95,15 @@ void Rvulkan_simulate_stall(float seconds) {
 	rvn_renderer_call(rvn_vk_simulate_stall, &value, R_TRUE);
 }
 
+static void rvn_vk_simulate_stuck(void* arg) {
+	rvn_sleep_ms((int)(intptr_t)arg);
+}
+
+void Rvulkan_simulate_stuck(float seconds) {
+	if (!rvn_vk_active("Rvulkan_simulate_stuck")) return;
+	rvn_renderer_call(rvn_vk_simulate_stuck, (void*)(intptr_t)(seconds * 1000.0f), R_FALSE);
+}
+
 void Rvulkan_simulate_device_lost(void) {
 	if (!rvn_vk_active("Rvulkan_simulate_device_lost")) return;
 	rvn_renderer_call(rvn_vk_simulate_lost, NULL, R_TRUE);

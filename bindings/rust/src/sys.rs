@@ -1637,6 +1637,21 @@ pub type RErrorCallback = Option<unsafe extern "C" fn(code: RError, severity: RS
 /// Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
 /// Rinit; NULL removes it.
 pub type RDeviceResetCallback = Option<unsafe extern "C" fn(user_data: *mut c_void)>;
+/// Registers a function called when the GPU driver does not return
+/// from a call, so that nothing can be drawn any more in this process.
+///
+/// Some drivers do that after a sleep of the computer: the device is lost,
+/// and closing it never ends. Without this function the UI thread waits
+/// with the driver. With it, the UI thread stops waiting after 8 seconds
+/// without a sign of life (45 while the backend starts), the windows keep
+/// their last picture, and the function is called once: save what must not
+/// be lost, then end the process, or start it again. Every function of
+/// Raven can still be called, and draws nothing. Do not count on Rshutdown
+/// to close the windows: the driver still holds them.
+///
+/// Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+/// Rinit; NULL removes it.
+pub type RDeviceStuckCallback = Option<unsafe extern "C" fn(user_data: *mut c_void)>;
 /// The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden.
 pub type RKeyboardCallback = Option<unsafe extern "C" fn(window: Rid, visible: c_int, height: f32, user_data: *mut c_void)>;
 /// Called for a drop target (a widget, or a window: `target` is its
@@ -2955,6 +2970,7 @@ extern "C" {
     pub fn Rseverity_to_string(severity: RSeverity) -> *const c_char;
     pub fn Rerror_set_callback(callback: RErrorCallback);
     pub fn Rset_device_reset_callback(callback: RDeviceResetCallback, user_data: *mut c_void);
+    pub fn Rset_device_stuck_callback(callback: RDeviceStuckCallback, user_data: *mut c_void);
     pub fn Rwindow_get_frame_stats(window: Rid, stats: *mut RFrameStats);
     /// Opens a top-level window.
     /// width,height Client size in logical units.

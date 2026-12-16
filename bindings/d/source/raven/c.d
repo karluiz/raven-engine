@@ -1977,6 +1977,21 @@ alias RErrorCallback = extern (C) void function(RError code, RSeverity severity,
 /// Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
 /// Rinit; NULL removes it.
 alias RDeviceResetCallback = extern (C) void function(void* user_data);
+/// Registers a function called when the GPU driver does not return
+/// from a call, so that nothing can be drawn any more in this process.
+///
+/// Some drivers do that after a sleep of the computer: the device is lost,
+/// and closing it never ends. Without this function the UI thread waits
+/// with the driver. With it, the UI thread stops waiting after 8 seconds
+/// without a sign of life (45 while the backend starts), the windows keep
+/// their last picture, and the function is called once: save what must not
+/// be lost, then end the process, or start it again. Every function of
+/// Raven can still be called, and draws nothing. Do not count on Rshutdown
+/// to close the windows: the driver still holds them.
+///
+/// Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+/// Rinit; NULL removes it.
+alias RDeviceStuckCallback = extern (C) void function(void* user_data);
 /// The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden.
 alias RKeyboardCallback = extern (C) void function(Rid window, int visible, float height, void* user_data);
 /// Called for a drop target (a widget, or a window: `target` is its
@@ -3259,6 +3274,7 @@ const(char)* Rerror_to_string(RError error);
 const(char)* Rseverity_to_string(RSeverity severity);
 void Rerror_set_callback(RErrorCallback callback);
 void Rset_device_reset_callback(RDeviceResetCallback callback, void* user_data);
+void Rset_device_stuck_callback(RDeviceStuckCallback callback, void* user_data);
 void Rwindow_get_frame_stats(Rid window, RFrameStats* stats);
 /// Opens a top-level window.
 /// width,height Client size in logical units.

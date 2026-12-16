@@ -3816,6 +3816,24 @@ export type RErrorCallback = (code: RError, severity: RSeverity, detail: string 
  */
 export type RDeviceResetCallback = (user_data: Pointer | null) => void;
 
+/**
+ * Registers a function called when the GPU driver does not return
+ * from a call, so that nothing can be drawn any more in this process.
+ *
+ * Some drivers do that after a sleep of the computer: the device is lost,
+ * and closing it never ends. Without this function the UI thread waits
+ * with the driver. With it, the UI thread stops waiting after 8 seconds
+ * without a sign of life (45 while the backend starts), the windows keep
+ * their last picture, and the function is called once: save what must not
+ * be lost, then end the process, or start it again. Every function of
+ * Raven can still be called, and draws nothing. Do not count on Rshutdown
+ * to close the windows: the driver still holds them.
+ *
+ * Called on the UI thread, during Rdraw_frame / Rwait_frame. Set it after
+ * Rinit; NULL removes it.
+ */
+export type RDeviceStuckCallback = (user_data: Pointer | null) => void;
+
 /** The on-screen keyboard appeared, changed height or went away: `height` in logical units, 0 when hidden. */
 export type RKeyboardCallback = (window: Rid, visible: number, height: number, user_data: Pointer | null) => void;
 
@@ -4713,6 +4731,8 @@ export function Rseverity_to_string(severity: RSeverity): string | null;
 export function Rerror_set_callback(callback: RErrorCallback | PointerLike | null): void;
 
 export function Rset_device_reset_callback(callback: RDeviceResetCallback | PointerLike | null, user_data?: RPointer): void;
+
+export function Rset_device_stuck_callback(callback: RDeviceStuckCallback | PointerLike | null, user_data?: RPointer): void;
 
 export function Rwindow_get_frame_stats(window: Rid, stats: RFrameStats | null): void;
 
