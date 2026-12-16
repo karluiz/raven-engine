@@ -65,8 +65,10 @@ typedef struct rvn_menu_bar_t {
 	int native;
 } rvn_menu_bar_t;
 
-#define RVN_MENU_PADDING 4.0f
+#define RVN_MENU_PADDING 6.0f
 #define RVN_MENU_GUTTER 24.0f
+/* Room between the shortcuts (and the arrows of the sub-menus) and the right edge: as much as the texts have on the left. */
+#define RVN_MENU_END RVN_MENU_GUTTER
 #define RVN_MENU_ICON 14.0f
 #define RVN_MENU_ICON_COLUMN 20.0f
 
@@ -297,9 +299,9 @@ static rvn_vec2_t rvn_menu_measure(rvn_widget_t* widget) {
 				rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, rvn_menu_shortcut_text((rvn_menu_item_t*)child)));
 		}
 	}
-	/* check gutter | icons | text | gap | shortcut | room for the sub-menu arrow */
+	/* check gutter | icons | text | gap | shortcut or the sub-menu arrow | the same room as on the left */
 	return rvn_vec2(ceilf(RVN_MENU_GUTTER + (rvn_menu_has_icons(widget) ? RVN_MENU_ICON_COLUMN : 0.0f) + text_width + 28.0f +
-		shortcut_width + 20.0f), ceilf(height));
+		shortcut_width + RVN_MENU_END), ceilf(height));
 }
 
 /* Rectangle of the entry `index` in menu coordinates; R_FALSE when it is not an entry. */
@@ -490,7 +492,8 @@ static void rvn_menu_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_menu_t* menu = (rvn_menu_t*)widget;
 	rvn_rect_t rect = rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h);
 	float radius = rvn_widget_metric(widget, R_METRIC_POPUP_RADIUS);
-	float row_radius = rvn_widget_glass(widget) ? 9.0f : 3.0f;
+	/* (the corners of the highlight run along those of the menu) */
+	float row_radius = rvn_widget_glass(widget) ? 9.0f : rvn_maxf(5.0f, radius - RVN_MENU_PADDING);
 	float font_size = rvn_widget_font_size(widget, 0.0f);
 	rvn_color_t text = rvn_widget_color(widget, R_COLOR_TEXT);
 	rvn_color_t dim = rvn_widget_color(widget, R_COLOR_TEXT_DISABLED);
@@ -546,14 +549,14 @@ static void rvn_menu_paint(rvn_widget_t* widget, RPainter* painter) {
 			rvn_menu_entry_text(child), -1, color);
 
 		if (child->cls->type == R_WIDGET_MENU) {
-			rvn_paint_icon(painter, RVN_ICON_CHEVRON_RIGHT, row.x + row.w - 10.0f, row.y + row.h * 0.5f, 7.0f, color);
+			rvn_paint_icon(painter, RVN_ICON_CHEVRON_RIGHT, row.x + row.w - (RVN_MENU_END - RVN_MENU_PADDING) - 2.0f, row.y + row.h * 0.5f, 7.0f, color);
 		} else {
 			rvn_menu_item_t* item = (rvn_menu_item_t*)child;
 			if (item->checked) {
 				rvn_paint_icon(painter, RVN_ICON_CHECK, row.x + 10.0f, row.y + row.h * 0.5f, 8.0f, color);
 			}
 			if (rvn_menu_shortcut_text(item)) {
-				rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(row.x, row.y, row.w - 10.0f, row.h), 1.0f,
+				rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(row.x, row.y, row.w - (RVN_MENU_END - RVN_MENU_PADDING), row.h), 1.0f,
 					rvn_menu_shortcut_text(item), -1, rvn_color_mix(color, dim, 0.6f));
 			}
 		}
