@@ -7,9 +7,12 @@
 
 static void rvn_vk_shutdown(void) {
 	if (g_vk.device && rvn_vk.DeviceWaitIdle) {
-		rvn_vk_queue_lock();
-		rvn_vk.DeviceWaitIdle(g_vk.device);
-		rvn_vk_queue_unlock();
+		/* (a device that stopped answering would be waited for without an end) */
+		if (!g_vk.stalled) {
+			rvn_vk_queue_lock();
+			rvn_vk.DeviceWaitIdle(g_vk.device);
+			rvn_vk_queue_unlock();
+		}
 		rvn_vk_surfaces_shutdown();
 		rvn_vk_textures_shutdown();
 		rvn_vk_pipeline_shutdown();

@@ -89,6 +89,13 @@ extern "C" {
 	 * (Rvulkan_set_external_device), whose loss the application handles.
 	 */
 	RAVEN_API void Rvulkan_simulate_device_lost(void);
+	/**
+	 * @brief Behaves as if the GPU answered nothing for so many seconds, as
+	 * some drivers do after a sleep of the computer, to test that the
+	 * application goes on: frames are skipped, not waited for, and after 4
+	 * seconds the device is made again as when it is lost.
+	 */
+	RAVEN_API void Rvulkan_simulate_stall(float seconds);
 
 
 	/* ============================================================================

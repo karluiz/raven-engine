@@ -45,6 +45,10 @@ void rvn_device_check(void) {
 	RBackendInitInfo info;
 	uint32_t i;
 
+	if (rvn_renderer_take_dropped()) {
+		/* what was to be shown was not */
+		rvn_windows_repaint();
+	}
 	if (!rvn_renderer_device_lost()) return;
 	if (g_rvn.device_retry_time > 0.0 && rvn_clock_seconds() < g_rvn.device_retry_time) return;
 

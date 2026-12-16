@@ -385,6 +385,8 @@ void rvn_wake(void);
 void rvn_invalidate_all_windows(void);
 /** After the loss of the device: makes the surface of every window again (widget/window.c). */
 void rvn_windows_device_reset(void);
+/** Every window is painted again at its next frame (a frame was dropped). */
+void rvn_windows_repaint(void);
 /** The theme changed from dark to light or back: the windows that are seen through tell the window system. */
 void rvn_windows_theme_changed(void);
 /** Marks every window for a new paint, keeping the layout. Implemented in widget/window.c. */

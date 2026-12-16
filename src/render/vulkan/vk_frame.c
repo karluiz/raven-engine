@@ -315,6 +315,25 @@ static int rvn_vk_upload_instances(rvn_vk_frame_t* frame, const RDrawData* data)
 	return R_TRUE;
 }
 
+/*
+ * A frame that could not be drawn because nothing answered. The GPU (`gpu`)
+ * cannot be left in that state: past a while its device is made again. The
+ * compositor can: it gives no image to a window that is not seen. Then only
+ * the swapchain is made again, for the case where it lost track of it.
+ */
+static void rvn_vk_frame_stalled(rvn_vk_surface_t* surface, int gpu) {
+	double now = rvn_clock_seconds();
+	if (g_vk.device_lost) return;
+	if (surface->stalled_since <= 0.0) surface->stalled_since = now;
+	if (gpu) {
+		rvn_vk_note_stall(now - surface->stalled_since);
+	} else if (now - surface->stalled_since >= RVN_VK_STALL) {
+		surface->out_of_date = R_TRUE;
+		surface->stalled_since = now;
+	}
+	rvn_renderer_frame_dropped();
+}
+
 void rvn_vk_render_frame(const RDrawData* data, RCapture* capture) {
 	rvn_vk_surface_t* surface = rvn_vk_surface_find(data->window);
 	rvn_vk_frame_t* frame;
@@ -346,20 +365,35 @@ void rvn_vk_render_frame(const RDrawData* data, RCapture* capture) {
 
 	if (!rvn_vk_prepare_swapchain(surface, data)) return;
 
-	frame = &surface->frames[surface->frame_cursor++ % RVN_VK_FRAMES];
+	frame = &surface->frames[surface->frame_cursor % RVN_VK_FRAMES];
 	if (frame->submitted) {
+		if (!rvn_vk_fence_wait(frame->fence, RVN_VK_SLICE)) {
+			/* the GPU is silent: this frame is not drawn, the window lives on and asks again */
+			rvn_vk_frame_stalled(surface, R_TRUE);
+			return;
+		}
 		frame->submitted = R_FALSE;
-		if (rvn_vk_failed(rvn_vk.WaitForFences(g_vk.device, 1, &frame->fence, VK_TRUE, UINT64_MAX), "vkWaitForFences")) return;
 		rvn_vk.ResetFences(g_vk.device, 1, &frame->fence);
 	}
 
-	result = rvn_vk.AcquireNextImageKHR(g_vk.device, surface->swapchain, UINT64_MAX, frame->acquired, VK_NULL_HANDLE, &image_index);
+	result = rvn_vk_acquire(surface->swapchain, frame->acquired, &image_index);
+	if (result == VK_TIMEOUT) {
+		rvn_vk_frame_stalled(surface, R_FALSE);
+		return;
+	}
 	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
 		/* the window changed since the swapchain was created: try once more with a new one */
 		surface->out_of_date = R_TRUE;
 		if (!rvn_vk_prepare_swapchain(surface, data)) return;
-		result = rvn_vk.AcquireNextImageKHR(g_vk.device, surface->swapchain, UINT64_MAX, frame->acquired, VK_NULL_HANDLE, &image_index);
+		result = rvn_vk_acquire(surface->swapchain, frame->acquired, &image_index);
+		if (result == VK_TIMEOUT) {
+			rvn_vk_frame_stalled(surface, R_FALSE);
+			return;
+		}
 	}
+	surface->frame_cursor++;
+	surface->stalled_since = 0.0;
+	rvn_vk_note_alive();
 	suboptimal = result == VK_SUBOPTIMAL_KHR;
 	if (suboptimal) {
 		/* still presentable: draw this frame (the swapchain may be made again for the next one) */
@@ -458,7 +492,7 @@ void rvn_vk_render_frame(const RDrawData* data, RCapture* capture) {
 	rvn_vk_queue_unlock();
 
 	if (capturing) {
-		if (frame->submitted && !rvn_vk_failed(rvn_vk.WaitForFences(g_vk.device, 1, &frame->fence, VK_TRUE, UINT64_MAX), "vkWaitForFences")) {
+		if (frame->submitted && rvn_vk_fence_wait(frame->fence, 0.0)) {
 			rvn_vk_finish_capture(surface, (const uint8_t*)capture_buffer.mapped, capture_width, capture_height, capture);
 		}
 		rvn_vk_buffer_destroy(&capture_buffer);

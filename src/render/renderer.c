@@ -66,6 +66,8 @@ static struct {
 	void (*wait_service)(void);
 	/** Set by the backend (any thread) when its device is lost; handled by the UI thread. */
 	rvn_atomic_t device_lost;
+	/** A frame was not drawn since the last update (rvn_renderer_frame_dropped). */
+	rvn_atomic_t dropped;
 } g_renderer;
 
 /* ---------------------------------------------------------------------------
@@ -384,6 +386,14 @@ void Rbackend_device_lost(void) {
 		/* the UI thread may be waiting for events: it recovers at its next update */
 		rvn_wake();
 	}
+}
+
+void rvn_renderer_frame_dropped(void) {
+	if (g_renderer.running && rvn_atomic_exchange(&g_renderer.dropped, 1) == 0) rvn_wake();
+}
+
+int rvn_renderer_take_dropped(void) {
+	return g_renderer.running && rvn_atomic_exchange(&g_renderer.dropped, 0) != 0;
 }
 
 int rvn_renderer_device_lost(void) {

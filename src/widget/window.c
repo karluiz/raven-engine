@@ -2649,6 +2649,14 @@ void rvn_window_add_shortcut(rvn_window_t* window, RKey key, uint32_t modifiers,
  *  Loss of the device
  * ------------------------------------------------------------------------- */
 
+void rvn_windows_repaint(void) {
+	uint32_t i;
+	for (i = 0; i < g_rvn.windows.used; i++) {
+		rvn_window_t* window = (rvn_window_t*)rvn_pool_at(&g_rvn.windows, i);
+		if (window && window->surface_ready) window->needs_paint = R_TRUE;
+	}
+}
+
 void rvn_windows_device_reset(void) {
 	uint32_t i;
 	for (i = 0; i < g_rvn.windows.used; i++) {

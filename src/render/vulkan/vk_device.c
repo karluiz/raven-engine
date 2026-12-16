@@ -48,6 +48,62 @@ void rvn_vk_device_lost(void) {
 	Rbackend_device_lost();
 }
 
+/*
+ * A GPU that says nothing. A window nobody sees can keep its frames waiting
+ * for as long as it is hidden, so a second silence soon after a new device was
+ * made is given twice the time of the one before, up to five minutes.
+ * (Not in g_vk, which is cleared when the backend starts again.)
+ */
+static double g_vk_patience = RVN_VK_STALL, g_vk_stall_until;
+static int g_vk_alive;
+
+void rvn_vk_stall(double seconds) { g_vk_stall_until = rvn_clock_seconds() + seconds; }
+
+void rvn_vk_note_alive(void) {
+	if (g_vk_alive < 120 && ++g_vk_alive == 120) g_vk_patience = RVN_VK_STALL;
+}
+
+void rvn_vk_note_stall(double since) {
+	if (since < g_vk_patience || g_vk.device_lost) return;
+	rvn_error(R_ERROR_BACKEND, R_SEVERITY_WARNING, "Vulkan: the GPU has not answered for %.0f seconds: its device is made again", since);
+	g_vk_patience = g_vk_patience * 2.0 > 300.0 ? 300.0 : g_vk_patience * 2.0;
+	g_vk_alive = 0;
+	g_vk_stall_until = 0.0;
+	g_vk.stalled = R_TRUE;
+	rvn_vk_device_lost();
+}
+
+int rvn_vk_fence_wait(VkFence fence, double seconds) {
+	double start = rvn_clock_seconds();
+	for (;;) {
+		VkResult result;
+		if (g_vk.device_lost) return R_FALSE;
+		if (rvn_clock_seconds() < g_vk_stall_until) {
+			rvn_sleep_ms((int)(RVN_VK_SLICE * 1000.0));
+			result = VK_TIMEOUT;
+		} else {
+			result = rvn_vk.WaitForFences(g_vk.device, 1, &fence, VK_TRUE, (uint64_t)(RVN_VK_SLICE * 1e9));
+		}
+		if (result == VK_SUCCESS) return R_TRUE;
+		if (rvn_vk_failed(result, "vkWaitForFences")) return R_FALSE;
+		if (seconds > 0.0) {
+			if (rvn_clock_seconds() - start >= seconds) return R_FALSE;
+		} else {
+			rvn_vk_note_stall(rvn_clock_seconds() - start);
+		}
+	}
+}
+
+VkResult rvn_vk_acquire(VkSwapchainKHR swapchain, VkSemaphore semaphore, uint32_t* image_index) {
+	VkResult result;
+	if (rvn_clock_seconds() < g_vk_stall_until) {
+		rvn_sleep_ms((int)(RVN_VK_SLICE * 1000.0));
+		return VK_TIMEOUT;
+	}
+	result = rvn_vk.AcquireNextImageKHR(g_vk.device, swapchain, (uint64_t)(RVN_VK_SLICE * 1e9), semaphore, VK_NULL_HANDLE, image_index);
+	return result == VK_NOT_READY ? VK_TIMEOUT : result;
+}
+
 int rvn_vk_usable(void) {
 	return g_vk.initialized && !g_vk.device_lost;
 }

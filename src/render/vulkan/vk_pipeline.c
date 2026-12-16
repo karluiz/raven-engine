@@ -490,7 +490,7 @@ void rvn_vk_shader_destroy(Rid id) {
 	uint32_t i;
 	if (!shader) return;
 	/* (frames on the GPU may still draw with it) */
-	rvn_vk.DeviceWaitIdle(g_vk.device);
+	rvn_vk_wait_frames();
 	for (i = 0; i < RVN_VK_MAX_PASSES; i++) {
 		if (shader->pipelines[i]) rvn_vk.DestroyPipeline(g_vk.device, shader->pipelines[i], NULL);
 	}

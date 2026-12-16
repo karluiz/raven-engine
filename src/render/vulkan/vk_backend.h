@@ -135,6 +135,8 @@ typedef struct rvn_vk_surface_t {
 	VkSemaphore rendered[RVN_VK_MAX_IMAGES];
 	rvn_vk_frame_t frames[RVN_VK_FRAMES];
 	uint32_t frame_cursor;
+	/** When its frames began to find the GPU or the compositor silent (rvn_clock_seconds), 0: they do not. */
+	double stalled_since;
 	/** The swapchain no longer matches the window. */
 	int out_of_date;
 	/**
@@ -188,6 +190,8 @@ typedef struct rvn_vk_state_t {
 	 * more until Raven starts the backend again (render/device.c).
 	 */
 	int device_lost;
+	/** It is lost because it stopped answering: its queue is not waited for, even to shut it down. */
+	int stalled;
 
 	VkInstance instance;
 	VkPhysicalDevice physical_device;
@@ -380,6 +384,23 @@ rvn_vk_surface_t* rvn_vk_surface_find(Rid window);
 int  rvn_vk_swapchain_create(rvn_vk_surface_t* surface, uint32_t width, uint32_t height);
 /** Waits until the GPU finished every frame submitted for every window. */
 void rvn_vk_wait_frames(void);
+/**
+ * No wait is without an end: after a sleep of the computer a driver can leave
+ * a fence that is never signaled. Waits up to `seconds` (0: RVN_VK_STALL, after
+ * which the device is given up as lost). R_TRUE once it is signaled.
+ */
+int rvn_vk_fence_wait(VkFence fence, double seconds);
+/** vkAcquireNextImageKHR for RVN_VK_SLICE at most: VK_TIMEOUT when no image came. */
+VkResult rvn_vk_acquire(VkSwapchainKHR swapchain, VkSemaphore semaphore, uint32_t* image_index);
+/** The GPU has not answered for `since` seconds: gives the device up when that is too long. */
+void rvn_vk_note_stall(double since);
+/** It answered again for good: the next silence is given RVN_VK_STALL seconds again. */
+void rvn_vk_note_alive(void);
+/** For tests: the GPU answers nothing for so many seconds. */
+void rvn_vk_stall(double seconds);
+/** How long one frame may wait, and how long the GPU may be silent, in seconds. */
+#define RVN_VK_SLICE 0.25
+#define RVN_VK_STALL 4.0
 
 /* ---------------------------------------------------------------------------
  *  vk_frame.c

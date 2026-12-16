@@ -1230,6 +1230,44 @@ static void test_device_lost(void) {
 	capture(window);
 	CHECK_PIXEL(80, 30, 0, 255, 0);
 
+	/* a GPU silent for a moment: frames are skipped, the window goes on, and the picture comes */
+	{
+		int i, frames = 0;
+		double start, longest = 0.0;
+		g_resets = 0;
+		Rset_device_reset_callback(on_device_reset, NULL);
+		Rvulkan_simulate_stall(1.5f);
+		start = Rget_time();
+		while (Rget_time() - start < 1.2) {
+			double before = Rget_time();
+			Rwindow_request_redraw(window);
+			Rwait_frame(0.01);
+			frames++;
+			if (Rget_time() - before > longest) longest = Rget_time() - before;
+		}
+		printf("  silent 1.5 s: %d frames, the longest %.2f s, %d resets\n", frames, longest, g_resets);
+		CHECK(frames >= 3 && longest < 1.0);
+		CHECK(g_resets == 0);
+		while (Rget_time() - start < 2.0) Rwait_frame(0.05);
+		capture(window);
+		CHECK_PIXEL(30, 30, 255, 0, 0);
+		/* silent for good, as after a sleep of the computer: the device is made again, and all is there */
+		EXPECT_ERRORS_BEGIN();
+		Rvulkan_simulate_stall(60.0f);
+		start = Rget_time();
+		for (i = 0; i < 4000 && g_resets == 0 && Rget_time() - start < 20.0; i++) {
+			Rwindow_request_redraw(window);
+			Rwait_frame(0.01);
+		}
+		printf("  silent for good: recovered after %.1f s\n", Rget_time() - start);
+		CHECK(g_resets >= 1 && Rget_time() - start < 12.0);
+		EXPECT_ERRORS_END(2);
+		capture(window);
+		CHECK_PIXEL(30, 30, 255, 0, 0);
+		CHECK_PIXEL(80, 30, 0, 255, 0);
+		Rset_device_reset_callback(NULL, NULL);
+	}
+
 	/* a window opened after the recovery */
 	Rwindow_destroy(window);
 	window = window_from("<Window Width=\"100\" Height=\"100\" ClearColor=\"#0000FF\"/>");

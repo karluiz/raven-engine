@@ -87,6 +87,14 @@ static void rvn_vk_simulate_lost(void* arg) {
 	if (!g_vk.external) rvn_vk_device_lost();
 }
 
+static void rvn_vk_simulate_stall(void* arg) { rvn_vk_stall(*(double*)arg); }
+
+void Rvulkan_simulate_stall(float seconds) {
+	double value = seconds;
+	if (!rvn_vk_active("Rvulkan_simulate_stall")) return;
+	rvn_renderer_call(rvn_vk_simulate_stall, &value, R_TRUE);
+}
+
 void Rvulkan_simulate_device_lost(void) {
 	if (!rvn_vk_active("Rvulkan_simulate_device_lost")) return;
 	rvn_renderer_call(rvn_vk_simulate_lost, NULL, R_TRUE);

@@ -264,6 +264,10 @@ void rvn_renderer_trim(void);
 
 /** R_TRUE once the backend reported the loss of its device (Rbackend_device_lost). */
 int rvn_renderer_device_lost(void);
+/** Render thread: a frame was not drawn, the windows are to be painted again (rvn_device_check). */
+void rvn_renderer_frame_dropped(void);
+/** R_TRUE once after frames were dropped. */
+int rvn_renderer_take_dropped(void);
 /**
  * Shuts the backend down and initializes it again (after the loss of its
  * device). Every surface, texture and shader of the backend is gone

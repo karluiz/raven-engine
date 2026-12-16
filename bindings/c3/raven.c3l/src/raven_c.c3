@@ -10142,6 +10142,14 @@ extern fn Ruint r_vulkan_get_graphics_queue_family() @cname("Rvulkan_get_graphic
 extern fn void r_vulkan_simulate_device_lost() @cname("Rvulkan_simulate_device_lost");
 
 <*
+ Behaves as if the GPU answered nothing for so many seconds, as
+ some drivers do after a sleep of the computer, to test that the
+ application goes on: frames are skipped, not waited for, and after 4
+ seconds the device is made again as when it is lost.
+*>
+extern fn void r_vulkan_simulate_stall(float seconds) @cname("Rvulkan_simulate_stall");
+
+<*
  Wraps an application image so that widgets (Image, Viewport) can show it.
  The image must be in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL whenever Raven
  renders, and must outlive the texture. Raven does not destroy it: destroy it

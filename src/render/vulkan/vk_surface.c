@@ -165,7 +165,7 @@ void rvn_vk_wait_frames(void) {
 			if (!frame->submitted) continue;
 			frame->submitted = R_FALSE;
 			/* (a lost device signals nothing any more: there is nothing to wait for) */
-			if (g_vk.device_lost || rvn_vk_failed(rvn_vk.WaitForFences(g_vk.device, 1, &frame->fence, VK_TRUE, UINT64_MAX), "vkWaitForFences")) continue;
+			if (!rvn_vk_fence_wait(frame->fence, 0.0)) continue;
 			rvn_vk.ResetFences(g_vk.device, 1, &frame->fence);
 		}
 	}

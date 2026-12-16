@@ -59,7 +59,7 @@ static void rvn_vk_upload_wait(void) {
 	if (!g_vk.upload_submitted) return;
 	g_vk.upload_submitted = R_FALSE;
 	/* (a lost device signals nothing any more: there is nothing to wait for) */
-	if (g_vk.device_lost || rvn_vk_failed(rvn_vk.WaitForFences(g_vk.device, 1, &g_vk.upload_fence, VK_TRUE, UINT64_MAX), "vkWaitForFences")) return;
+	if (!rvn_vk_fence_wait(g_vk.upload_fence, 0.0)) return;
 	rvn_vk.ResetFences(g_vk.device, 1, &g_vk.upload_fence);
 }
 
