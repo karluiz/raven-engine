@@ -548,11 +548,8 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 		if (!label->md) return;
 		ox = painter->rtl ? rvn_maxf(0.0f, widget->rect.w - widget->desired.x) - rvn_label_md_x(label) : rvn_label_md_x(label);
 		if (clipped) rvn_paint_push_clip(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h));
-		if (label->anchor != label->caret) {
-			rvn_md_paint_selection(label->md, painter, ox, 0.0f, rvn_label_sel_from(label), rvn_label_sel_to(label), rvn_widget_color(widget, R_COLOR_SELECTION));
-		}
 		rvn_md_paint(label->md, widget, painter, ox, 0.0f, color,
-			painter->enabled ? label->hot_link : -1);
+			painter->enabled ? label->hot_link : -1, rvn_label_sel_from(label), rvn_label_sel_to(label));
 		if (label->code_header) {
 			/* every band names its code and holds its Copy */
 			float x, y, w, h;

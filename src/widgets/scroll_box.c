@@ -398,6 +398,8 @@ void Rscroll_box_skip_motion(Rid id) {
 static void rvn_scroll_box_reveal(rvn_scrollbar_t* bar, float position, float size) {
 	float start = position + bar->offset;
 	float end = start + size;
+	/* (it fills the view already: a page that takes the focus stays where it was being read) */
+	if (start <= bar->offset && end >= bar->offset + bar->viewport) return;
 	if (start < bar->offset) rvn_scrollbar_set(bar, start);
 	else if (end > bar->offset + bar->viewport) rvn_scrollbar_set(bar, end - bar->viewport);
 }

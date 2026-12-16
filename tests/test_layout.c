@@ -218,6 +218,23 @@ static void test_switcher_and_constraints(void) {
 	CHECK_RECT(limited, 0, 0, 120, 33);
 }
 
+/* a page taller than the view is shown as it is: going to it does not go to its top */
+static void test_tall_page(void) {
+	Rid scroll = Rwidget_create(R_WIDGET_SCROLL_BOX);
+	Rid page = Rwidget_add_child(scroll, block(50, 2000));
+	Rid after = Rwidget_add_child(scroll, block(50, 100));
+	float x, y;
+	Rwindow_set_content(g_window, scroll);
+	Rwidget_get_rect(page, NULL, NULL, &x, &y);
+	Rscroll_box_set_offset(scroll, 0, 800);
+	Rwidget_scroll_into_view(page);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 800);
+	Rwidget_scroll_into_view(after);
+	Rscroll_box_get_offset(scroll, &x, &y);
+	CHECK_NEAR(y, 1800);
+}
+
 static void test_scroll_box(void) {
 	Rid scroll = Rwidget_create(R_WIDGET_SCROLL_BOX);
 	Rid rows[10];
@@ -437,6 +454,7 @@ int main(void) {
 	RUN(test_size_box_and_canvas);
 	RUN(test_switcher_and_constraints);
 	RUN(test_scroll_box);
+	RUN(test_tall_page);
 	RUN(test_splitter_and_wrap);
 	RUN(test_window_resize_and_text);
 	RUN(test_hug_plain);

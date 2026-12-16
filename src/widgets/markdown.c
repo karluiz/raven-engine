@@ -1775,7 +1775,7 @@ float rvn_md_full_width(rvn_md_t* md, const rvn_widget_t* widget, Rid font, floa
  *  Painting and pointing
  * ------------------------------------------------------------------------- */
 
-void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float ox, float oy, rvn_color_t color, int hot_link) {
+void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* painter, float ox, float oy, rvn_color_t color, int hot_link, int from, int to) {
 	const rvn_theme_t* theme = rvn_widget_theme(widget);
 	rvn_color_t link = painter->enabled ? rvn_widget_color(widget, R_COLOR_LINK) : color;
 	rvn_color_t dim = rvn_color_fade(color, 0.72f);
@@ -1839,6 +1839,9 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 				break;
 		}
 	}
+
+	/* the selection: over the ground of the code and of the tables, under every word */
+	rvn_md_paint_selection(md, painter, ox, oy, from, to, rvn_widget_color(widget, R_COLOR_SELECTION));
 
 	for (i = 0; i < md->run_count; i++) {
 		const rvn_md_run_t* run = &md->runs[i];
@@ -2085,6 +2088,9 @@ void rvn_md_paint_selection(const rvn_md_t* md, RPainter* painter, float ox, flo
 		if (start >= end) continue;
 		x0 = rvn_md_run_x(md, run, start);
 		x1 = rvn_md_run_x(md, run, end);
+		/* (a long line of code stops at the side of its block) */
+		if (run->clip_right > 0.0f) x1 = rvn_minf(x1, run->clip_right);
+		if (x1 <= x0) continue;
 		rvn_paint_rect(painter, rvn_rect(ox + x0, oy + run->line_y, x1 - x0, run->line_h), color);
 	}
 }
