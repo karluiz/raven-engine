@@ -11119,6 +11119,16 @@ namespace Raven
         public static extern void Rtext_editor_scroll_to_line(uint editor, int line);
 
         /// <summary>
+        /// The line at the top of the view, and the same put back: to show
+        /// a text again where the reader left it. Returns: The line, from 0.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtext_editor_get_top_line(uint editor);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_editor_set_top_line(uint editor, int line);
+
+        /// <summary>
         /// Adds a cursor (a caret) to the editor; the main cursor stays
         /// the main one. A cursor over another one, or at the place of another
         /// caret, becomes one with it. Rtext_editor_set_cursor,

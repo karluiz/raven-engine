@@ -4916,6 +4916,14 @@ fn bool TextEditor.get_position_rect(self, CInt line, CInt column, float* x, flo
 fn void TextEditor.scroll_to_line(self, CInt line) @inline => c::r_text_editor_scroll_to_line((c::Rid)self, line);
 
 <*
+ The line at the top of the view, and the same put back: to show
+ a text again where the reader left it. @return The line, from 0.
+*>
+fn CInt TextEditor.get_top_line(self) @inline => c::r_text_editor_get_top_line((c::Rid)self);
+
+fn void TextEditor.set_top_line(self, CInt line) @inline => c::r_text_editor_set_top_line((c::Rid)self, line);
+
+<*
  Adds a cursor (a caret) to the editor; the main cursor stays
  the main one. A cursor over another one, or at the place of another
  caret, becomes one with it. Rtext_editor_set_cursor,

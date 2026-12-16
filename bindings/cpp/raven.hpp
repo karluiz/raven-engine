@@ -1502,6 +1502,12 @@ public:
 	/// Scrolls so that a line is visible.
 	void scroll_to_line(int line) const { Rtext_editor_scroll_to_line(id_, line); }
 
+	/// The line at the top of the view, and the same put back: to show
+	/// a text again where the reader left it. Returns: The line, from 0.
+	int get_top_line() const { return Rtext_editor_get_top_line(id_); }
+
+	void set_top_line(int line) const { Rtext_editor_set_top_line(id_, line); }
+
 	/// Adds a cursor (a caret) to the editor; the main cursor stays
 	/// the main one. A cursor over another one, or at the place of another
 	/// caret, becomes one with it. Rtext_editor_set_cursor,

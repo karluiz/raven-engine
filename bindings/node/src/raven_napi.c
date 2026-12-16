@@ -1127,6 +1127,8 @@ static struct {
 	int (*Rtext_editor_get_line_at)(Rid, float, float, int*);
 	int (*Rtext_editor_get_position_rect)(Rid, int, int, float*, float*, float*, float*);
 	void (*Rtext_editor_scroll_to_line)(Rid, int);
+	int (*Rtext_editor_get_top_line)(Rid);
+	void (*Rtext_editor_set_top_line)(Rid, int);
 	void (*Rtext_editor_add_cursor)(Rid, int, int);
 	void (*Rtext_editor_add_selection)(Rid, int, int, int, int);
 	int (*Rtext_editor_get_cursor_count)(Rid);
@@ -2968,6 +2970,8 @@ static const struct {
 	{"Rtext_editor_get_line_at", offsetof(__typeof__(rn), Rtext_editor_get_line_at)},
 	{"Rtext_editor_get_position_rect", offsetof(__typeof__(rn), Rtext_editor_get_position_rect)},
 	{"Rtext_editor_scroll_to_line", offsetof(__typeof__(rn), Rtext_editor_scroll_to_line)},
+	{"Rtext_editor_get_top_line", offsetof(__typeof__(rn), Rtext_editor_get_top_line)},
+	{"Rtext_editor_set_top_line", offsetof(__typeof__(rn), Rtext_editor_set_top_line)},
 	{"Rtext_editor_add_cursor", offsetof(__typeof__(rn), Rtext_editor_add_cursor)},
 	{"Rtext_editor_add_selection", offsetof(__typeof__(rn), Rtext_editor_add_selection)},
 	{"Rtext_editor_get_cursor_count", offsetof(__typeof__(rn), Rtext_editor_get_cursor_count)},
@@ -24278,6 +24282,33 @@ static napi_value rn_w_Rtext_editor_scroll_to_line(napi_env env, napi_callback_i
 	return result_;
 }
 
+static napi_value rn_w_Rtext_editor_get_top_line(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rtext_editor_get_top_line((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_editor_set_top_line(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rtext_editor_set_top_line((Rid)a0, (int)a1);
+	return result_;
+}
+
 static napi_value rn_w_Rtext_editor_add_cursor(napi_env env, napi_callback_info info) {
 	size_t argc = 3;
 	napi_value argv[3];
@@ -37899,6 +37930,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_editor_get_line_at", NULL, rn_w_Rtext_editor_get_line_at, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_position_rect", NULL, rn_w_Rtext_editor_get_position_rect, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_scroll_to_line", NULL, rn_w_Rtext_editor_scroll_to_line, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_get_top_line", NULL, rn_w_Rtext_editor_get_top_line, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_editor_set_top_line", NULL, rn_w_Rtext_editor_set_top_line, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_cursor", NULL, rn_w_Rtext_editor_add_cursor, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_add_selection", NULL, rn_w_Rtext_editor_add_selection, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_editor_get_cursor_count", NULL, rn_w_Rtext_editor_get_cursor_count, NULL, NULL, NULL, napi_enumerable, NULL},

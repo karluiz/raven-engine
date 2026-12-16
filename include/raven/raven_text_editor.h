@@ -262,6 +262,12 @@ extern "C" {
 
 	/** @brief Scrolls so that a line is visible. */
 	RAVEN_API void Rtext_editor_scroll_to_line(Rid editor, int line);
+	/**
+	 * @brief The line at the top of the view, and the same put back: to show
+	 * a text again where the reader left it. @return The line, from 0.
+	 */
+	RAVEN_API int Rtext_editor_get_top_line(Rid editor);
+	RAVEN_API void Rtext_editor_set_top_line(Rid editor, int line);
 
 	/* ---- several cursors ---- */
 

@@ -25440,6 +25440,35 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtext_editor_get_top_line$;
+
+    /**
+     * The line at the top of the view, and the same put back: to show
+     * a text again where the reader left it. Returns: The line, from 0.
+     */
+    public static int Rtext_editor_get_top_line(int editor) {
+        MethodHandle $h = Rtext_editor_get_top_line$;
+        if ($h == null) Rtext_editor_get_top_line$ = $h = find("Rtext_editor_get_top_line", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(editor);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rtext_editor_set_top_line$;
+
+    public static void Rtext_editor_set_top_line(int editor, int line) {
+        MethodHandle $h = Rtext_editor_set_top_line$;
+        if ($h == null) Rtext_editor_set_top_line$ = $h = find("Rtext_editor_set_top_line", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(editor, line);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtext_editor_add_cursor$;
 
     /**

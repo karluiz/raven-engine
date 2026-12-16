@@ -5258,6 +5258,10 @@ proc Rtext_editor_get_position_rect*(editor: Rid, line: cint, column: cint, x: p
   ## Returns: R_TRUE when the whole row is in view; R_FALSE when it is scrolled out, even partly.
 proc Rtext_editor_scroll_to_line*(editor: Rid, line: cint) {.rapi.}
   ## Scrolls so that a line is visible.
+proc Rtext_editor_get_top_line*(editor: Rid): cint {.rapi.}
+  ## The line at the top of the view, and the same put back: to show
+  ## a text again where the reader left it. Returns: The line, from 0.
+proc Rtext_editor_set_top_line*(editor: Rid, line: cint) {.rapi.}
 proc Rtext_editor_add_cursor*(editor: Rid, line: cint, column: cint) {.rapi.}
   ## Adds a cursor (a caret) to the editor; the main cursor stays
   ## the main one. A cursor over another one, or at the place of another

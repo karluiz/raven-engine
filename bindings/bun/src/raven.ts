@@ -1251,6 +1251,8 @@ const _symbols = {
 	Rtext_editor_get_line_at: { args: ["u32", "f32", "f32", "ptr"], returns: "i32" },
 	Rtext_editor_get_position_rect: { args: ["u32", "i32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rtext_editor_scroll_to_line: { args: ["u32", "i32"], returns: "void" },
+	Rtext_editor_get_top_line: { args: ["u32"], returns: "i32" },
+	Rtext_editor_set_top_line: { args: ["u32", "i32"], returns: "void" },
 	Rtext_editor_add_cursor: { args: ["u32", "i32", "i32"], returns: "void" },
 	Rtext_editor_add_selection: { args: ["u32", "i32", "i32", "i32", "i32"], returns: "void" },
 	Rtext_editor_get_cursor_count: { args: ["u32"], returns: "i32" },
@@ -16154,6 +16156,18 @@ export function Rtext_editor_get_position_rect(editor: Rid, line: number, column
 /** Scrolls so that a line is visible. */
 export function Rtext_editor_scroll_to_line(editor: Rid, line: number): void {
 	_lib.Rtext_editor_scroll_to_line(editor, line);
+}
+
+/**
+ * The line at the top of the view, and the same put back: to show
+ * a text again where the reader left it. Returns: The line, from 0.
+ */
+export function Rtext_editor_get_top_line(editor: Rid): number {
+	return _lib.Rtext_editor_get_top_line(editor);
+}
+
+export function Rtext_editor_set_top_line(editor: Rid, line: number): void {
+	_lib.Rtext_editor_set_top_line(editor, line);
 }
 
 /**

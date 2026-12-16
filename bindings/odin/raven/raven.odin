@@ -5228,6 +5228,10 @@ foreign lib {
 	Rtext_editor_get_position_rect :: proc(editor: Rid, line: i32, column: i32, x: ^f32, y: ^f32, width: ^f32, height: ^f32) -> i32 ---
 	// Scrolls so that a line is visible.
 	Rtext_editor_scroll_to_line :: proc(editor: Rid, line: i32) ---
+	// The line at the top of the view, and the same put back: to show
+	// a text again where the reader left it. Returns: The line, from 0.
+	Rtext_editor_get_top_line :: proc(editor: Rid) -> i32 ---
+	Rtext_editor_set_top_line :: proc(editor: Rid, line: i32) ---
 	// Adds a cursor (a caret) to the editor; the main cursor stays
 	// the main one. A cursor over another one, or at the place of another
 	// caret, becomes one with it. Rtext_editor_set_cursor,

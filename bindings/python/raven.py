@@ -14048,6 +14048,24 @@ def Rtext_editor_scroll_to_line(editor, line):
     _lib.Rtext_editor_scroll_to_line(editor, line)
 
 
+_lib.Rtext_editor_get_top_line.argtypes = [ctypes.c_uint32]
+_lib.Rtext_editor_get_top_line.restype = ctypes.c_int
+
+
+def Rtext_editor_get_top_line(editor):
+    """The line at the top of the view, and the same put back: to show
+    a text again where the reader left it. Returns: The line, from 0."""
+    return _lib.Rtext_editor_get_top_line(editor)
+
+
+_lib.Rtext_editor_set_top_line.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rtext_editor_set_top_line.restype = None
+
+
+def Rtext_editor_set_top_line(editor, line):
+    _lib.Rtext_editor_set_top_line(editor, line)
+
+
 _lib.Rtext_editor_add_cursor.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
 _lib.Rtext_editor_add_cursor.restype = None
 

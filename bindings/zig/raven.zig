@@ -5216,6 +5216,10 @@ pub extern fn Rtext_editor_get_line_at(editor: Rid, x: f32, y: f32, in_margin: ?
 pub extern fn Rtext_editor_get_position_rect(editor: Rid, line: c_int, column: c_int, x: ?*f32, y: ?*f32, width: ?*f32, height: ?*f32) c_int;
 /// Scrolls so that a line is visible.
 pub extern fn Rtext_editor_scroll_to_line(editor: Rid, line: c_int) void;
+/// The line at the top of the view, and the same put back: to show
+/// a text again where the reader left it. Returns: The line, from 0.
+pub extern fn Rtext_editor_get_top_line(editor: Rid) c_int;
+pub extern fn Rtext_editor_set_top_line(editor: Rid, line: c_int) void;
 /// Adds a cursor (a caret) to the editor; the main cursor stays
 /// the main one. A cursor over another one, or at the place of another
 /// caret, becomes one with it. Rtext_editor_set_cursor,

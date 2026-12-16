@@ -5575,6 +5575,10 @@ int Rtext_editor_get_line_at(Rid editor, float x, float y, int* in_margin);
 int Rtext_editor_get_position_rect(Rid editor, int line, int column, float* x, float* y, float* width, float* height);
 /// Scrolls so that a line is visible.
 void Rtext_editor_scroll_to_line(Rid editor, int line);
+/// The line at the top of the view, and the same put back: to show
+/// a text again where the reader left it. Returns: The line, from 0.
+int Rtext_editor_get_top_line(Rid editor);
+void Rtext_editor_set_top_line(Rid editor, int line);
 /// Adds a cursor (a caret) to the editor; the main cursor stays
 /// the main one. A cursor over another one, or at the place of another
 /// caret, becomes one with it. Rtext_editor_set_cursor,

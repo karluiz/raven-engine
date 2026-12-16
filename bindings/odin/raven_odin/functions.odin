@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1319 of the 1835 functions of the C API are here, 32 are written by hand (the other files of this
+// 1321 of the 1837 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 484 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -4574,6 +4574,16 @@ text_editor_get_position_rect :: proc(editor: Widget, line: i32, column: i32) ->
 // Scrolls so that a line is visible.
 text_editor_scroll_to_line :: proc(editor: Widget, line: i32) {
 	raw.Rtext_editor_scroll_to_line(raw.Rid(editor), line)
+}
+
+// The line at the top of the view, and the same put back: to show
+// a text again where the reader left it. Returns: The line, from 0.
+text_editor_get_top_line :: proc(editor: Widget) -> i32 {
+	return raw.Rtext_editor_get_top_line(raw.Rid(editor))
+}
+
+text_editor_set_top_line :: proc(editor: Widget, line: i32) {
+	raw.Rtext_editor_set_top_line(raw.Rid(editor), line)
 }
 
 // Adds a cursor (a caret) to the editor; the main cursor stays

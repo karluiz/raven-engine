@@ -2651,6 +2651,8 @@ void Rtext_editor_clear_line_marks(Rid editor);
 int Rtext_editor_get_line_at(Rid editor, float x, float y, int* in_margin);
 int Rtext_editor_get_position_rect(Rid editor, int line, int column, float* x, float* y, float* width, float* height);
 void Rtext_editor_scroll_to_line(Rid editor, int line);
+int Rtext_editor_get_top_line(Rid editor);
+void Rtext_editor_set_top_line(Rid editor, int line);
 void Rtext_editor_add_cursor(Rid editor, int line, int column);
 void Rtext_editor_add_selection(Rid editor, int from_line, int from_column, int to_line, int to_column);
 int Rtext_editor_get_cursor_count(Rid editor);

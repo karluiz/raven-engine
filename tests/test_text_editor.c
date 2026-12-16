@@ -568,6 +568,11 @@ static void test_wrap_and_scroll(void) {
 	Rwindow_inject_mouse_move(g_window, 100.0f, 100.0f);
 	Rwindow_inject_mouse_wheel(g_window, 0.0f, 20.0f);
 	Rdraw_frame();
+	/* the line at the top, put back where the reader left it */
+	Rtext_editor_set_top_line(g_editor, 40);
+	CHECK(Rtext_editor_get_top_line(g_editor) == 40);
+	Rtext_editor_set_top_line(g_editor, 0);
+	CHECK(Rtext_editor_get_top_line(g_editor) == 0);
 	Rtext_editor_scroll_to_line(g_editor, 100);
 	Rdraw_frame();
 	CHECK(Rtext_editor_get_line_count(g_editor) == 201);

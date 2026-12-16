@@ -8454,6 +8454,14 @@ export function Rtext_editor_get_position_rect(editor: Rid, line: number, column
 export function Rtext_editor_scroll_to_line(editor: Rid, line: number): void;
 
 /**
+ * The line at the top of the view, and the same put back: to show
+ * a text again where the reader left it. Returns: The line, from 0.
+ */
+export function Rtext_editor_get_top_line(editor: Rid): number;
+
+export function Rtext_editor_set_top_line(editor: Rid, line: number): void;
+
+/**
  * Adds a cursor (a caret) to the editor; the main cursor stays
  * the main one. A cursor over another one, or at the place of another
  * caret, becomes one with it. Rtext_editor_set_cursor,

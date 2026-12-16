@@ -7086,6 +7086,16 @@ func TextEditorScrollToLine(editor ID, line int) {
 	C.Rtext_editor_scroll_to_line(C.Rid(editor), C.int(line))
 }
 
+// TextEditorGetTopLine: The line at the top of the view, and the same put back: to show a text again where
+// the reader left it. Returns: The line, from 0.
+func TextEditorGetTopLine(editor ID) int {
+	return int(C.Rtext_editor_get_top_line(C.Rid(editor)))
+}
+
+func TextEditorSetTopLine(editor ID, line int) {
+	C.Rtext_editor_set_top_line(C.Rid(editor), C.int(line))
+}
+
 // TextEditorAddCursor: Adds a cursor (a caret) to the editor; the main cursor stays the main one. A cursor
 // over another one, or at the place of another caret, becomes one with it. Rtext_editor_set_cursor,
 // Rtext_editor_select and Rtext_editor_set_text go back to one cursor.

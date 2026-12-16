@@ -5704,6 +5704,32 @@ void Rtext_editor_scroll_to_line(Rid id, int line) {
 	rvn_widget_invalidate_paint(widget);
 }
 
+int Rtext_editor_get_top_line(Rid id) {
+	rvn_ed_metrics_t m;
+	int line, line_row, row;
+	RVN_EDITOR(ed, id, 0);
+	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
+	rvn_ed_metrics(ed, &m);
+	rvn_ed_update_rows(ed, &m);
+	rvn_ed_update_bars(ed, &m);
+	if (ed->total_rows == 0) return 0;
+	/* (a line of which a sliver is left at the top counts as gone) */
+	row = (int)floorf(ed->vbar.offset / m.line_height + 0.5f);
+	rvn_ed_locate_row(ed, (uint32_t)rvn_clampi(row, 0, (int)ed->total_rows - 1), &line, &line_row);
+	return line;
+}
+
+void Rtext_editor_set_top_line(Rid id, int line) {
+	rvn_ed_metrics_t m;
+	RVN_EDITOR_VOID(ed, id);
+	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
+	rvn_ed_metrics(ed, &m);
+	rvn_ed_update_rows(ed, &m);
+	rvn_ed_update_bars(ed, &m);
+	rvn_scrollbar_set(&ed->vbar, rvn_ed_pos_point(ed, &m, rvn_ed_clamp(ed, rvn_ed_pos(line, 0))).y);
+	rvn_widget_invalidate_paint(widget);
+}
+
 void Rtext_editor_undo(Rid id) {
 	RVN_EDITOR_VOID(ed, id);
 	if (!rvn_ed_undo(ed)) return;

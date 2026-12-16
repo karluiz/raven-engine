@@ -1173,6 +1173,8 @@ typedef struct rl_table {
 	int (*Rtext_editor_get_line_at)(Rid, float, float, int*);
 	int (*Rtext_editor_get_position_rect)(Rid, int, int, float*, float*, float*, float*);
 	void (*Rtext_editor_scroll_to_line)(Rid, int);
+	int (*Rtext_editor_get_top_line)(Rid);
+	void (*Rtext_editor_set_top_line)(Rid, int);
 	void (*Rtext_editor_add_cursor)(Rid, int, int);
 	void (*Rtext_editor_add_selection)(Rid, int, int, int, int);
 	int (*Rtext_editor_get_cursor_count)(Rid);
@@ -3016,6 +3018,8 @@ static const struct {
 	{"Rtext_editor_get_line_at", offsetof(rl_table, Rtext_editor_get_line_at)},
 	{"Rtext_editor_get_position_rect", offsetof(rl_table, Rtext_editor_get_position_rect)},
 	{"Rtext_editor_scroll_to_line", offsetof(rl_table, Rtext_editor_scroll_to_line)},
+	{"Rtext_editor_get_top_line", offsetof(rl_table, Rtext_editor_get_top_line)},
+	{"Rtext_editor_set_top_line", offsetof(rl_table, Rtext_editor_set_top_line)},
 	{"Rtext_editor_add_cursor", offsetof(rl_table, Rtext_editor_add_cursor)},
 	{"Rtext_editor_add_selection", offsetof(rl_table, Rtext_editor_add_selection)},
 	{"Rtext_editor_get_cursor_count", offsetof(rl_table, Rtext_editor_get_cursor_count)},
@@ -26105,6 +26109,32 @@ static int rl_w_Rtext_editor_scroll_to_line(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rtext_editor_get_top_line(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rtext_editor_get_top_line)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rtext_editor_set_top_line(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rtext_editor_set_top_line)((Rid)a0, (int)a1);
+	return results_;
+}
+
 static int rl_w_Rtext_editor_add_cursor(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -38776,6 +38806,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_editor_get_line_at", rl_w_Rtext_editor_get_line_at},
 	{"Rtext_editor_get_position_rect", rl_w_Rtext_editor_get_position_rect},
 	{"Rtext_editor_scroll_to_line", rl_w_Rtext_editor_scroll_to_line},
+	{"Rtext_editor_get_top_line", rl_w_Rtext_editor_get_top_line},
+	{"Rtext_editor_set_top_line", rl_w_Rtext_editor_set_top_line},
 	{"Rtext_editor_add_cursor", rl_w_Rtext_editor_add_cursor},
 	{"Rtext_editor_add_selection", rl_w_Rtext_editor_add_selection},
 	{"Rtext_editor_get_cursor_count", rl_w_Rtext_editor_get_cursor_count},

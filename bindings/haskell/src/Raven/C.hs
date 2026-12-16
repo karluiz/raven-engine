@@ -8859,6 +8859,12 @@ foreign import ccall safe "Rtext_editor_get_position_rect" rtext_editor_get_posi
 -- | Scrolls so that a line is visible.
 foreign import ccall safe "Rtext_editor_scroll_to_line" rtext_editor_scroll_to_line :: Rid -> CInt -> IO ()
 
+-- | The line at the top of the view, and the same put back: to show
+-- a text again where the reader left it. Returns: The line, from 0.
+foreign import ccall safe "Rtext_editor_get_top_line" rtext_editor_get_top_line :: Rid -> IO CInt
+
+foreign import ccall safe "Rtext_editor_set_top_line" rtext_editor_set_top_line :: Rid -> CInt -> IO ()
+
 -- | Adds a cursor (a caret) to the editor; the main cursor stays
 -- the main one. A cursor over another one, or at the place of another
 -- caret, becomes one with it. Rtext_editor_set_cursor,
