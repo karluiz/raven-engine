@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1314 of the 1827 functions of the C API are here, 32 are written by hand (the other files of this
+// 1315 of the 1828 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 481 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -3112,6 +3112,13 @@ tree_view_get_item_at :: proc(tree_view: Widget, local_x: f32, local_y: f32) -> 
 	id := raw.Rtree_view_get_item_at(raw.Rid(tree_view), local_x, local_y)
 	handle = Tree_Item(id)
 	ok = id != raw.R_INVALID_ID
+	return
+}
+
+// Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+// Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+tree_view_get_item_rect :: proc(tree_view: Widget, item: Tree_Item) -> (ok: bool, x: f32, y: f32, width: f32, height: f32) {
+	ok = raw.Rtree_view_get_item_rect(raw.Rid(tree_view), raw.Rid(item), &x, &y, &width, &height) != 0
 	return
 }
 

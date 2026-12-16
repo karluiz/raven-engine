@@ -4521,6 +4521,21 @@ func TreeViewGetItemAt(tree_view ID, local_x float32, local_y float32) ID {
 	return ID(C.Rtree_view_get_item_at(C.Rid(tree_view), C.float(local_x), C.float(local_y)))
 }
 
+// TreeViewGetItemRect: Where the row of an item is drawn, in the coordinates of the window (as
+// Rwidget_get_rect). Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+func TreeViewGetItemRect(tree_view ID, item ID) (result int, x float32, y float32, width float32, height float32) {
+	var x_ C.float
+	var y_ C.float
+	var width_ C.float
+	var height_ C.float
+	result = int(C.Rtree_view_get_item_rect(C.Rid(tree_view), C.Rid(item), &x_, &y_, &width_, &height_))
+	x = float32(x_)
+	y = float32(y_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
 // TreeViewSetDropHighlight: Highlights where a drop would go: an item, or the whole tree (`whole_tree`).
 // R_INVALID_ID, 0 removes it.
 func TreeViewSetDropHighlight(tree_view ID, item ID, whole_tree int) {

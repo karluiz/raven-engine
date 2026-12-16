@@ -4295,6 +4295,9 @@ extern "C" {
     pub fn Rtree_view_set_drag_type(tree_view: Rid, type_: *const c_char);
     /// Item at a point relative to the tree (drop callbacks give local_x, local_y), or R_INVALID_ID.
     pub fn Rtree_view_get_item_at(tree_view: Rid, local_x: f32, local_y: f32) -> Rid;
+    /// Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+    /// Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+    pub fn Rtree_view_get_item_rect(tree_view: Rid, item: Rid, x: *mut f32, y: *mut f32, width: *mut f32, height: *mut f32) -> c_int;
     /// Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it.
     pub fn Rtree_view_set_drop_highlight(tree_view: Rid, item: Rid, whole_tree: c_int);
     /// The menu bar of the system. On macOS, the first MenuBar of a

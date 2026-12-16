@@ -4529,6 +4529,12 @@ fn void TreeView.set_drag_type(self, ZString type) @inline => c::r_tree_view_set
 <* Item at a point relative to the tree (drop callbacks give local_x, local_y), or R_INVALID_ID. *>
 fn TreeItem TreeView.get_item_at(self, float local_x, float local_y) @inline => (TreeItem)c::r_tree_view_get_item_at((c::Rid)self, local_x, local_y);
 
+<*
+ Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+ Returns R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+*>
+fn bool TreeView.get_item_rect(self, Id item, float* x, float* y, float* width, float* height) @inline => c::r_tree_view_get_item_rect((c::Rid)self, (c::Rid)item, x, y, width, height) != 0;
+
 <* Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it. *>
 fn void TreeView.set_drop_highlight(self, Id item, bool whole_tree) @inline => c::r_tree_view_set_drop_highlight((c::Rid)self, (c::Rid)item, (CInt)whole_tree);
 

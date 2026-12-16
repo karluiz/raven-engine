@@ -9490,6 +9490,21 @@ def Rtree_view_get_item_at(tree_view, local_x, local_y):
     return _lib.Rtree_view_get_item_at(tree_view, local_x, local_y)
 
 
+_lib.Rtree_view_get_item_rect.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rtree_view_get_item_rect.restype = ctypes.c_int
+
+
+def Rtree_view_get_item_rect(tree_view, item):
+    """Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+    Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item."""
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    result = _lib.Rtree_view_get_item_rect(tree_view, item, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
+    return (result, x_.value, y_.value, width_.value, height_.value)
+
+
 _lib.Rtree_view_set_drop_highlight.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int]
 _lib.Rtree_view_set_drop_highlight.restype = None
 

@@ -235,6 +235,14 @@ static void test_tree_multi(void) {
 
 	/* an item at a point, and icons that do not break anything */
 	CHECK(Rtree_view_get_item_at(tree, 10.0f, 1.0f + Rtheme_get_metric(R_METRIC_ROW_HEIGHT) * 1.5f) == Rtree_view_get_item(tree, 1));
+	{
+		/* the row of an item is where the item is found */
+		float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f, tx = 0.0f, ty = 0.0f;
+		CHECK(Rtree_view_get_item_rect(tree, Rtree_view_get_item(tree, 1), &x, &y, &w, &h));
+		Rwidget_get_rect(tree, &tx, &ty, NULL, NULL);
+		CHECK(h == Rtheme_get_metric(R_METRIC_ROW_HEIGHT) && Rtree_view_get_item_at(tree, 4.0f, y - ty + h * 0.5f) == Rtree_view_get_item(tree, 1));
+		CHECK(!Rtree_view_get_item_rect(tree, R_INVALID_ID, &x, &y, &w, &h));
+	}
 	Rtree_item_set_icon(a, R_INVALID_ID, 0, 0, 1, 1);
 	Rtree_item_set_text_color(a, 1, 0, 0, 1);
 	Rwindow_destroy(window);

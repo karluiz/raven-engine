@@ -807,6 +807,11 @@ extern "C" {
 	RAVEN_API void Rtree_view_set_drag_type(Rid tree_view, const char* type);
 	/** @brief Item at a point relative to the tree (drop callbacks give local_x, local_y), or R_INVALID_ID. */
 	RAVEN_API Rid Rtree_view_get_item_at(Rid tree_view, float local_x, float local_y);
+	/**
+	 * @brief Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+	 * @return R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+	 */
+	RAVEN_API int Rtree_view_get_item_rect(Rid tree_view, Rid item, float* x, float* y, float* width, float* height);
 	/** @brief Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it. */
 	RAVEN_API void Rtree_view_set_drop_highlight(Rid tree_view, Rid item, int whole_tree);
 

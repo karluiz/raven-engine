@@ -4690,6 +4690,7 @@ export const Rtree_view_scroll_to_item = _lib.Rtree_view_scroll_to_item;
 export const Rtree_view_set_context_callback = _lib.Rtree_view_set_context_callback;
 export const Rtree_view_set_drag_type = _lib.Rtree_view_set_drag_type;
 export const Rtree_view_get_item_at = _lib.Rtree_view_get_item_at;
+export const Rtree_view_get_item_rect = _lib.Rtree_view_get_item_rect;
 export const Rtree_view_set_drop_highlight = _lib.Rtree_view_set_drop_highlight;
 export const Rmenu_bar_set_native = _lib.Rmenu_bar_set_native;
 export const Rmenu_bar_is_native = _lib.Rmenu_bar_is_native;

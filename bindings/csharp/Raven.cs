@@ -8470,6 +8470,13 @@ namespace Raven
         public static extern uint Rtree_view_get_item_at(uint tree_view, float local_x, float local_y);
 
         /// <summary>
+        /// Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+        /// Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rtree_view_get_item_rect(uint tree_view, uint item, out float x, out float y, out float width, out float height);
+
+        /// <summary>
         /// Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

@@ -4252,6 +4252,9 @@ foreign lib {
 	Rtree_view_set_drag_type :: proc(tree_view: Rid, type: cstring) ---
 	// Item at a point relative to the tree (drop callbacks give local_x, local_y), or R_INVALID_ID.
 	Rtree_view_get_item_at :: proc(tree_view: Rid, local_x: f32, local_y: f32) -> Rid ---
+	// Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+	// Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+	Rtree_view_get_item_rect :: proc(tree_view: Rid, item: Rid, x: ^f32, y: ^f32, width: ^f32, height: ^f32) -> i32 ---
 	// Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it.
 	Rtree_view_set_drop_highlight :: proc(tree_view: Rid, item: Rid, whole_tree: i32) ---
 	// The menu bar of the system. On macOS, the first MenuBar of a

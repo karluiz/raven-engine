@@ -954,6 +954,28 @@ Rid Rtree_view_get_item_at(Rid id, float local_x, float local_y) {
 	return row >= 0 ? ((rvn_tree_view_t*)widget)->rows[row]->id : R_INVALID_ID;
 }
 
+int Rtree_view_get_item_rect(Rid id, Rid item_id, float* x, float* y, float* width, float* height) {
+	rvn_tree_item_t* item = rvn_tree_item_get(item_id);
+	rvn_tree_view_t* tree;
+	rvn_vec2_t origin;
+	float row_height, top;
+	int row;
+	RVN_WIDGET(widget, id, R_WIDGET_TREE_VIEW, R_FALSE);
+	tree = (rvn_tree_view_t*)widget;
+	if (!item || item->tree != tree) return R_FALSE;
+	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
+	row = rvn_tree_row_of(tree, item);
+	if (row < 0) return R_FALSE;
+	row_height = rvn_tree_row_height(widget);
+	top = 1.0f + row_height * (float)row - tree->bar.offset;
+	origin = rvn_widget_origin(widget);
+	if (x) *x = origin.x;
+	if (y) *y = origin.y + top;
+	if (width) *width = widget->rect.w;
+	if (height) *height = row_height;
+	return top > -row_height && top < widget->rect.h;
+}
+
 void Rtree_view_set_drop_highlight(Rid id, Rid item_id, int whole_tree) {
 	rvn_tree_item_t* item = NULL;
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_TREE_VIEW);

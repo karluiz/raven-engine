@@ -753,6 +753,7 @@ const _symbols = {
 	Rtree_view_set_context_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rtree_view_set_drag_type: { args: ["u32", "ptr"], returns: "void" },
 	Rtree_view_get_item_at: { args: ["u32", "f32", "f32"], returns: "u32" },
+	Rtree_view_get_item_rect: { args: ["u32", "u32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rtree_view_set_drop_highlight: { args: ["u32", "u32", "i32"], returns: "void" },
 	Rmenu_bar_set_native: { args: ["u32", "i32"], returns: "void" },
 	Rmenu_bar_is_native: { args: ["u32"], returns: "i32" },
@@ -13437,6 +13438,19 @@ export function Rtree_view_set_drag_type(tree_view: Rid, type: string | null): v
 /** Item at a point relative to the tree (drop callbacks give local_x, local_y), or R_INVALID_ID. */
 export function Rtree_view_get_item_at(tree_view: Rid, local_x: number, local_y: number): Rid {
 	return _lib.Rtree_view_get_item_at(tree_view, local_x, local_y);
+}
+
+/**
+ * Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+ * Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+ */
+export function Rtree_view_get_item_rect(tree_view: Rid, item: Rid): [result: number, x: number, y: number, width: number, height: number] {
+	const x_ = new Float32Array(1);
+	const y_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	const result_ = _lib.Rtree_view_get_item_rect(tree_view, item, x_, y_, width_, height_);
+	return [result_, x_[0]!, y_[0]!, width_[0]!, height_[0]!];
 }
 
 /** Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it. */

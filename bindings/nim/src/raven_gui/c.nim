@@ -4282,6 +4282,9 @@ proc Rtree_view_set_drag_type*(tree_view: Rid, `type`: cstring) {.rapi.}
   ## by spaces. NULL: no drag (default).
 proc Rtree_view_get_item_at*(tree_view: Rid, local_x: cfloat, local_y: cfloat): Rid {.rapi.}
   ## Item at a point relative to the tree (drop callbacks give local_x, local_y), or R_INVALID_ID.
+proc Rtree_view_get_item_rect*(tree_view: Rid, item: Rid, x: ptr cfloat, y: ptr cfloat, width: ptr cfloat, height: ptr cfloat): cint {.rapi.}
+  ## Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+  ## Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
 proc Rtree_view_set_drop_highlight*(tree_view: Rid, item: Rid, whole_tree: cint) {.rapi.}
   ## Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it.
 proc Rmenu_bar_set_native*(menu_bar: Rid, native: cint) {.rapi.}

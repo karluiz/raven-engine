@@ -675,6 +675,7 @@ typedef struct rl_table {
 	void (*Rtree_view_set_context_callback)(Rid, RTreeContextCallback, void*);
 	void (*Rtree_view_set_drag_type)(Rid, const char*);
 	Rid (*Rtree_view_get_item_at)(Rid, float, float);
+	int (*Rtree_view_get_item_rect)(Rid, Rid, float*, float*, float*, float*);
 	void (*Rtree_view_set_drop_highlight)(Rid, Rid, int);
 	void (*Rmenu_bar_set_native)(Rid, int);
 	int (*Rmenu_bar_is_native)(Rid);
@@ -2510,6 +2511,7 @@ static const struct {
 	{"Rtree_view_set_context_callback", offsetof(rl_table, Rtree_view_set_context_callback)},
 	{"Rtree_view_set_drag_type", offsetof(rl_table, Rtree_view_set_drag_type)},
 	{"Rtree_view_get_item_at", offsetof(rl_table, Rtree_view_get_item_at)},
+	{"Rtree_view_get_item_rect", offsetof(rl_table, Rtree_view_get_item_rect)},
 	{"Rtree_view_set_drop_highlight", offsetof(rl_table, Rtree_view_set_drop_highlight)},
 	{"Rmenu_bar_set_native", offsetof(rl_table, Rmenu_bar_set_native)},
 	{"Rmenu_bar_is_native", offsetof(rl_table, Rmenu_bar_is_native)},
@@ -18513,6 +18515,39 @@ static int rl_w_Rtree_view_get_item_at(lua_State* L) {
 		rl_push_u32(L, (uint32_t)value_);
 		results_++;
 	}
+	return results_;
+}
+
+static int rl_w_Rtree_view_get_item_rect(lua_State* L) {
+	uint32_t a0;
+	uint32_t a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_u32(L, 2, NULL);
+	memset(&a2, 0, sizeof(a2));
+	memset(&a3, 0, sizeof(a3));
+	memset(&a4, 0, sizeof(a4));
+	memset(&a5, 0, sizeof(a5));
+	{
+		int value_ = RL(Rtree_view_get_item_rect)((Rid)a0, (Rid)a1, &a2, &a3, &a4, &a5);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 6, "raven");
+	lua_pushnumber(L, (lua_Number)a2);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a5);
+	results_++;
 	return results_;
 }
 
@@ -38099,6 +38134,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtree_view_set_context_callback", rl_w_Rtree_view_set_context_callback},
 	{"Rtree_view_set_drag_type", rl_w_Rtree_view_set_drag_type},
 	{"Rtree_view_get_item_at", rl_w_Rtree_view_get_item_at},
+	{"Rtree_view_get_item_rect", rl_w_Rtree_view_get_item_rect},
 	{"Rtree_view_set_drop_highlight", rl_w_Rtree_view_set_drop_highlight},
 	{"Rmenu_bar_set_native", rl_w_Rmenu_bar_set_native},
 	{"Rmenu_bar_is_native", rl_w_Rmenu_bar_is_native},

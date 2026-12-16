@@ -629,6 +629,7 @@ static struct {
 	void (*Rtree_view_set_context_callback)(Rid, RTreeContextCallback, void*);
 	void (*Rtree_view_set_drag_type)(Rid, const char*);
 	Rid (*Rtree_view_get_item_at)(Rid, float, float);
+	int (*Rtree_view_get_item_rect)(Rid, Rid, float*, float*, float*, float*);
 	void (*Rtree_view_set_drop_highlight)(Rid, Rid, int);
 	void (*Rmenu_bar_set_native)(Rid, int);
 	int (*Rmenu_bar_is_native)(Rid);
@@ -2462,6 +2463,7 @@ static const struct {
 	{"Rtree_view_set_context_callback", offsetof(__typeof__(rn), Rtree_view_set_context_callback)},
 	{"Rtree_view_set_drag_type", offsetof(__typeof__(rn), Rtree_view_set_drag_type)},
 	{"Rtree_view_get_item_at", offsetof(__typeof__(rn), Rtree_view_get_item_at)},
+	{"Rtree_view_get_item_rect", offsetof(__typeof__(rn), Rtree_view_get_item_rect)},
 	{"Rtree_view_set_drop_highlight", offsetof(__typeof__(rn), Rtree_view_set_drop_highlight)},
 	{"Rmenu_bar_set_native", offsetof(__typeof__(rn), Rmenu_bar_set_native)},
 	{"Rmenu_bar_is_native", offsetof(__typeof__(rn), Rmenu_bar_is_native)},
@@ -15942,6 +15944,39 @@ static napi_value rn_w_Rtree_view_get_item_at(napi_env env, napi_callback_info i
 	if (!rn_get_float(env, argv[2], &a2)) return NULL;
 	Rid value_ = rn.Rtree_view_get_item_at((Rid)a0, (float)a1, (float)a2);
 	napi_create_uint32(env, value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rtree_view_get_item_rect(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	uint32_t a1;
+	float a2 = 0;
+	float a3 = 0;
+	float a4 = 0;
+	float a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_uint32(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rtree_view_get_item_rect((Rid)a0, (Rid)a1, &a2, &a3, &a4, &a5);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a2, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a3, &o1_);
+		napi_value o2_;
+		napi_create_double(env, (double)a4, &o2_);
+		napi_value o3_;
+		napi_create_double(env, (double)a5, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
 	return result_;
 }
 
@@ -37218,6 +37253,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtree_view_set_context_callback", NULL, rn_w_Rtree_view_set_context_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_view_set_drag_type", NULL, rn_w_Rtree_view_set_drag_type, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_view_get_item_at", NULL, rn_w_Rtree_view_get_item_at, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtree_view_get_item_rect", NULL, rn_w_Rtree_view_get_item_rect, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_view_set_drop_highlight", NULL, rn_w_Rtree_view_set_drop_highlight, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rmenu_bar_set_native", NULL, rn_w_Rmenu_bar_set_native, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rmenu_bar_is_native", NULL, rn_w_Rmenu_bar_is_native, NULL, NULL, NULL, napi_enumerable, NULL},

@@ -1077,6 +1077,10 @@ public:
 	/// Item at a point relative to the tree (drop callbacks give local_x, local_y), or R_INVALID_ID.
 	Rid get_item_at(float local_x, float local_y) const { return Rtree_view_get_item_at(id_, local_x, local_y); }
 
+	/// Where the row of an item is drawn, in the coordinates of the window (as Rwidget_get_rect).
+	/// Returns: R_FALSE when it is not on screen: scrolled away, or inside a folded item.
+	int get_item_rect(Rid item, float* x, float* y, float* width, float* height) const { return Rtree_view_get_item_rect(id_, item, x, y, width, height); }
+
 	/// Highlights where a drop would go: an item, or the whole tree (`whole_tree`). R_INVALID_ID, 0 removes it.
 	void set_drop_highlight(Rid item, int whole_tree) const { Rtree_view_set_drop_highlight(id_, item, whole_tree); }
 };

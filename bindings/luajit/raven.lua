@@ -2153,6 +2153,7 @@ void Rtree_view_scroll_to_item(Rid tree_view, Rid item);
 void Rtree_view_set_context_callback(Rid tree_view, RTreeContextCallback callback, void* user_data);
 void Rtree_view_set_drag_type(Rid tree_view, const char* type);
 Rid Rtree_view_get_item_at(Rid tree_view, float local_x, float local_y);
+int Rtree_view_get_item_rect(Rid tree_view, Rid item, float* x, float* y, float* width, float* height);
 void Rtree_view_set_drop_highlight(Rid tree_view, Rid item, int whole_tree);
 void Rmenu_bar_set_native(Rid menu_bar, int native);
 int Rmenu_bar_is_native(Rid menu_bar);
