@@ -1211,6 +1211,8 @@ static rvn_style_t* rvn_widget_style(rvn_widget_t* widget) {
 void rvn_widget_set_color(rvn_widget_t* widget, RColorRole role, rvn_color_t color) {
 	rvn_style_t* style = rvn_widget_style(widget);
 	int index = RVN_COLOR_INDEX(role);
+	/* the same again changes nothing: an application that says it every frame must not keep the window drawing */
+	if ((style->color_mask & ((uint64_t)1 << index)) && style->colors[index] == color) return;
 	style->colors[index] = color;
 	style->color_mask |= (uint64_t)1 << index;
 	rvn_widget_invalidate_paint(widget);
@@ -1219,6 +1221,7 @@ void rvn_widget_set_color(rvn_widget_t* widget, RColorRole role, rvn_color_t col
 void rvn_widget_set_metric(rvn_widget_t* widget, RMetric metric, float value) {
 	rvn_style_t* style = rvn_widget_style(widget);
 	int index = RVN_METRIC_INDEX(metric);
+	if ((style->metric_mask & (1u << index)) && style->metrics[index] == value) return;
 	style->metrics[index] = value;
 	style->metric_mask |= 1u << index;
 	rvn_widget_invalidate_layout(widget);

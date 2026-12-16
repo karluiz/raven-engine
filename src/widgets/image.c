@@ -391,6 +391,7 @@ void Rimage_set_texture(Rid id, Rid texture) {
 
 void Rimage_set_tint_color(Rid id, float r, float g, float b, float a) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_IMAGE);
+	if (((rvn_image_t*)widget)->tint_set && ((rvn_image_t*)widget)->tint == rvn_rgba(r, g, b, a)) return;
 	((rvn_image_t*)widget)->tint = rvn_rgba(r, g, b, a);
 	((rvn_image_t*)widget)->tint_set = R_TRUE;
 	rvn_widget_invalidate_paint(widget);
@@ -424,6 +425,7 @@ void Rimage_set_corner_radius(Rid id, float radius) {
 
 void Rimage_set_tint_text(Rid id, int enabled) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_IMAGE);
+	if (((rvn_image_t*)widget)->tint_text == (enabled ? R_TRUE : R_FALSE)) return;
 	((rvn_image_t*)widget)->tint_text = enabled ? R_TRUE : R_FALSE;
 	rvn_widget_invalidate_paint(widget);
 }

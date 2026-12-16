@@ -697,7 +697,9 @@ void Rwidget_set_hit_testable(Rid id, int hit_testable) {
 
 void Rwidget_set_opacity(Rid id, float opacity) {
 	RVN_WIDGET_VOID(widget, id, 0);
-	widget->opacity = rvn_clampf(opacity, 0.0f, 1.0f);
+	opacity = rvn_clampf(opacity, 0.0f, 1.0f);
+	if (widget->opacity == opacity) return;
+	widget->opacity = opacity;
 	rvn_widget_invalidate_paint(widget);
 }
 
