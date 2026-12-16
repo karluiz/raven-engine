@@ -6435,6 +6435,16 @@ export function Rlabel_get_selectable(label: Rid): number;
 /** The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call. */
 export function Rlabel_get_selected_text(label: Rid): string | null;
 
+/**
+ * The text shown before the selection, as it would be copied: with
+ * Markdown, where in the page the selection starts. Valid until the next
+ * call of it or of Rlabel_get_selected_text.
+ */
+export function Rlabel_get_text_before_selection(label: Rid): string | null;
+
+/** The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected. */
+export function Rlabel_get_selection_rect(label: Rid): [result: number, x: number, y: number, width: number, height: number];
+
 /** Selects the whole text of a selectable label. */
 export function Rlabel_select_all(label: Rid): void;
 

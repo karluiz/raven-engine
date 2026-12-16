@@ -2011,6 +2011,8 @@ int Rlabel_get_text_end(Rid label, float* x, float* y, float* height);
 void Rlabel_set_selectable(Rid label, int selectable);
 int Rlabel_get_selectable(Rid label);
 const char* Rlabel_get_selected_text(Rid label);
+const char* Rlabel_get_text_before_selection(Rid label);
+int Rlabel_get_selection_rect(Rid label, float* x, float* y, float* width, float* height);
 void Rlabel_select_all(Rid label);
 void Rlabel_clear_selection(Rid label);
 Rid Rbutton_create(const char* text);

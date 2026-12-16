@@ -4006,6 +4006,12 @@ pub extern fn Rlabel_set_selectable(label: Rid, selectable: c_int) void;
 pub extern fn Rlabel_get_selectable(label: Rid) c_int;
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
 pub extern fn Rlabel_get_selected_text(label: Rid) ?[*:0]const u8;
+/// The text shown before the selection, as it would be copied: with
+/// Markdown, where in the page the selection starts. Valid until the next
+/// call of it or of Rlabel_get_selected_text.
+pub extern fn Rlabel_get_text_before_selection(label: Rid) ?[*:0]const u8;
+/// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+pub extern fn Rlabel_get_selection_rect(label: Rid, x: ?*f32, y: ?*f32, width: ?*f32, height: ?*f32) c_int;
 /// Selects the whole text of a selectable label.
 pub extern fn Rlabel_select_all(label: Rid) void;
 pub extern fn Rlabel_clear_selection(label: Rid) void;

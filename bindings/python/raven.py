@@ -8251,6 +8251,31 @@ def Rlabel_get_selected_text(label):
     return _r(_lib.Rlabel_get_selected_text(label))
 
 
+_lib.Rlabel_get_text_before_selection.argtypes = [ctypes.c_uint32]
+_lib.Rlabel_get_text_before_selection.restype = ctypes.c_char_p
+
+
+def Rlabel_get_text_before_selection(label):
+    """The text shown before the selection, as it would be copied: with
+    Markdown, where in the page the selection starts. Valid until the next
+    call of it or of Rlabel_get_selected_text."""
+    return _r(_lib.Rlabel_get_text_before_selection(label))
+
+
+_lib.Rlabel_get_selection_rect.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rlabel_get_selection_rect.restype = ctypes.c_int
+
+
+def Rlabel_get_selection_rect(label):
+    """The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected."""
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    result = _lib.Rlabel_get_selection_rect(label, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
+    return (result, x_.value, y_.value, width_.value, height_.value)
+
+
 _lib.Rlabel_select_all.argtypes = [ctypes.c_uint32]
 _lib.Rlabel_select_all.restype = None
 

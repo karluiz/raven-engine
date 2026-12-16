@@ -3877,6 +3877,27 @@ func LabelGetSelectedText(label ID) string {
 	return C.GoString(C.Rlabel_get_selected_text(C.Rid(label)))
 }
 
+// LabelGetTextBeforeSelection: The text shown before the selection, as it would be copied: with Markdown,
+// where in the page the selection starts. Valid until the next call of it or of Rlabel_get_selected_text.
+func LabelGetTextBeforeSelection(label ID) string {
+	return C.GoString(C.Rlabel_get_text_before_selection(C.Rid(label)))
+}
+
+// LabelGetSelectionRect: The box around the selection of a Markdown label, in the label's own coordinates.
+// R_FALSE when nothing is selected.
+func LabelGetSelectionRect(label ID) (result int, x float32, y float32, width float32, height float32) {
+	var x_ C.float
+	var y_ C.float
+	var width_ C.float
+	var height_ C.float
+	result = int(C.Rlabel_get_selection_rect(C.Rid(label), &x_, &y_, &width_, &height_))
+	x = float32(x_)
+	y = float32(y_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
 // LabelSelectAll: Selects the whole text of a selectable label.
 func LabelSelectAll(label ID) {
 	C.Rlabel_select_all(C.Rid(label))

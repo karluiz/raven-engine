@@ -2089,6 +2089,27 @@ void rvn_md_paint_selection(const rvn_md_t* md, RPainter* painter, float ox, flo
 	}
 }
 
+int rvn_md_selection_box(const rvn_md_t* md, int from, int to, rvn_rect_t* box) {
+	float left = 1e30f, top = 1e30f, right = 0.0f, bottom = 0.0f;
+	uint32_t i;
+	if (from >= to) return R_FALSE;
+	for (i = 0; i < md->run_count; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		uint32_t start, end;
+		if (!rvn_md_selectable(md, run)) continue;
+		start = rvn_maxi(from, (int)run->start);
+		end = rvn_mini(to, (int)(run->start + run->length));
+		if (start >= end) continue;
+		left = rvn_minf(left, rvn_md_run_x(md, run, start));
+		right = rvn_maxf(right, rvn_md_run_x(md, run, end));
+		top = rvn_minf(top, run->line_y);
+		bottom = rvn_maxf(bottom, run->line_y + run->line_h);
+	}
+	if (bottom <= top) return R_FALSE;
+	*box = rvn_rect(left, top, right - left, bottom - top);
+	return R_TRUE;
+}
+
 void rvn_md_selected_text(const rvn_md_t* md, int from, int to, rvn_text_t* out) {
 	const rvn_md_run_t* previous = NULL;
 	uint32_t i;

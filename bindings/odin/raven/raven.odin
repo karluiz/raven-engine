@@ -4018,6 +4018,12 @@ foreign lib {
 	Rlabel_get_selectable :: proc(label: Rid) -> i32 ---
 	// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
 	Rlabel_get_selected_text :: proc(label: Rid) -> cstring ---
+	// The text shown before the selection, as it would be copied: with
+	// Markdown, where in the page the selection starts. Valid until the next
+	// call of it or of Rlabel_get_selected_text.
+	Rlabel_get_text_before_selection :: proc(label: Rid) -> cstring ---
+	// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+	Rlabel_get_selection_rect :: proc(label: Rid, x: ^f32, y: ^f32, width: ^f32, height: ^f32) -> i32 ---
 	// Selects the whole text of a selectable label.
 	Rlabel_select_all :: proc(label: Rid) ---
 	Rlabel_clear_selection :: proc(label: Rid) ---

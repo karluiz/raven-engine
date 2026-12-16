@@ -7817,6 +7817,21 @@ namespace Raven
         public static string Rlabel_get_selected_text(uint label) { return Text(Rlabel_get_selected_text_(label)); }
 
         /// <summary>
+        /// The text shown before the selection, as it would be copied: with
+        /// Markdown, where in the page the selection starts. Valid until the next
+        /// call of it or of Rlabel_get_selected_text.
+        /// </summary>
+        [DllImport(Lib, EntryPoint = "Rlabel_get_text_before_selection", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr Rlabel_get_text_before_selection_(uint label);
+        public static string Rlabel_get_text_before_selection(uint label) { return Text(Rlabel_get_text_before_selection_(label)); }
+
+        /// <summary>
+        /// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlabel_get_selection_rect(uint label, out float x, out float y, out float width, out float height);
+
+        /// <summary>
         /// Selects the whole text of a selectable label.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

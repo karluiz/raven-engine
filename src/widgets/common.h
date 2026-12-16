@@ -463,6 +463,8 @@ int rvn_md_text_length(const rvn_md_t* md);
 int rvn_md_offset_at(const rvn_md_t* md, float x, float y);
 void rvn_md_paint_selection(const rvn_md_t* md, RPainter* painter, float x, float y, int from, int to, rvn_color_t color);
 void rvn_md_selected_text(const rvn_md_t* md, int from, int to, rvn_text_t* out);
+/** The box around a selection; R_FALSE when there is none. */
+int rvn_md_selection_box(const rvn_md_t* md, int from, int to, rvn_rect_t* box);
 void rvn_md_paragraph_at(const rvn_md_t* md, int offset, int* from, int* to);
 
 /* The blocks of a parsed text, as they were read (the rich text editor imports them). */

@@ -533,6 +533,8 @@ typedef struct rl_table {
 	void (*Rlabel_set_selectable)(Rid, int);
 	int (*Rlabel_get_selectable)(Rid);
 	const char* (*Rlabel_get_selected_text)(Rid);
+	const char* (*Rlabel_get_text_before_selection)(Rid);
+	int (*Rlabel_get_selection_rect)(Rid, float*, float*, float*, float*);
 	void (*Rlabel_select_all)(Rid);
 	void (*Rlabel_clear_selection)(Rid);
 	Rid (*Rbutton_create)(const char*);
@@ -2371,6 +2373,8 @@ static const struct {
 	{"Rlabel_set_selectable", offsetof(rl_table, Rlabel_set_selectable)},
 	{"Rlabel_get_selectable", offsetof(rl_table, Rlabel_get_selectable)},
 	{"Rlabel_get_selected_text", offsetof(rl_table, Rlabel_get_selected_text)},
+	{"Rlabel_get_text_before_selection", offsetof(rl_table, Rlabel_get_text_before_selection)},
+	{"Rlabel_get_selection_rect", offsetof(rl_table, Rlabel_get_selection_rect)},
 	{"Rlabel_select_all", offsetof(rl_table, Rlabel_select_all)},
 	{"Rlabel_clear_selection", offsetof(rl_table, Rlabel_clear_selection)},
 	{"Rbutton_create", offsetof(rl_table, Rbutton_create)},
@@ -16491,6 +16495,51 @@ static int rl_w_Rlabel_get_selected_text(lua_State* L) {
 		rl_push_text(L, value_);
 		results_++;
 	}
+	return results_;
+}
+
+static int rl_w_Rlabel_get_text_before_selection(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		const char* value_ = RL(Rlabel_get_text_before_selection)((Rid)a0);
+		rl_push_text(L, value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rlabel_get_selection_rect(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	float a3;
+	float a4;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	memset(&a1, 0, sizeof(a1));
+	memset(&a2, 0, sizeof(a2));
+	memset(&a3, 0, sizeof(a3));
+	memset(&a4, 0, sizeof(a4));
+	{
+		int value_ = RL(Rlabel_get_selection_rect)((Rid)a0, &a1, &a2, &a3, &a4);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 6, "raven");
+	lua_pushnumber(L, (lua_Number)a1);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a2);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
 	return results_;
 }
 
@@ -38020,6 +38069,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rlabel_set_selectable", rl_w_Rlabel_set_selectable},
 	{"Rlabel_get_selectable", rl_w_Rlabel_get_selectable},
 	{"Rlabel_get_selected_text", rl_w_Rlabel_get_selected_text},
+	{"Rlabel_get_text_before_selection", rl_w_Rlabel_get_text_before_selection},
+	{"Rlabel_get_selection_rect", rl_w_Rlabel_get_selection_rect},
 	{"Rlabel_select_all", rl_w_Rlabel_select_all},
 	{"Rlabel_clear_selection", rl_w_Rlabel_clear_selection},
 	{"Rbutton_create", rl_w_Rbutton_create},

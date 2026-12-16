@@ -611,6 +611,8 @@ const _symbols = {
 	Rlabel_set_selectable: { args: ["u32", "i32"], returns: "void" },
 	Rlabel_get_selectable: { args: ["u32"], returns: "i32" },
 	Rlabel_get_selected_text: { args: ["u32"], returns: "cstring" },
+	Rlabel_get_text_before_selection: { args: ["u32"], returns: "cstring" },
+	Rlabel_get_selection_rect: { args: ["u32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rlabel_select_all: { args: ["u32"], returns: "void" },
 	Rlabel_clear_selection: { args: ["u32"], returns: "void" },
 	Rbutton_create: { args: ["ptr"], returns: "u32" },
@@ -12743,6 +12745,25 @@ export function Rlabel_get_selectable(label: Rid): number {
 /** The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call. */
 export function Rlabel_get_selected_text(label: Rid): string | null {
 	return _lib.Rlabel_get_selected_text(label);
+}
+
+/**
+ * The text shown before the selection, as it would be copied: with
+ * Markdown, where in the page the selection starts. Valid until the next
+ * call of it or of Rlabel_get_selected_text.
+ */
+export function Rlabel_get_text_before_selection(label: Rid): string | null {
+	return _lib.Rlabel_get_text_before_selection(label);
+}
+
+/** The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected. */
+export function Rlabel_get_selection_rect(label: Rid): [result: number, x: number, y: number, width: number, height: number] {
+	const x_ = new Float32Array(1);
+	const y_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	const result_ = _lib.Rlabel_get_selection_rect(label, x_, y_, width_, height_);
+	return [result_, x_[0]!, y_[0]!, width_[0]!, height_[0]!];
 }
 
 /** Selects the whole text of a selectable label. */

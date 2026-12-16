@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1317 of the 1830 functions of the C API are here, 32 are written by hand (the other files of this
+// 1319 of the 1832 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 481 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -2495,6 +2495,19 @@ label_get_selectable :: proc(label: Widget) -> bool {
 // The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
 label_get_selected_text :: proc(label: Widget) -> string {
 	return string(raw.Rlabel_get_selected_text(raw.Rid(label)))
+}
+
+// The text shown before the selection, as it would be copied: with
+// Markdown, where in the page the selection starts. Valid until the next
+// call of it or of Rlabel_get_selected_text.
+label_get_text_before_selection :: proc(label: Widget) -> string {
+	return string(raw.Rlabel_get_text_before_selection(raw.Rid(label)))
+}
+
+// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+label_get_selection_rect :: proc(label: Widget) -> (result: i32, x: f32, y: f32, width: f32, height: f32) {
+	result = raw.Rlabel_get_selection_rect(raw.Rid(label), &x, &y, &width, &height)
+	return
 }
 
 // Selects the whole text of a selectable label.

@@ -1178,6 +1178,39 @@ const char* Rlabel_get_selected_text(Rid id) {
 	return label->selected ? label->selected : "";
 }
 
+const char* Rlabel_get_text_before_selection(Rid id) {
+	rvn_label_t* label;
+	int from;
+	RVN_WIDGET(widget, id, R_WIDGET_LABEL, "");
+	label = (rvn_label_t*)widget;
+	from = rvn_label_sel_from(label);
+	rvn_free(label->selected);
+	label->selected = NULL;
+	if (from <= 0) return "";
+	if (label->markdown) {
+		rvn_text_t out;
+		memset(&out, 0, sizeof(out));
+		rvn_md_selected_text(rvn_label_md(label), 0, from, &out);
+		label->selected = out.data;
+	} else {
+		label->selected = rvn_strndup(label->text ? label->text : "", (size_t)from);
+	}
+	return label->selected ? label->selected : "";
+}
+
+int Rlabel_get_selection_rect(Rid id, float* x, float* y, float* width, float* height) {
+	rvn_label_t* label;
+	rvn_rect_t box;
+	RVN_WIDGET(widget, id, R_WIDGET_LABEL, R_FALSE);
+	label = (rvn_label_t*)widget;
+	if (!label->markdown || !label->md || !rvn_md_selection_box(label->md, rvn_label_sel_from(label), rvn_label_sel_to(label), &box)) return R_FALSE;
+	if (x) *x = box.x + rvn_label_md_x(label);
+	if (y) *y = box.y;
+	if (width) *width = box.w;
+	if (height) *height = box.h;
+	return R_TRUE;
+}
+
 void Rlabel_select_all(Rid id) {
 	rvn_label_t* label;
 	int length;

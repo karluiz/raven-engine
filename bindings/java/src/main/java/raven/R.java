@@ -15627,6 +15627,48 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rlabel_get_text_before_selection$;
+
+    /**
+     * The text shown before the selection, as it would be copied: with
+     * Markdown, where in the page the selection starts. Valid until the next
+     * call of it or of Rlabel_get_selected_text.
+     */
+    public static String Rlabel_get_text_before_selection(int label) {
+        MethodHandle $h = Rlabel_get_text_before_selection$;
+        if ($h == null) Rlabel_get_text_before_selection$ = $h = find("Rlabel_get_text_before_selection", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+        try {
+            MemorySegment $r = (MemorySegment) $h.invokeExact(label);
+            return text($r);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rlabel_get_selection_rect$;
+
+    /**
+     * The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+     */
+    public static int Rlabel_get_selection_rect(int label, float[] x, float[] y, float[] width, float[] height) {
+        MethodHandle $h = Rlabel_get_selection_rect$;
+        if ($h == null) Rlabel_get_selection_rect$ = $h = find("Rlabel_get_selection_rect", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment y$ = y == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment width$ = width == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment height$ = height == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            int $r = (int) $h.invokeExact(label, x$, y$, width$, height$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
+            if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
+            if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlabel_select_all$;
 
     /**

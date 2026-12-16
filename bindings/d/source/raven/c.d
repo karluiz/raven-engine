@@ -4365,6 +4365,12 @@ void Rlabel_set_selectable(Rid label, int selectable);
 int Rlabel_get_selectable(Rid label);
 /// The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
 const(char)* Rlabel_get_selected_text(Rid label);
+/// The text shown before the selection, as it would be copied: with
+/// Markdown, where in the page the selection starts. Valid until the next
+/// call of it or of Rlabel_get_selected_text.
+const(char)* Rlabel_get_text_before_selection(Rid label);
+/// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+int Rlabel_get_selection_rect(Rid label, float* x, float* y, float* width, float* height);
 /// Selects the whole text of a selectable label.
 void Rlabel_select_all(Rid label);
 void Rlabel_clear_selection(Rid label);

@@ -4095,6 +4095,16 @@ fn bool Label.get_selectable(self) @inline => c::r_label_get_selectable((c::Rid)
 <* The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call. *>
 fn ZString Label.get_selected_text(self) @inline => (ZString)c::r_label_get_selected_text((c::Rid)self);
 
+<*
+ The text shown before the selection, as it would be copied: with
+ Markdown, where in the page the selection starts. Valid until the next
+ call of it or of Rlabel_get_selected_text.
+*>
+fn ZString Label.get_text_before_selection(self) @inline => (ZString)c::r_label_get_text_before_selection((c::Rid)self);
+
+<* The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected. *>
+fn CInt Label.get_selection_rect(self, float* x, float* y, float* width, float* height) @inline => c::r_label_get_selection_rect((c::Rid)self, x, y, width, height);
+
 <* Selects the whole text of a selectable label. *>
 fn void Label.select_all(self) @inline => c::r_label_select_all((c::Rid)self);
 

@@ -7009,6 +7009,14 @@ foreign import ccall safe "Rlabel_get_selectable" rlabel_get_selectable :: Rid -
 -- | The text selected, as Ctrl+C copies it ("" when nothing is). Valid until the next call.
 foreign import ccall safe "Rlabel_get_selected_text" rlabel_get_selected_text :: Rid -> IO CString
 
+-- | The text shown before the selection, as it would be copied: with
+-- Markdown, where in the page the selection starts. Valid until the next
+-- call of it or of Rlabel_get_selected_text.
+foreign import ccall safe "Rlabel_get_text_before_selection" rlabel_get_text_before_selection :: Rid -> IO CString
+
+-- | The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+foreign import ccall safe "Rlabel_get_selection_rect" rlabel_get_selection_rect :: Rid -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
+
 -- | Selects the whole text of a selectable label.
 foreign import ccall safe "Rlabel_select_all" rlabel_select_all :: Rid -> IO ()
 

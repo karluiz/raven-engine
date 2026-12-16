@@ -487,6 +487,8 @@ static struct {
 	void (*Rlabel_set_selectable)(Rid, int);
 	int (*Rlabel_get_selectable)(Rid);
 	const char* (*Rlabel_get_selected_text)(Rid);
+	const char* (*Rlabel_get_text_before_selection)(Rid);
+	int (*Rlabel_get_selection_rect)(Rid, float*, float*, float*, float*);
 	void (*Rlabel_select_all)(Rid);
 	void (*Rlabel_clear_selection)(Rid);
 	Rid (*Rbutton_create)(const char*);
@@ -2323,6 +2325,8 @@ static const struct {
 	{"Rlabel_set_selectable", offsetof(__typeof__(rn), Rlabel_set_selectable)},
 	{"Rlabel_get_selectable", offsetof(__typeof__(rn), Rlabel_get_selectable)},
 	{"Rlabel_get_selected_text", offsetof(__typeof__(rn), Rlabel_get_selected_text)},
+	{"Rlabel_get_text_before_selection", offsetof(__typeof__(rn), Rlabel_get_text_before_selection)},
+	{"Rlabel_get_selection_rect", offsetof(__typeof__(rn), Rlabel_get_selection_rect)},
 	{"Rlabel_select_all", offsetof(__typeof__(rn), Rlabel_select_all)},
 	{"Rlabel_clear_selection", offsetof(__typeof__(rn), Rlabel_clear_selection)},
 	{"Rbutton_create", offsetof(__typeof__(rn), Rbutton_create)},
@@ -13695,6 +13699,49 @@ static napi_value rn_w_Rlabel_get_selected_text(napi_env env, napi_callback_info
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	result_ = rn_make_text(env, rn.Rlabel_get_selected_text((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_get_text_before_selection(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	result_ = rn_make_text(env, rn.Rlabel_get_text_before_selection((Rid)a0));
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_get_selection_rect(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1 = 0;
+	float a2 = 0;
+	float a3 = 0;
+	float a4 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rlabel_get_selection_rect((Rid)a0, &a1, &a2, &a3, &a4);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a1, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a2, &o1_);
+		napi_value o2_;
+		napi_create_double(env, (double)a3, &o2_);
+		napi_value o3_;
+		napi_create_double(env, (double)a4, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
 	return result_;
 }
 
@@ -37143,6 +37190,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rlabel_set_selectable", NULL, rn_w_Rlabel_set_selectable, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_selectable", NULL, rn_w_Rlabel_get_selectable, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_selected_text", NULL, rn_w_Rlabel_get_selected_text, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_get_text_before_selection", NULL, rn_w_Rlabel_get_text_before_selection, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_get_selection_rect", NULL, rn_w_Rlabel_get_selection_rect, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_select_all", NULL, rn_w_Rlabel_select_all, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_clear_selection", NULL, rn_w_Rlabel_clear_selection, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rbutton_create", NULL, rn_w_Rbutton_create, NULL, NULL, NULL, napi_enumerable, NULL},
