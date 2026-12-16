@@ -17969,6 +17969,25 @@ def Rdiff_view_set_word_diff(diff_view, enabled):
     _lib.Rdiff_view_set_word_diff(diff_view, enabled)
 
 
+_lib.Rdiff_view_set_wrap.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rdiff_view_set_wrap.restype = None
+
+
+def Rdiff_view_set_wrap(diff_view, wrap):
+    """Long lines take as many rows as they need instead of running out
+    of the view (off by default). Every row of a line answers with that
+    line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true"."""
+    _lib.Rdiff_view_set_wrap(diff_view, wrap)
+
+
+_lib.Rdiff_view_get_wrap.argtypes = [ctypes.c_uint32]
+_lib.Rdiff_view_get_wrap.restype = ctypes.c_int
+
+
+def Rdiff_view_get_wrap(diff_view):
+    return _lib.Rdiff_view_get_wrap(diff_view)
+
+
 _lib.Rdiff_view_set_line_numbers.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rdiff_view_set_line_numbers.restype = None
 

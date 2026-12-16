@@ -10229,6 +10229,13 @@ foreign import ccall safe "Rdiff_view_get_flags" rdiff_view_get_flags :: Rid -> 
 -- | Marks the words that changed inside a changed line (default R_TRUE).
 foreign import ccall safe "Rdiff_view_set_word_diff" rdiff_view_set_word_diff :: Rid -> CInt -> IO ()
 
+-- | Long lines take as many rows as they need instead of running out
+-- of the view (off by default). Every row of a line answers with that
+-- line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+foreign import ccall safe "Rdiff_view_set_wrap" rdiff_view_set_wrap :: Rid -> CInt -> IO ()
+
+foreign import ccall safe "Rdiff_view_get_wrap" rdiff_view_get_wrap :: Rid -> IO CInt
+
 -- | Shows the numbers of the lines (default R_TRUE).
 foreign import ccall safe "Rdiff_view_set_line_numbers" rdiff_view_set_line_numbers :: Rid -> CInt -> IO ()
 

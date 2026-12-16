@@ -61,6 +61,8 @@ typedef struct rvn_dv_row_t {
 	uint8_t kind;
 	int a;
 	int b;
+	/* wrapped: which piece of its line this row shows, from 0 */
+	int part;
 } rvn_dv_row_t;
 
 typedef struct rvn_dv_file_t {
@@ -102,6 +104,9 @@ typedef struct rvn_diff_view_t {
 	int context;
 	int word_diff;
 	int line_numbers;
+	int wrap;
+	/* the columns the rows were wrapped at; 0: not wrapped */
+	int wrap_columns;
 
 	/* the model */
 	int dirty;
@@ -429,7 +434,77 @@ static void rvn_dv_push_row(rvn_diff_view_t* dv, uint8_t kind, int a, int b) {
 	dv->rows[dv->row_count].kind = kind;
 	dv->rows[dv->row_count].a = a;
 	dv->rows[dv->row_count].b = b;
+	dv->rows[dv->row_count].part = 0;
 	dv->row_count++;
+}
+
+static const char* rvn_dv_entry_text(const rvn_diff_view_t* dv, int entry, int side, int unified, int* length);
+
+/* The columns that the pieces after the first leave free: under the start of the line, and two more. */
+static int rvn_dv_hang(const rvn_diff_view_t* dv, const char* text, int length) {
+	int i, columns = 2;
+	for (i = 0; i < length && (text[i] == ' ' || text[i] == '\t'); i++) columns += text[i] == '\t' ? RVN_DV_TAB_SIZE : 1;
+	return rvn_mini(columns, dv->wrap_columns / 2);
+}
+
+/*
+ * A piece of a wrapped line, as a byte range: cut after the last space or
+ * mark that fits, in the middle of a word when there is none in the second
+ * half. R_FALSE when the line has no such piece.
+ */
+static int rvn_dv_walk(const rvn_diff_view_t* dv, const char* text, int length, int part, int* from, int* to, int* count) {
+	int at = 0, index, hang;
+	*count = 1;
+	*from = 0;
+	*to = length;
+	/* (a byte is a column at least: a short line is whole without a look at it, unless it has tabs) */
+	if (dv->wrap_columns <= 0 || (length <= dv->wrap_columns && (length == 0 || !memchr(text, '\t', (size_t)length)))) return part == 0;
+	hang = rvn_dv_hang(dv, text, length);
+	for (index = 0;; index++) {
+		int room = dv->wrap_columns - (index > 0 ? hang : 0), column = 0, i = at, cut = -1;
+		while (i < length) {
+			int next = rvn_utf8_next(text, length, i);
+			int width = text[i] == '\t' ? RVN_DV_TAB_SIZE - column % RVN_DV_TAB_SIZE : next - i > 2 ? 2 : 1;
+			if (column + width > room && i > at) break;
+			column += width;
+			i = next;
+			/* (two marks in a row stay together: "&&", "::", "()") */
+			if (column > room / 2 && text[i - 1] && strchr(" \t,;()[]{}<>=+-/|&.:", text[i - 1]) &&
+				(text[i - 1] == ' ' || i >= length || !text[i] || !strchr(",;()[]{}<>=+-/|&.:", text[i]))) cut = i;
+		}
+		if (i < length && cut > at) i = cut;
+		if (index == part) {
+			*from = at;
+			*to = i;
+			return R_TRUE;
+		}
+		if (i >= length) {
+			*count = index + 1;
+			return R_FALSE;
+		}
+		at = i;
+	}
+}
+
+static int rvn_dv_piece(const rvn_diff_view_t* dv, const char* text, int length, int part, int* from, int* to) {
+	int count;
+	return rvn_dv_walk(dv, text, length, part, from, to, &count);
+}
+
+/* The rows of a line, or of two that face each other: as many as the longer one has pieces. */
+static void rvn_dv_push_line(rvn_diff_view_t* dv, uint8_t kind, int a, int b) {
+	int side, part, rows = 1;
+	for (side = 0; side < 2 && dv->wrap_columns > 0; side++) {
+		int entry = kind == RVN_DV_ROW_LINE || side == 0 ? a : b, length, from, to, count;
+		const char* text = entry >= 0 ? rvn_dv_entry_text(dv, entry, side == 0 ? R_DIFF_LEFT : R_DIFF_RIGHT, kind == RVN_DV_ROW_LINE, &length) : NULL;
+		if (!text) continue;
+		rvn_dv_walk(dv, text, length, INT_MAX, &from, &to, &count);
+		rows = rvn_maxi(rows, count);
+	}
+	for (part = 0; part < rows; part++) {
+		rvn_dv_push_row(dv, kind, a, b);
+		dv->rows[dv->row_count - 1].part = part;
+	}
 }
 
 static void rvn_dv_push_notes(rvn_diff_view_t* dv, const int* note_entry, int entry) {
@@ -499,8 +574,8 @@ static void rvn_dv_build_rows(rvn_diff_view_t* dv) {
 			}
 		}
 		if (dv->mode == R_DIFF_VIEW_UNIFIED || e->kind == RVN_DIFF_SAME) {
-			if (dv->mode == R_DIFF_VIEW_UNIFIED) rvn_dv_push_row(dv, RVN_DV_ROW_LINE, (int)i, 0);
-			else rvn_dv_push_row(dv, RVN_DV_ROW_PAIR, (int)i, (int)i);
+			if (dv->mode == R_DIFF_VIEW_UNIFIED) rvn_dv_push_line(dv, RVN_DV_ROW_LINE, (int)i, 0);
+			else rvn_dv_push_line(dv, RVN_DV_ROW_PAIR, (int)i, (int)i);
 			rvn_dv_push_notes(dv, note_entry, (int)i);
 			i++;
 			continue;
@@ -516,7 +591,7 @@ static void rvn_dv_build_rows(rvn_diff_view_t* dv) {
 				if (r >= end && a >= end) break;
 				if (r < end) left = (int)r++;
 				if (a < end) right = (int)a++;
-				rvn_dv_push_row(dv, RVN_DV_ROW_PAIR, left, right);
+				rvn_dv_push_line(dv, RVN_DV_ROW_PAIR, left, right);
 				rvn_dv_push_notes(dv, note_entry, left);
 				rvn_dv_push_notes(dv, note_entry, right);
 			}
@@ -527,6 +602,8 @@ static void rvn_dv_build_rows(rvn_diff_view_t* dv) {
 	rvn_free(note_entry);
 }
 
+static void rvn_dv_rewrap(rvn_diff_view_t* dv);
+
 static void rvn_dv_ensure(rvn_diff_view_t* dv) {
 	if (!dv->dirty && dv->language_generation != rvn_language_generation()) {
 		uint32_t f;
@@ -535,6 +612,7 @@ static void rvn_dv_ensure(rvn_diff_view_t* dv) {
 		dv->lex_valid = 0;
 	}
 	if (dv->dirty) rvn_dv_build(dv);
+	if (dv->wrap || dv->wrap_columns) rvn_dv_rewrap(dv);
 	if (dv->rows_dirty) rvn_dv_build_rows(dv);
 }
 
@@ -635,7 +713,7 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 	m->panes = dv->mode == R_DIFF_VIEW_SPLIT ? 2 : 1;
 
 	content = m->row * (float)dv->row_count;
-	wide = (float)dv->max_columns * m->char_w + RVN_DV_PAD * 2.0f;
+	wide = dv->wrap_columns > 0 ? 0.0f : (float)dv->max_columns * m->char_w + RVN_DV_PAD * 2.0f;
 	vertical = content > inner_h + 0.5f;
 	for (p = 0; p < 2; p++) {
 		float body_w = rvn_maxf(0.0f, inner_w - (vertical ? bar : 0.0f));
@@ -668,6 +746,44 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 	dv->bar.viewport = m->body.h;
 	dv->hbar.content = wide;
 	dv->hbar.viewport = m->text_w;
+}
+
+/* Wraps again when the room for the code changed; what was at the top of the view stays there. */
+static void rvn_dv_rewrap(rvn_diff_view_t* dv) {
+	rvn_widget_t* widget = &dv->base;
+	rvn_dv_metrics_t m;
+	rvn_scrollbar_t bar = dv->bar, hbar = dv->hbar;
+	int columns = 0, top, entry = -1, part = 0;
+	uint32_t i;
+	rvn_dv_metrics(dv, &m);
+	dv->bar = bar;
+	dv->hbar = hbar;
+	if (dv->wrap && widget->rect.w > 0.0f) {
+		/* (always with room for the scrollbar: the lines must not depend on how many there are) */
+		float pane = floorf((widget->rect.w - 2.0f - rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE)) / (float)m.panes);
+		float gutter = RVN_DV_MARK + (m.panes == 1 ? 2.0f * m.number_w : m.number_w) + m.sign_w;
+		columns = (int)floorf((pane - gutter - RVN_DV_PAD) / m.char_w);
+		if (columns < 12) columns = 0;
+	}
+	if (columns == dv->wrap_columns) return;
+	if (!dv->rows_dirty && m.row > 0.0f) {
+		top = (int)floorf(dv->bar.offset / m.row + 0.5f);
+		if (top > 0 && top < (int)dv->row_count && (dv->rows[top].kind == RVN_DV_ROW_LINE || dv->rows[top].kind == RVN_DV_ROW_PAIR)) {
+			entry = dv->rows[top].a >= 0 ? dv->rows[top].a : dv->rows[top].b;
+			part = dv->rows[top].part;
+		}
+	}
+	dv->wrap_columns = columns;
+	rvn_dv_build_rows(dv);
+	if (entry < 0) return;
+	for (i = 0; i < dv->row_count; i++) {
+		const rvn_dv_row_t* r = &dv->rows[i];
+		if ((r->kind != RVN_DV_ROW_LINE && r->kind != RVN_DV_ROW_PAIR) || (r->a != entry && (r->kind == RVN_DV_ROW_LINE || r->b != entry))) continue;
+		if (part > 0 && i + 1 < dv->row_count && dv->rows[i + 1].part == r->part + 1 && r->part < part) continue;
+		dv->bar.content = m.row * (float)dv->row_count;
+		rvn_scrollbar_set(&dv->bar, m.row * (float)i);
+		break;
+	}
 }
 
 static rvn_vec2_t rvn_dv_measure(rvn_widget_t* widget) {
@@ -728,6 +844,15 @@ static const char* rvn_dv_entry_text(const rvn_diff_view_t* dv, int entry, int s
 	if (n > 0 && text[n - 1] == '\r') n--;
 	*length = n;
 	return text;
+}
+
+/* The piece of its line that a row shows on a side, and how far in it starts. R_FALSE: that side ended above. */
+static int rvn_dv_row_piece(const rvn_diff_view_t* dv, const rvn_dv_metrics_t* m, int row, const char* text, int length, int* from, int* to, float* indent) {
+	int part = dv->rows[row].part;
+	*indent = part > 0 && text ? (float)rvn_dv_hang(dv, text, length) * m->char_w : 0.0f;
+	if (text && rvn_dv_piece(dv, text, length, part, from, to)) return R_TRUE;
+	*from = *to = length;
+	return R_FALSE;
 }
 
 /* Horizontal position after text[0..to), tabs to the next stop. */
@@ -800,7 +925,7 @@ static rvn_color_t rvn_dv_kind_color(const rvn_widget_t* widget, int kind, int w
 }
 
 /* The selection of a row on a side, as a byte range of its text; R_FALSE when none. */
-static int rvn_dv_row_selection(const rvn_diff_view_t* dv, int row, int side, int length, int* from, int* to) {
+static int rvn_dv_row_selection(const rvn_diff_view_t* dv, int row, int side, int begin, int length, int* from, int* to) {
 	int r0 = dv->anchor_row, c0 = dv->anchor_col, r1 = dv->caret_row, c1 = dv->caret_col;
 	if (!dv->has_selection || (dv->mode == R_DIFF_VIEW_SPLIT && side != dv->sel_side)) return R_FALSE;
 	if (r1 < r0 || (r1 == r0 && c1 < c0)) {
@@ -812,8 +937,8 @@ static int rvn_dv_row_selection(const rvn_diff_view_t* dv, int row, int side, in
 		c1 = t;
 	}
 	if (row < r0 || row > r1) return R_FALSE;
-	*from = row == r0 ? rvn_mini(c0, length) : 0;
-	*to = row == r1 ? rvn_mini(c1, length) : length;
+	*from = row == r0 ? rvn_clampi(c0, begin, length) : begin;
+	*to = row == r1 ? rvn_clampi(c1, begin, length) : length;
 	/* a whole line in the middle shows its end too */
 	return *to > *from || (row != r1);
 }
@@ -828,7 +953,8 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 	rvn_rect_t text_area = rvn_rect(m->text_x[pane], y, m->text_w, m->row);
 	const rvn_dv_entry_t* e;
 	const char* text;
-	int length, side = pane == 0 && !unified ? R_DIFF_LEFT : R_DIFF_RIGHT, kind, from, to;
+	int length, side = pane == 0 && !unified ? R_DIFF_LEFT : R_DIFF_RIGHT, kind, from, to, begin, end, part = dv->rows[row].part;
+	float indent;
 	rvn_color_t back;
 	char number[16];
 	float text_y = y + 2.0f;
@@ -846,7 +972,7 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 		/* the gutter a little stronger */
 		rvn_paint_rect(painter, rvn_rect(x0, y, m->text_x[pane] - x0, m->row), rvn_color_fade(back, 0.8f));
 	}
-	if (dv->line_numbers) {
+	if (dv->line_numbers && part == 0) {
 		if (unified) {
 			if (e->left) {
 				snprintf(number, sizeof(number), "%d", e->left);
@@ -864,13 +990,14 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 			}
 		}
 	}
-	if (kind != RVN_DIFF_SAME) {
+	if (kind != RVN_DIFF_SAME && part == 0) {
 		rvn_paint_text_in(painter, m->font_id, m->size, rvn_rect(m->text_x[pane] - m->sign_w, y, m->sign_w, m->row), 0.5f,
 			kind == RVN_DIFF_ADDED ? "+" : "-", 1, dim);
 	}
 
 	text = rvn_dv_entry_text(dv, entry, side, unified, &length);
-	if (!text) return;
+	if (!text || !rvn_dv_row_piece(dv, m, row, text, length, &begin, &end, &indent)) return;
+	text_x += indent;
 	rvn_paint_push_clip(painter, text_area);
 	/* the words that changed */
 	if (kind != RVN_DIFF_SAME && dv->word_diff && e->pair >= 0) {
@@ -881,15 +1008,15 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 			rvn_color_t word = rvn_dv_kind_color(widget, kind, R_TRUE);
 			for (w = 0; w < e->word_count; w++) {
 				const rvn_diff_range_t* range = &dv->ranges[e->words + w];
-				int start = rvn_mini(range->start, length), end = rvn_mini(range->end, length);
-				float a = rvn_dv_advance(m, text, start), b = rvn_dv_advance(m, text, end);
-				if (end > start) rvn_paint_box(painter, rvn_rect(text_x + a, y + 1.0f, rvn_maxf(2.0f, b - a), m->row - 2.0f), 2.0f, word, 0.0f, 0);
+				int start = rvn_clampi(range->start, begin, end), stop = rvn_clampi(range->end, begin, end);
+				float a = rvn_dv_advance(m, text + begin, start - begin), b = rvn_dv_advance(m, text + begin, stop - begin);
+				if (stop > start) rvn_paint_box(painter, rvn_rect(text_x + a, y + 1.0f, rvn_maxf(2.0f, b - a), m->row - 2.0f), 2.0f, word, 0.0f, 0);
 			}
 		}
 	}
 	/* the selection */
-	if (rvn_dv_row_selection(dv, row, side, length, &from, &to)) {
-		float a = rvn_dv_advance(m, text, from), b = rvn_dv_advance(m, text, to);
+	if (rvn_dv_row_selection(dv, row, side, begin, end, &from, &to)) {
+		float a = rvn_dv_advance(m, text + begin, from - begin), b = rvn_dv_advance(m, text + begin, to - begin);
 		if (to >= length && row != (dv->caret_row > dv->anchor_row ? dv->caret_row : dv->anchor_row)) b += m->char_w * 0.6f;
 		rvn_paint_rect(painter, rvn_rect(text_x + a, y, rvn_maxf(0.0f, b - a), m->row), selection);
 	}
@@ -904,7 +1031,19 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 			e = &dv->entries[entry];
 			rvn_syntax_line(language, text, length, use_left ? e->lex_left : e->lex_right, spans, RVN_DV_MAX_SPANS, &span_count);
 		}
-		rvn_dv_paint_text(painter, m, text, length, text_x, text_y, spans, span_count, text_color);
+		if (begin > 0) {
+			/* the colors, counted from the piece */
+			int i, kept = 0;
+			for (i = 0; i < span_count; i++) {
+				if (spans[i].end <= begin) continue;
+				spans[kept] = spans[i];
+				spans[kept].start = rvn_maxi(0, (int)spans[i].start - begin);
+				spans[kept].end = spans[i].end - begin;
+				kept++;
+			}
+			span_count = kept;
+		}
+		rvn_dv_paint_text(painter, m, text + begin, end - begin, text_x, text_y, spans, span_count, text_color);
 	}
 	rvn_paint_pop_clip(painter);
 }
@@ -1171,17 +1310,28 @@ static void rvn_dv_selected_text(rvn_diff_view_t* dv, rvn_text_t* out) {
 		c1 = t;
 	}
 	for (row = r0; row <= r1 && row < (int)dv->row_count; row++) {
-		int entry = rvn_dv_row_entry(dv, row, dv->sel_side), length, from, to;
+		int entry = rvn_dv_row_entry(dv, row, dv->sel_side), length, from, to, begin, end;
 		const char* text;
 		if (entry < 0) continue;
 		text = rvn_dv_entry_text(dv, entry, dv->sel_side, dv->mode == R_DIFF_VIEW_UNIFIED, &length);
 		if (!text) continue;
-		from = row == r0 ? rvn_mini(c0, length) : 0;
-		to = row == r1 ? rvn_mini(c1, length) : length;
-		if (!first) rvn_text_append(out, "\n", 1);
+		if (!rvn_dv_piece(dv, text, length, dv->rows[row].part, &begin, &end)) continue;
+		from = row == r0 ? rvn_clampi(c0, begin, end) : begin;
+		to = row == r1 ? rvn_clampi(c1, begin, end) : end;
+		/* (the pieces of a wrapped line are one line) */
+		if (!first && (dv->rows[row].part == 0 || row == r0)) rvn_text_append(out, "\n", 1);
 		first = R_FALSE;
 		if (to > from) rvn_text_append(out, text + from, (size_t)(to - from));
 	}
+}
+
+/* The byte of the line of a row nearest to a point of the widget, in the piece the row shows. */
+static int rvn_dv_row_offset_at(const rvn_diff_view_t* dv, const rvn_dv_metrics_t* m, int row, int pane, const char* text, int length, float x) {
+	int from, to;
+	float indent;
+	if (!text) return 0;
+	if (!rvn_dv_row_piece(dv, m, row, text, length, &from, &to, &indent)) return length;
+	return from + rvn_dv_offset_at(m, text + from, to - from, x - (m->text_x[pane] + RVN_DV_PAD * 0.5f + indent - dv->hbar.offset));
 }
 
 /* Where a point is: the row, the side, the byte of its line (-1 when not on a line), and whether it is in the gutter. */
@@ -1203,8 +1353,7 @@ static int rvn_dv_hit(rvn_diff_view_t* dv, const rvn_dv_metrics_t* m, float x, f
 	}
 	if (entry < 0) return row;
 	text = rvn_dv_entry_text(dv, entry, *side, m->panes == 1, &length);
-	if (text) *column = rvn_dv_offset_at(m, text, length, x - (m->text_x[pane] + RVN_DV_PAD * 0.5f - dv->hbar.offset));
-	else *column = 0;
+	*column = rvn_dv_row_offset_at(dv, m, row, pane, text, length, x);
 	return row;
 }
 
@@ -1247,7 +1396,7 @@ static int rvn_dv_event(rvn_widget_t* widget, const REvent* event) {
 					int entry = rvn_dv_row_entry(dv, row, dv->sel_side), length;
 					const char* text = entry >= 0 ? rvn_dv_entry_text(dv, entry, dv->sel_side, R_FALSE, &length) : NULL;
 					int pane = dv->sel_side == R_DIFF_LEFT ? 0 : 1;
-					column = text ? rvn_dv_offset_at(&m, text, length, event->local_x - (m.text_x[pane] + RVN_DV_PAD * 0.5f - dv->hbar.offset)) : 0;
+					column = text ? rvn_dv_row_offset_at(dv, &m, row, pane, text, length, event->local_x) : 0;
 				}
 				if (row >= 0) {
 					dv->caret_row = row;
@@ -1295,6 +1444,8 @@ static int rvn_dv_event(rvn_widget_t* widget, const REvent* event) {
 					/* the whole line */
 					int length;
 					rvn_dv_entry_text(dv, entry, dv->sel_side, dv->mode == R_DIFF_VIEW_UNIFIED, &length);
+					dv->anchor_row = row - dv->rows[row].part;
+					while (dv->caret_row + 1 < (int)dv->row_count && dv->rows[dv->caret_row + 1].part == dv->rows[dv->caret_row].part + 1) dv->caret_row++;
 					dv->anchor_col = 0;
 					dv->caret_col = length;
 					dv->has_selection = R_TRUE;
@@ -1472,6 +1623,11 @@ static int rvn_dv_set_attribute(rvn_widget_t* widget, const char* name, const ch
 	if (RVN_ATTR("IgnoreCase")) {
 		if (!rvn_parse_bool(value, &number)) return R_FALSE;
 		Rdiff_view_set_flags(widget->id, number ? (dv->flags | R_DIFF_IGNORE_CASE) : (dv->flags & ~(uint32_t)R_DIFF_IGNORE_CASE));
+		return R_TRUE;
+	}
+	if (RVN_ATTR("Wrap")) {
+		if (!rvn_parse_bool(value, &number)) return R_FALSE;
+		Rdiff_view_set_wrap(widget->id, number);
 		return R_TRUE;
 	}
 	if (RVN_ATTR("WordDiff")) {
@@ -1756,6 +1912,19 @@ void Rdiff_view_go_to_change(Rid id, int change) {
 	rvn_dv_go_to((rvn_diff_view_t*)widget, change);
 }
 
+void Rdiff_view_set_wrap(Rid id, int wrap) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);
+	if (((rvn_diff_view_t*)widget)->wrap == (wrap ? R_TRUE : R_FALSE)) return;
+	((rvn_diff_view_t*)widget)->wrap = wrap ? R_TRUE : R_FALSE;
+	((rvn_diff_view_t*)widget)->hbar.offset = 0.0f;
+	rvn_widget_invalidate_layout(widget);
+}
+
+int Rdiff_view_get_wrap(Rid id) {
+	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, R_FALSE);
+	return ((rvn_diff_view_t*)widget)->wrap;
+}
+
 void Rdiff_view_set_change_settled(Rid id, int change, int settled) {
 	rvn_diff_view_t* dv;
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);
@@ -1930,7 +2099,8 @@ int Rdiff_view_get_row_text_span(Rid id, int row, RDiffSide side, float* x, floa
 	rvn_diff_view_t* dv;
 	rvn_dv_metrics_t m;
 	const char* text;
-	int entry, length = 0, pane;
+	int entry, length = 0, pane, from = 0, to = 0;
+	float indent = 0.0f;
 	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, R_FALSE);
 	dv = (rvn_diff_view_t*)widget;
 	if (widget->window && widget->window->needs_layout) rvn_window_layout(widget->window);
@@ -1940,8 +2110,9 @@ int Rdiff_view_get_row_text_span(Rid id, int row, RDiffSide side, float* x, floa
 	rvn_dv_metrics(dv, &m);
 	text = rvn_dv_entry_text(dv, entry, side, m.panes == 1, &length);
 	pane = m.panes == 2 && side == R_DIFF_RIGHT ? 1 : 0;
-	if (x) *x = rvn_widget_origin(widget).x + m.text_x[pane] + RVN_DV_PAD * 0.5f - dv->hbar.offset;
-	if (width) *width = text ? rvn_dv_advance(&m, text, length) : 0.0f;
+	if (text) rvn_dv_row_piece(dv, &m, row, text, length, &from, &to, &indent);
+	if (x) *x = rvn_widget_origin(widget).x + m.text_x[pane] + RVN_DV_PAD * 0.5f + indent - dv->hbar.offset;
+	if (width) *width = text ? rvn_dv_advance(&m, text + from, to - from) : 0.0f;
 	if (room) *room = rvn_maxf(0.0f, m.text_w - RVN_DV_PAD * 0.5f);
 	return R_TRUE;
 }

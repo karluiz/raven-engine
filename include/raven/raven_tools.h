@@ -906,6 +906,13 @@ extern "C" {
 	RAVEN_API uint32_t Rdiff_view_get_flags(Rid diff_view);
 	/** @brief Marks the words that changed inside a changed line (default R_TRUE). */
 	RAVEN_API void Rdiff_view_set_word_diff(Rid diff_view, int enabled);
+	/**
+	 * @brief Long lines take as many rows as they need instead of running out
+	 * of the view (off by default). Every row of a line answers with that
+	 * line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+	 */
+	RAVEN_API void Rdiff_view_set_wrap(Rid diff_view, int wrap);
+	RAVEN_API int Rdiff_view_get_wrap(Rid diff_view);
 	/** @brief Shows the numbers of the lines (default R_TRUE). */
 	RAVEN_API void Rdiff_view_set_line_numbers(Rid diff_view, int visible);
 	/**

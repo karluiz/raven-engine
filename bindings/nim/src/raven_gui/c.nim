@@ -6216,6 +6216,11 @@ proc Rdiff_view_set_flags*(diff_view: Rid, flags: uint32) {.rapi.}
 proc Rdiff_view_get_flags*(diff_view: Rid): uint32 {.rapi.}
 proc Rdiff_view_set_word_diff*(diff_view: Rid, enabled: cint) {.rapi.}
   ## Marks the words that changed inside a changed line (default R_TRUE).
+proc Rdiff_view_set_wrap*(diff_view: Rid, wrap: cint) {.rapi.}
+  ## Long lines take as many rows as they need instead of running out
+  ## of the view (off by default). Every row of a line answers with that
+  ## line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+proc Rdiff_view_get_wrap*(diff_view: Rid): cint {.rapi.}
 proc Rdiff_view_set_line_numbers*(diff_view: Rid, visible: cint) {.rapi.}
   ## Shows the numbers of the lines (default R_TRUE).
 proc Rdiff_view_set_language*(diff_view: Rid, language: cstring) {.rapi.}

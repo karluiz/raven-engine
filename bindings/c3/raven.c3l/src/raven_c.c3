@@ -8769,6 +8769,15 @@ extern fn uint r_diff_view_get_flags(Rid diff_view) @cname("Rdiff_view_get_flags
 <* Marks the words that changed inside a changed line (default R_TRUE). *>
 extern fn void r_diff_view_set_word_diff(Rid diff_view, CInt enabled) @cname("Rdiff_view_set_word_diff");
 
+<*
+ Long lines take as many rows as they need instead of running out
+ of the view (off by default). Every row of a line answers with that
+ line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+*>
+extern fn void r_diff_view_set_wrap(Rid diff_view, CInt wrap) @cname("Rdiff_view_set_wrap");
+
+extern fn CInt r_diff_view_get_wrap(Rid diff_view) @cname("Rdiff_view_get_wrap");
+
 <* Shows the numbers of the lines (default R_TRUE). *>
 extern fn void r_diff_view_set_line_numbers(Rid diff_view, CInt visible) @cname("Rdiff_view_set_line_numbers");
 

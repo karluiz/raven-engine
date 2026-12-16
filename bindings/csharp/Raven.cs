@@ -13494,6 +13494,17 @@ namespace Raven
         public static extern void Rdiff_view_set_word_diff(uint diff_view, int enabled);
 
         /// <summary>
+        /// Long lines take as many rows as they need instead of running out
+        /// of the view (off by default). Every row of a line answers with that
+        /// line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdiff_view_set_wrap(uint diff_view, int wrap);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rdiff_view_get_wrap(uint diff_view);
+
+        /// <summary>
         /// Shows the numbers of the lines (default R_TRUE).
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

@@ -621,6 +621,87 @@ static void test_large(void) {
 	free(right);
 }
 
+/* Long lines on several rows: what the rows say, the copied text, the clicks, the width. */
+static void test_wrap(void) {
+	const char* before = "short\n    alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega and the end of it\nlast\n";
+	const char* after = "short\n    alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega and the END of it\nlast\n";
+	Rid root = Rwidget_create(R_WIDGET_OVERLAY), view = Rwidget_add_child(root, Rdiff_view_create());
+	int rows, row, left, right, plain, pieces = 0;
+	float x, width, room, total = 0.0f;
+	Rwindow_set_content(g_window, root);
+	Rwidget_set_size(view, 360.0f, 300.0f);
+	Rslot_set_halign(view, R_HALIGN_LEFT);
+	Rslot_set_valign(view, R_VALIGN_TOP);
+	Rdiff_view_set_texts(view, before, after);
+	Rdraw_frame();
+	plain = Rdiff_view_get_row_count(view);
+	CHECK(plain == 4 && !Rdiff_view_get_wrap(view));
+	Rdiff_view_set_wrap(view, R_TRUE);
+	Rdraw_frame();
+	rows = Rdiff_view_get_row_count(view);
+	CHECK(Rdiff_view_get_wrap(view) && rows > plain + 2);
+	for (row = 0; row < rows; row++) {
+		RDiffRowKind kind = Rdiff_view_get_row(view, row, &left, &right);
+		CHECK(Rdiff_view_get_row_text_span(view, row, R_DIFF_RIGHT, &x, &width, &room));
+		CHECK(width <= room + 1.0f);
+		if (kind != R_DIFF_ROW_REMOVED) continue;
+		CHECK(left == 2);
+		pieces++;
+		total += width;
+	}
+	CHECK(pieces > 1 && total > room);
+	CHECK(Rdiff_view_get_change_count(view) == 1);
+	/* everything is copied as it was: a wrapped line is one line */
+	Rwidget_focus(view);
+	Rwindow_inject_key(g_window, R_KEY_A, R_TRUE, R_MOD_CTRL);
+	{
+		const char* all = Rdiff_view_get_selected_text(view);
+		int lines = 1;
+		const char* c;
+		for (c = all; *c; c++) lines += *c == '\n';
+		CHECK(lines == 4);
+		CHECK(strstr(all, "omega and the END of it\nlast") != NULL);
+		CHECK(strstr(all, "omega and the end of it\n    alpha") != NULL);
+	}
+	/* a double click on a later piece takes the whole line */
+	{
+		float rx, ry, rw, rh;
+		CHECK(Rdiff_view_get_row_rect(view, 2, &rx, &ry, &rw, &rh));
+		Rwindow_inject_mouse_move(g_window, rx + rw * 0.6f, ry + rh * 0.5f);
+		for (row = 0; row < 2; row++) {
+			Rwindow_inject_mouse_button(g_window, R_MOUSE_LEFT, R_TRUE);
+			Rwindow_inject_mouse_button(g_window, R_MOUSE_LEFT, R_FALSE);
+		}
+		CHECK(strncmp(Rdiff_view_get_selected_text(view), "    alpha beta", 14) == 0);
+		CHECK(strstr(Rdiff_view_get_selected_text(view), "the end of it") != NULL);
+	}
+	/* narrower takes more rows, wide enough none */
+	Rwidget_set_size(view, 240.0f, 300.0f);
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_row_count(view) > rows);
+	Rdiff_view_set_mode(view, R_DIFF_VIEW_SPLIT);
+	Rwidget_set_size(view, 420.0f, 300.0f);
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_row_count(view) > 3);
+	Rdiff_view_set_wrap(view, R_FALSE);
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_row_count(view) == 3);
+	/* a line without a space, in letters of two bytes */
+	{
+		char text[601];
+		int i;
+		for (i = 0; i < 600; i += 2) memcpy(text + i, "\xC3\xA9", 2);
+		text[600] = 0;
+		Rdiff_view_set_mode(view, R_DIFF_VIEW_UNIFIED);
+		Rdiff_view_set_wrap(view, R_TRUE);
+		Rdiff_view_set_texts(view, "", text);
+		Rdraw_frame();
+		CHECK(Rdiff_view_get_row_count(view) > 5);
+		Rwindow_inject_key(g_window, R_KEY_A, R_TRUE, R_MOD_CTRL);
+		CHECK_STR(Rdiff_view_get_selected_text(view), text);
+	}
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("cannot initialize Raven\n");
@@ -635,6 +716,7 @@ int main(void) {
 	RUN(test_patch);
 	RUN(test_notes_and_clicks);
 	RUN(test_xml);
+	RUN(test_wrap);
 	RUN(test_theme_colors);
 	RUN(test_large);
 

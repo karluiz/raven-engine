@@ -1585,6 +1585,8 @@ typedef struct rl_table {
 	void (*Rdiff_view_set_flags)(Rid, uint32_t);
 	uint32_t (*Rdiff_view_get_flags)(Rid);
 	void (*Rdiff_view_set_word_diff)(Rid, int);
+	void (*Rdiff_view_set_wrap)(Rid, int);
+	int (*Rdiff_view_get_wrap)(Rid);
 	void (*Rdiff_view_set_line_numbers)(Rid, int);
 	void (*Rdiff_view_set_language)(Rid, const char*);
 	int (*Rdiff_view_get_change_count)(Rid);
@@ -3430,6 +3432,8 @@ static const struct {
 	{"Rdiff_view_set_flags", offsetof(rl_table, Rdiff_view_set_flags)},
 	{"Rdiff_view_get_flags", offsetof(rl_table, Rdiff_view_get_flags)},
 	{"Rdiff_view_set_word_diff", offsetof(rl_table, Rdiff_view_set_word_diff)},
+	{"Rdiff_view_set_wrap", offsetof(rl_table, Rdiff_view_set_wrap)},
+	{"Rdiff_view_get_wrap", offsetof(rl_table, Rdiff_view_get_wrap)},
 	{"Rdiff_view_set_line_numbers", offsetof(rl_table, Rdiff_view_set_line_numbers)},
 	{"Rdiff_view_set_language", offsetof(rl_table, Rdiff_view_set_language)},
 	{"Rdiff_view_get_change_count", offsetof(rl_table, Rdiff_view_get_change_count)},
@@ -32401,6 +32405,32 @@ static int rl_w_Rdiff_view_set_word_diff(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rdiff_view_set_wrap(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rdiff_view_set_wrap)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rdiff_view_get_wrap(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rdiff_view_get_wrap)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
 static int rl_w_Rdiff_view_set_line_numbers(lua_State* L) {
 	uint32_t a0;
 	int a1;
@@ -39218,6 +39248,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rdiff_view_set_flags", rl_w_Rdiff_view_set_flags},
 	{"Rdiff_view_get_flags", rl_w_Rdiff_view_get_flags},
 	{"Rdiff_view_set_word_diff", rl_w_Rdiff_view_set_word_diff},
+	{"Rdiff_view_set_wrap", rl_w_Rdiff_view_set_wrap},
+	{"Rdiff_view_get_wrap", rl_w_Rdiff_view_get_wrap},
 	{"Rdiff_view_set_line_numbers", rl_w_Rdiff_view_set_line_numbers},
 	{"Rdiff_view_set_language", rl_w_Rdiff_view_set_language},
 	{"Rdiff_view_get_change_count", rl_w_Rdiff_view_get_change_count},

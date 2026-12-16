@@ -7519,6 +7519,15 @@ fn uint DiffView.get_flags(self) @inline => c::r_diff_view_get_flags((c::Rid)sel
 <* Marks the words that changed inside a changed line (default R_TRUE). *>
 fn void DiffView.set_word_diff(self, bool enabled) @inline => c::r_diff_view_set_word_diff((c::Rid)self, (CInt)enabled);
 
+<*
+ Long lines take as many rows as they need instead of running out
+ of the view (off by default). Every row of a line answers with that
+ line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+*>
+fn void DiffView.set_wrap(self, bool wrap) @inline => c::r_diff_view_set_wrap((c::Rid)self, (CInt)wrap);
+
+fn CInt DiffView.get_wrap(self) @inline => c::r_diff_view_get_wrap((c::Rid)self);
+
 <* Shows the numbers of the lines (default R_TRUE). *>
 fn void DiffView.set_line_numbers(self, bool visible) @inline => c::r_diff_view_set_line_numbers((c::Rid)self, (CInt)visible);
 

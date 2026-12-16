@@ -32062,6 +32062,36 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rdiff_view_set_wrap$;
+
+    /**
+     * Long lines take as many rows as they need instead of running out
+     * of the view (off by default). Every row of a line answers with that
+     * line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+     */
+    public static void Rdiff_view_set_wrap(int diff_view, int wrap) {
+        MethodHandle $h = Rdiff_view_set_wrap$;
+        if ($h == null) Rdiff_view_set_wrap$ = $h = find("Rdiff_view_set_wrap", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(diff_view, wrap);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rdiff_view_get_wrap$;
+
+    public static int Rdiff_view_get_wrap(int diff_view) {
+        MethodHandle $h = Rdiff_view_get_wrap$;
+        if ($h == null) Rdiff_view_get_wrap$ = $h = find("Rdiff_view_get_wrap", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(diff_view);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rdiff_view_set_line_numbers$;
 
     /**

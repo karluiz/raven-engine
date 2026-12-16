@@ -1539,6 +1539,8 @@ static struct {
 	void (*Rdiff_view_set_flags)(Rid, uint32_t);
 	uint32_t (*Rdiff_view_get_flags)(Rid);
 	void (*Rdiff_view_set_word_diff)(Rid, int);
+	void (*Rdiff_view_set_wrap)(Rid, int);
+	int (*Rdiff_view_get_wrap)(Rid);
 	void (*Rdiff_view_set_line_numbers)(Rid, int);
 	void (*Rdiff_view_set_language)(Rid, const char*);
 	int (*Rdiff_view_get_change_count)(Rid);
@@ -3382,6 +3384,8 @@ static const struct {
 	{"Rdiff_view_set_flags", offsetof(__typeof__(rn), Rdiff_view_set_flags)},
 	{"Rdiff_view_get_flags", offsetof(__typeof__(rn), Rdiff_view_get_flags)},
 	{"Rdiff_view_set_word_diff", offsetof(__typeof__(rn), Rdiff_view_set_word_diff)},
+	{"Rdiff_view_set_wrap", offsetof(__typeof__(rn), Rdiff_view_set_wrap)},
+	{"Rdiff_view_get_wrap", offsetof(__typeof__(rn), Rdiff_view_get_wrap)},
 	{"Rdiff_view_set_line_numbers", offsetof(__typeof__(rn), Rdiff_view_set_line_numbers)},
 	{"Rdiff_view_set_language", offsetof(__typeof__(rn), Rdiff_view_set_language)},
 	{"Rdiff_view_get_change_count", offsetof(__typeof__(rn), Rdiff_view_get_change_count)},
@@ -31216,6 +31220,33 @@ static napi_value rn_w_Rdiff_view_set_word_diff(napi_env env, napi_callback_info
 	return result_;
 }
 
+static napi_value rn_w_Rdiff_view_set_wrap(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rdiff_view_set_wrap((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rdiff_view_get_wrap(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rdiff_view_get_wrap((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
 static napi_value rn_w_Rdiff_view_set_line_numbers(napi_env env, napi_callback_info info) {
 	size_t argc = 2;
 	napi_value argv[2];
@@ -38342,6 +38373,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdiff_view_set_flags", NULL, rn_w_Rdiff_view_set_flags, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_flags", NULL, rn_w_Rdiff_view_get_flags, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_set_word_diff", NULL, rn_w_Rdiff_view_set_word_diff, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_set_wrap", NULL, rn_w_Rdiff_view_set_wrap, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdiff_view_get_wrap", NULL, rn_w_Rdiff_view_get_wrap, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_set_line_numbers", NULL, rn_w_Rdiff_view_set_line_numbers, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_set_language", NULL, rn_w_Rdiff_view_set_language, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdiff_view_get_change_count", NULL, rn_w_Rdiff_view_get_change_count, NULL, NULL, NULL, napi_enumerable, NULL},

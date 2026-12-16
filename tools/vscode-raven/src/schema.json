@@ -2283,6 +2283,11 @@
 					"description": "Upper and lower case letters are the same."
 				},
 				{
+					"name": "Wrap",
+					"kind": "bool",
+					"description": "Long lines take as many rows as they need instead of running out of the view (default false)."
+				},
+				{
 					"name": "WordDiff",
 					"kind": "bool",
 					"description": "Marks the words that changed inside a changed line (default true)."

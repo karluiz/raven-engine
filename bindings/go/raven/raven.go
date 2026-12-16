@@ -9352,6 +9352,17 @@ func DiffViewSetWordDiff(diff_view ID, enabled int) {
 	C.Rdiff_view_set_word_diff(C.Rid(diff_view), C.int(enabled))
 }
 
+// DiffViewSetWrap: Long lines take as many rows as they need instead of running out of the view (off by
+// default). Every row of a line answers with that line (Rdiff_view_get_row), and it is copied as one. XML:
+// Wrap="true".
+func DiffViewSetWrap(diff_view ID, wrap int) {
+	C.Rdiff_view_set_wrap(C.Rid(diff_view), C.int(wrap))
+}
+
+func DiffViewGetWrap(diff_view ID) int {
+	return int(C.Rdiff_view_get_wrap(C.Rid(diff_view)))
+}
+
 // DiffViewSetLineNumbers: Shows the numbers of the lines (default R_TRUE).
 func DiffViewSetLineNumbers(diff_view ID, visible int) {
 	C.Rdiff_view_set_line_numbers(C.Rid(diff_view), C.int(visible))

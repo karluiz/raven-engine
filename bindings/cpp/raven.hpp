@@ -6153,6 +6153,13 @@ inline uint32_t diff_view_get_flags(Rid diff_view) { return Rdiff_view_get_flags
 /// Marks the words that changed inside a changed line (default R_TRUE).
 inline void diff_view_set_word_diff(Rid diff_view, int enabled) { Rdiff_view_set_word_diff(diff_view, enabled); }
 
+/// Long lines take as many rows as they need instead of running out
+/// of the view (off by default). Every row of a line answers with that
+/// line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+inline void diff_view_set_wrap(Rid diff_view, int wrap) { Rdiff_view_set_wrap(diff_view, wrap); }
+
+inline int diff_view_get_wrap(Rid diff_view) { return Rdiff_view_get_wrap(diff_view); }
+
 /// Shows the numbers of the lines (default R_TRUE).
 inline void diff_view_set_line_numbers(Rid diff_view, int visible) { Rdiff_view_set_line_numbers(diff_view, visible); }
 

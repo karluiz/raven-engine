@@ -529,6 +529,7 @@ static const rvn_schema_attribute_t g_diff_view[] = {
 	N("Context", "Unchanged lines shown around each change (3); the others are folded. All, or -1: every line."),
 	C("IgnoreWhitespace", "None|Trailing|All", "Spaces that do not count: none, those at the end of the lines, all of them."),
 	B("IgnoreCase", "Upper and lower case letters are the same."),
+	B("Wrap", "Long lines take as many rows as they need instead of running out of the view (default false)."),
 	B("WordDiff", "Marks the words that changed inside a changed line (default true)."),
 	B("LineNumbers", "The numbers of the lines of both sides (default true)."),
 	C("Language", "None|C|C++|C#|Java|JavaScript|TypeScript|Python|Rust|GLSL|JSON|CSS|XML|HTML", "Colors the code; by default guessed from the extension of the names."),

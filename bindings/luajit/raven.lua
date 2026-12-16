@@ -3063,6 +3063,8 @@ int Rdiff_view_get_context(Rid diff_view);
 void Rdiff_view_set_flags(Rid diff_view, uint32_t flags);
 uint32_t Rdiff_view_get_flags(Rid diff_view);
 void Rdiff_view_set_word_diff(Rid diff_view, int enabled);
+void Rdiff_view_set_wrap(Rid diff_view, int wrap);
+int Rdiff_view_get_wrap(Rid diff_view);
 void Rdiff_view_set_line_numbers(Rid diff_view, int visible);
 void Rdiff_view_set_language(Rid diff_view, const char* language);
 int Rdiff_view_get_change_count(Rid diff_view);

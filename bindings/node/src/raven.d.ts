@@ -10011,6 +10011,15 @@ export function Rdiff_view_get_flags(diff_view: Rid): number;
 /** Marks the words that changed inside a changed line (default R_TRUE). */
 export function Rdiff_view_set_word_diff(diff_view: Rid, enabled: number): void;
 
+/**
+ * Long lines take as many rows as they need instead of running out
+ * of the view (off by default). Every row of a line answers with that
+ * line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+ */
+export function Rdiff_view_set_wrap(diff_view: Rid, wrap: number): void;
+
+export function Rdiff_view_get_wrap(diff_view: Rid): number;
+
 /** Shows the numbers of the lines (default R_TRUE). */
 export function Rdiff_view_set_line_numbers(diff_view: Rid, visible: number): void;
 

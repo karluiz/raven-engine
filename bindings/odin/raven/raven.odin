@@ -6186,6 +6186,11 @@ foreign lib {
 	Rdiff_view_get_flags :: proc(diff_view: Rid) -> u32 ---
 	// Marks the words that changed inside a changed line (default R_TRUE).
 	Rdiff_view_set_word_diff :: proc(diff_view: Rid, enabled: i32) ---
+	// Long lines take as many rows as they need instead of running out
+	// of the view (off by default). Every row of a line answers with that
+	// line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+	Rdiff_view_set_wrap :: proc(diff_view: Rid, wrap: i32) ---
+	Rdiff_view_get_wrap :: proc(diff_view: Rid) -> i32 ---
 	// Shows the numbers of the lines (default R_TRUE).
 	Rdiff_view_set_line_numbers :: proc(diff_view: Rid, visible: i32) ---
 	// Colors the code as the text editor does: a language name of

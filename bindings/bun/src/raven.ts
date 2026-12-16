@@ -1663,6 +1663,8 @@ const _symbols = {
 	Rdiff_view_set_flags: { args: ["u32", "u32"], returns: "void" },
 	Rdiff_view_get_flags: { args: ["u32"], returns: "u32" },
 	Rdiff_view_set_word_diff: { args: ["u32", "i32"], returns: "void" },
+	Rdiff_view_set_wrap: { args: ["u32", "i32"], returns: "void" },
+	Rdiff_view_get_wrap: { args: ["u32"], returns: "i32" },
 	Rdiff_view_set_line_numbers: { args: ["u32", "i32"], returns: "void" },
 	Rdiff_view_set_language: { args: ["u32", "ptr"], returns: "void" },
 	Rdiff_view_get_change_count: { args: ["u32"], returns: "i32" },
@@ -18619,6 +18621,19 @@ export function Rdiff_view_get_flags(diff_view: Rid): number {
 /** Marks the words that changed inside a changed line (default R_TRUE). */
 export function Rdiff_view_set_word_diff(diff_view: Rid, enabled: number): void {
 	_lib.Rdiff_view_set_word_diff(diff_view, enabled);
+}
+
+/**
+ * Long lines take as many rows as they need instead of running out
+ * of the view (off by default). Every row of a line answers with that
+ * line (Rdiff_view_get_row), and it is copied as one. XML: Wrap="true".
+ */
+export function Rdiff_view_set_wrap(diff_view: Rid, wrap: number): void {
+	_lib.Rdiff_view_set_wrap(diff_view, wrap);
+}
+
+export function Rdiff_view_get_wrap(diff_view: Rid): number {
+	return _lib.Rdiff_view_get_wrap(diff_view);
 }
 
 /** Shows the numbers of the lines (default R_TRUE). */
