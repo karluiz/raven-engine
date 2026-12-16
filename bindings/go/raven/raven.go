@@ -3222,6 +3222,12 @@ func WidgetSetTooltip(widget ID, text string) {
 	C.Rwidget_set_tooltip(C.Rid(widget), text_)
 }
 
+// WidgetSetTooltipBeside: R_TRUE: the tooltip stands at the right of the widget (under it when there is no
+// room), not under the pointer: for a row of a list, whose tooltip would cover the next one.
+func WidgetSetTooltipBeside(widget ID, beside int) {
+	C.Rwidget_set_tooltip_beside(C.Rid(widget), C.int(beside))
+}
+
 // WidgetGetTooltip: Returns: The tooltip text of the widget, "" when it has none.
 func WidgetGetTooltip(widget ID) string {
 	return C.GoString(C.Rwidget_get_tooltip(C.Rid(widget)))

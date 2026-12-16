@@ -3676,6 +3676,13 @@ fn void Widget.set_clipping(self, bool clip) @inline => c::r_widget_set_clipping
 *>
 fn void Widget.set_tooltip(self, ZString text) @inline => c::r_widget_set_tooltip((c::Rid)self, (char*)text);
 
+<*
+ R_TRUE: the tooltip stands at the right of the widget (under it
+ when there is no room), not under the pointer: for a row of a list,
+ whose tooltip would cover the next one.
+*>
+fn void Widget.set_tooltip_beside(self, CInt beside) @inline => c::r_widget_set_tooltip_beside((c::Rid)self, beside);
+
 <* Returns The tooltip text of the widget, "" when it has none. *>
 fn ZString Widget.get_tooltip(self) @inline => (ZString)c::r_widget_get_tooltip((c::Rid)self);
 

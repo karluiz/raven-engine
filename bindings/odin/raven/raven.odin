@@ -3717,6 +3717,10 @@ foreign lib {
 	//  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
 	//  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 	Rwidget_set_tooltip :: proc(widget: Rid, text: cstring) ---
+	// R_TRUE: the tooltip stands at the right of the widget (under it
+	// when there is no room), not under the pointer: for a row of a list,
+	// whose tooltip would cover the next one.
+	Rwidget_set_tooltip_beside :: proc(widget: Rid, beside: i32) ---
 	// Returns: The tooltip text of the widget, "" when it has none.
 	Rwidget_get_tooltip :: proc(widget: Rid) -> cstring ---
 	Rwidget_set_cursor :: proc(widget: Rid, cursor: RCursor) ---

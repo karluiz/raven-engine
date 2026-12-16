@@ -216,6 +216,11 @@ public:
 	///  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 	void set_tooltip(const char* text) const { Rwidget_set_tooltip(id_, text); }
 
+	/// R_TRUE: the tooltip stands at the right of the widget (under it
+	/// when there is no room), not under the pointer: for a row of a list,
+	/// whose tooltip would cover the next one.
+	void set_tooltip_beside(int beside) const { Rwidget_set_tooltip_beside(id_, beside); }
+
 	/// Returns: The tooltip text of the widget, "" when it has none.
 	const char* get_tooltip() const { return Rwidget_get_tooltip(id_); }
 

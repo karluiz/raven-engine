@@ -356,6 +356,12 @@ extern "C" {
 	 *  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
 	 *  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble). */
 	RAVEN_API void Rwidget_set_tooltip(Rid widget, const char* text);
+	/**
+	 * @brief R_TRUE: the tooltip stands at the right of the widget (under it
+	 * when there is no room), not under the pointer: for a row of a list,
+	 * whose tooltip would cover the next one.
+	 */
+	RAVEN_API void Rwidget_set_tooltip_beside(Rid widget, int beside);
 	/** @return The tooltip text of the widget, "" when it has none. */
 	RAVEN_API const char* Rwidget_get_tooltip(Rid widget);
 

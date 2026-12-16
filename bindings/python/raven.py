@@ -7055,6 +7055,17 @@ def Rwidget_set_tooltip(widget, text):
     _lib.Rwidget_set_tooltip(widget, _s(text))
 
 
+_lib.Rwidget_set_tooltip_beside.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rwidget_set_tooltip_beside.restype = None
+
+
+def Rwidget_set_tooltip_beside(widget, beside):
+    """R_TRUE: the tooltip stands at the right of the widget (under it
+    when there is no room), not under the pointer: for a row of a list,
+    whose tooltip would cover the next one."""
+    _lib.Rwidget_set_tooltip_beside(widget, beside)
+
+
 _lib.Rwidget_get_tooltip.argtypes = [ctypes.c_uint32]
 _lib.Rwidget_get_tooltip.restype = ctypes.c_char_p
 

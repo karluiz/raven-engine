@@ -3747,6 +3747,10 @@ proc Rwidget_set_tooltip*(widget: Rid, text: cstring) {.rapi.}
   ## Text shown when the cursor rests on the widget. NULL removes it. A line may end in a
   ##  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
   ##  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
+proc Rwidget_set_tooltip_beside*(widget: Rid, beside: cint) {.rapi.}
+  ## R_TRUE: the tooltip stands at the right of the widget (under it
+  ## when there is no room), not under the pointer: for a row of a list,
+  ## whose tooltip would cover the next one.
 proc Rwidget_get_tooltip*(widget: Rid): cstring {.rapi.}
   ## Returns: The tooltip text of the widget, "" when it has none.
 proc Rwidget_set_cursor*(widget: Rid, cursor: RCursor) {.rapi.}

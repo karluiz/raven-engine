@@ -408,6 +408,7 @@ typedef struct rl_table {
 	void (*Rwidget_set_transition_origin)(Rid, float, float);
 	void (*Rwidget_set_clipping)(Rid, int);
 	void (*Rwidget_set_tooltip)(Rid, const char*);
+	void (*Rwidget_set_tooltip_beside)(Rid, int);
 	const char* (*Rwidget_get_tooltip)(Rid);
 	void (*Rwidget_set_cursor)(Rid, RCursor);
 	void (*Rwidget_set_size)(Rid, float, float);
@@ -2245,6 +2246,7 @@ static const struct {
 	{"Rwidget_set_transition_origin", offsetof(rl_table, Rwidget_set_transition_origin)},
 	{"Rwidget_set_clipping", offsetof(rl_table, Rwidget_set_clipping)},
 	{"Rwidget_set_tooltip", offsetof(rl_table, Rwidget_set_tooltip)},
+	{"Rwidget_set_tooltip_beside", offsetof(rl_table, Rwidget_set_tooltip_beside)},
 	{"Rwidget_get_tooltip", offsetof(rl_table, Rwidget_get_tooltip)},
 	{"Rwidget_set_cursor", offsetof(rl_table, Rwidget_set_cursor)},
 	{"Rwidget_set_size", offsetof(rl_table, Rwidget_set_size)},
@@ -14670,6 +14672,18 @@ static int rl_w_Rwidget_set_tooltip(lua_State* L) {
 	a0 = rl_u32(L, 1, NULL);
 	a1 = rl_str(L, 2, NULL);
 	RL(Rwidget_set_tooltip)((Rid)a0, a1);
+	return results_;
+}
+
+static int rl_w_Rwidget_set_tooltip_beside(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	RL(Rwidget_set_tooltip_beside)((Rid)a0, (int)a1);
 	return results_;
 }
 
@@ -37881,6 +37895,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rwidget_set_transition_origin", rl_w_Rwidget_set_transition_origin},
 	{"Rwidget_set_clipping", rl_w_Rwidget_set_clipping},
 	{"Rwidget_set_tooltip", rl_w_Rwidget_set_tooltip},
+	{"Rwidget_set_tooltip_beside", rl_w_Rwidget_set_tooltip_beside},
 	{"Rwidget_get_tooltip", rl_w_Rwidget_get_tooltip},
 	{"Rwidget_set_cursor", rl_w_Rwidget_set_cursor},
 	{"Rwidget_set_size", rl_w_Rwidget_set_size},

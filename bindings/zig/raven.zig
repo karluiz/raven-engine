@@ -3705,6 +3705,10 @@ pub extern fn Rwidget_set_clipping(widget: Rid, clip: c_int) void;
 ///  shortcut after a tab ("Save\tCtrl+S"): it is drawn on the right as keycaps. A label, which otherwise
 ///  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 pub extern fn Rwidget_set_tooltip(widget: Rid, text: ?[*:0]const u8) void;
+/// R_TRUE: the tooltip stands at the right of the widget (under it
+/// when there is no room), not under the pointer: for a row of a list,
+/// whose tooltip would cover the next one.
+pub extern fn Rwidget_set_tooltip_beside(widget: Rid, beside: c_int) void;
 /// Returns: The tooltip text of the widget, "" when it has none.
 pub extern fn Rwidget_get_tooltip(widget: Rid) ?[*:0]const u8;
 pub extern fn Rwidget_set_cursor(widget: Rid, cursor: RCursor) void;

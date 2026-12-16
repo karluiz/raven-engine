@@ -4770,6 +4770,13 @@ extern fn void r_widget_set_clipping(Rid widget, CInt clip) @cname("Rwidget_set_
 *>
 extern fn void r_widget_set_tooltip(Rid widget, char* text) @cname("Rwidget_set_tooltip");
 
+<*
+ R_TRUE: the tooltip stands at the right of the widget (under it
+ when there is no room), not under the pointer: for a row of a list,
+ whose tooltip would cover the next one.
+*>
+extern fn void r_widget_set_tooltip_beside(Rid widget, CInt beside) @cname("Rwidget_set_tooltip_beside");
+
 <* Returns The tooltip text of the widget, "" when it has none. *>
 extern fn char* r_widget_get_tooltip(Rid widget) @cname("Rwidget_get_tooltip");
 

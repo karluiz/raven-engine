@@ -322,6 +322,8 @@ struct rvn_widget_t {
 
 	char* name;
 	char* tooltip;
+	/** R_TRUE: its tooltip stands beside it, not under the pointer (Rwidget_set_tooltip_beside). */
+	int tooltip_beside;
 	/** Node of the public XML document the widget was built from (Rwidget_get_xml_node), or 0. */
 	Rid xml_node;
 	char* action;
@@ -979,6 +981,8 @@ struct rvn_window_t {
 	char* tooltip_text;
 	/** R_TRUE: shown under tooltip_anchor (the keyboard focus), not at the pointer. */
 	int tooltip_anchored;
+	/** R_TRUE: at the side of tooltip_anchor when there is room, else under it. */
+	int tooltip_beside;
 	rvn_rect_t tooltip_anchor;
 	RSpring tooltip_shown;
 

@@ -486,6 +486,7 @@ const _symbols = {
 	Rwidget_set_transition_origin: { args: ["u32", "f32", "f32"], returns: "void" },
 	Rwidget_set_clipping: { args: ["u32", "i32"], returns: "void" },
 	Rwidget_set_tooltip: { args: ["u32", "ptr"], returns: "void" },
+	Rwidget_set_tooltip_beside: { args: ["u32", "i32"], returns: "void" },
 	Rwidget_get_tooltip: { args: ["u32"], returns: "cstring" },
 	Rwidget_set_cursor: { args: ["u32", "i32"], returns: "void" },
 	Rwidget_set_size: { args: ["u32", "f32", "f32"], returns: "void" },
@@ -11982,6 +11983,15 @@ export function Rwidget_set_clipping(widget: Rid, clip: number): void {
  */
 export function Rwidget_set_tooltip(widget: Rid, text: string | null): void {
 	_lib.Rwidget_set_tooltip(widget, _s(text));
+}
+
+/**
+ * R_TRUE: the tooltip stands at the right of the widget (under it
+ * when there is no room), not under the pointer: for a row of a list,
+ * whose tooltip would cover the next one.
+ */
+export function Rwidget_set_tooltip_beside(widget: Rid, beside: number): void {
+	_lib.Rwidget_set_tooltip_beside(widget, beside);
 }
 
 /** Returns: The tooltip text of the widget, "" when it has none. */

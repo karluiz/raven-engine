@@ -717,6 +717,11 @@ void Rwidget_set_tooltip(Rid id, const char* text) {
 	if (widget->cls->type == R_WIDGET_LABEL) rvn_label_tooltip_changed(widget);
 }
 
+void Rwidget_set_tooltip_beside(Rid id, int beside) {
+	RVN_WIDGET_VOID(widget, id, 0);
+	widget->tooltip_beside = beside != 0;
+}
+
 const char* Rwidget_get_tooltip(Rid id) {
 	RVN_WIDGET(widget, id, 0, "");
 	return widget->tooltip ? widget->tooltip : "";

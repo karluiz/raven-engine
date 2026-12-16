@@ -13689,6 +13689,23 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rwidget_set_tooltip_beside$;
+
+    /**
+     * R_TRUE: the tooltip stands at the right of the widget (under it
+     * when there is no room), not under the pointer: for a row of a list,
+     * whose tooltip would cover the next one.
+     */
+    public static void Rwidget_set_tooltip_beside(int widget, int beside) {
+        MethodHandle $h = Rwidget_set_tooltip_beside$;
+        if ($h == null) Rwidget_set_tooltip_beside$ = $h = find("Rwidget_set_tooltip_beside", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(widget, beside);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rwidget_get_tooltip$;
 
     /**

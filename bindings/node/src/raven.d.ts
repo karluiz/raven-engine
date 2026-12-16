@@ -5945,6 +5945,13 @@ export function Rwidget_set_clipping(widget: Rid, clip: number): void;
  */
 export function Rwidget_set_tooltip(widget: Rid, text: string | null): void;
 
+/**
+ * R_TRUE: the tooltip stands at the right of the widget (under it
+ * when there is no room), not under the pointer: for a row of a list,
+ * whose tooltip would cover the next one.
+ */
+export function Rwidget_set_tooltip_beside(widget: Rid, beside: number): void;
+
 /** Returns: The tooltip text of the widget, "" when it has none. */
 export function Rwidget_get_tooltip(widget: Rid): string | null;
 

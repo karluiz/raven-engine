@@ -7112,6 +7112,14 @@ namespace Raven
         public static extern void Rwidget_set_tooltip(uint widget, [MarshalAs(Utf8.Str)] string text);
 
         /// <summary>
+        /// R_TRUE: the tooltip stands at the right of the widget (under it
+        /// when there is no room), not under the pointer: for a row of a list,
+        /// whose tooltip would cover the next one.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rwidget_set_tooltip_beside(uint widget, int beside);
+
+        /// <summary>
         /// Returns: The tooltip text of the widget, "" when it has none.
         /// </summary>
         [DllImport(Lib, EntryPoint = "Rwidget_get_tooltip", CallingConvention = CallingConvention.Cdecl)]

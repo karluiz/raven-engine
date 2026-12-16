@@ -1886,6 +1886,7 @@ void Rwidget_play_transition(Rid widget, RTransition transition, float delay_sec
 void Rwidget_set_transition_origin(Rid widget, float x, float y);
 void Rwidget_set_clipping(Rid widget, int clip);
 void Rwidget_set_tooltip(Rid widget, const char* text);
+void Rwidget_set_tooltip_beside(Rid widget, int beside);
 const char* Rwidget_get_tooltip(Rid widget);
 void Rwidget_set_cursor(Rid widget, RCursor cursor);
 void Rwidget_set_size(Rid widget, float width, float height);

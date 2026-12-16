@@ -6583,6 +6583,11 @@ foreign import ccall safe "Rwidget_set_clipping" rwidget_set_clipping :: Rid -> 
 --  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 foreign import ccall safe "Rwidget_set_tooltip" rwidget_set_tooltip :: Rid -> CString -> IO ()
 
+-- | R_TRUE: the tooltip stands at the right of the widget (under it
+-- when there is no room), not under the pointer: for a row of a list,
+-- whose tooltip would cover the next one.
+foreign import ccall safe "Rwidget_set_tooltip_beside" rwidget_set_tooltip_beside :: Rid -> CInt -> IO ()
+
 -- | Returns: The tooltip text of the widget, "" when it has none.
 foreign import ccall safe "Rwidget_get_tooltip" rwidget_get_tooltip :: Rid -> IO CString
 

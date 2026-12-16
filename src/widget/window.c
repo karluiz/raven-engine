@@ -85,6 +85,7 @@ static void rvn_window_tooltip_hide(rvn_window_t* window) {
 	}
 	window->tooltip_widget = NULL;
 	window->tooltip_anchored = R_FALSE;
+	window->tooltip_beside = R_FALSE;
 	rvn_str_set(&window->tooltip_text, NULL);
 }
 
@@ -100,7 +101,13 @@ static void rvn_window_tooltip_fire(Rid timer, void* user_data) {
 	if (!window) return;
 	window->tooltip_timer = R_INVALID_ID;
 	if (rvn_window_tooltip_text(window)) {
+		rvn_widget_t* about = window->tooltip_widget;
 		window->tooltip_visible = R_TRUE;
+		if (!window->tooltip_anchored && about->tooltip_beside) {
+			rvn_vec2_t origin = rvn_widget_origin(about);
+			window->tooltip_anchored = window->tooltip_beside = R_TRUE;
+			window->tooltip_anchor = rvn_rect(origin.x, origin.y, about->rect.w, about->rect.h);
+		}
 		memset(&window->tooltip_shown, 0, sizeof(window->tooltip_shown));
 		if (window->tooltip_anchored) {
 			/* (where it pops out from; the pointer takes over as soon as it moves) */
@@ -299,6 +306,12 @@ static void rvn_window_paint_tooltip(rvn_window_t* window, RPainter* painter) {
 		if (y + height > size.y) y = anchor.y - height - 6.0f;
 		pivot_x = anchor.x + anchor.w * 0.5f;
 		pivot_y = anchor.y + anchor.h;
+		if (window->tooltip_beside && anchor.x + anchor.w + 8.0f + width <= size.x - 4.0f) {
+			x = anchor.x + anchor.w + 8.0f;
+			y = rvn_clampf(floorf(anchor.y + (anchor.h - height) * 0.5f), 4.0f, rvn_maxf(4.0f, size.y - height - 4.0f));
+			pivot_x = anchor.x + anchor.w;
+			pivot_y = anchor.y + anchor.h * 0.5f;
+		}
 	} else {
 		x = rvn_clampf(window->tooltip_x + 12.0f, 0.0f, rvn_maxf(0.0f, size.x - width));
 		y = window->tooltip_y + 20.0f;

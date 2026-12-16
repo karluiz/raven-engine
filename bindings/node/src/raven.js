@@ -4417,6 +4417,7 @@ export const Rwidget_play_transition = _lib.Rwidget_play_transition;
 export const Rwidget_set_transition_origin = _lib.Rwidget_set_transition_origin;
 export const Rwidget_set_clipping = _lib.Rwidget_set_clipping;
 export const Rwidget_set_tooltip = _lib.Rwidget_set_tooltip;
+export const Rwidget_set_tooltip_beside = _lib.Rwidget_set_tooltip_beside;
 export const Rwidget_get_tooltip = _lib.Rwidget_get_tooltip;
 export const Rwidget_set_cursor = _lib.Rwidget_set_cursor;
 export const Rwidget_set_size = _lib.Rwidget_set_size;

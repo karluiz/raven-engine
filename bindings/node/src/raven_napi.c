@@ -362,6 +362,7 @@ static struct {
 	void (*Rwidget_set_transition_origin)(Rid, float, float);
 	void (*Rwidget_set_clipping)(Rid, int);
 	void (*Rwidget_set_tooltip)(Rid, const char*);
+	void (*Rwidget_set_tooltip_beside)(Rid, int);
 	const char* (*Rwidget_get_tooltip)(Rid);
 	void (*Rwidget_set_cursor)(Rid, RCursor);
 	void (*Rwidget_set_size)(Rid, float, float);
@@ -2197,6 +2198,7 @@ static const struct {
 	{"Rwidget_set_transition_origin", offsetof(__typeof__(rn), Rwidget_set_transition_origin)},
 	{"Rwidget_set_clipping", offsetof(__typeof__(rn), Rwidget_set_clipping)},
 	{"Rwidget_set_tooltip", offsetof(__typeof__(rn), Rwidget_set_tooltip)},
+	{"Rwidget_set_tooltip_beside", offsetof(__typeof__(rn), Rwidget_set_tooltip_beside)},
 	{"Rwidget_get_tooltip", offsetof(__typeof__(rn), Rwidget_get_tooltip)},
 	{"Rwidget_set_cursor", offsetof(__typeof__(rn), Rwidget_set_cursor)},
 	{"Rwidget_set_size", offsetof(__typeof__(rn), Rwidget_set_size)},
@@ -11675,6 +11677,20 @@ static napi_value rn_w_Rwidget_set_tooltip(napi_env env, napi_callback_info info
 	rn.Rwidget_set_tooltip((Rid)a0, a1.p);
 done:
 	free(a1.heap);
+	return result_;
+}
+
+static napi_value rn_w_Rwidget_set_tooltip_beside(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rwidget_set_tooltip_beside((Rid)a0, (int)a1);
 	return result_;
 }
 
@@ -37002,6 +37018,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rwidget_set_transition_origin", NULL, rn_w_Rwidget_set_transition_origin, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_clipping", NULL, rn_w_Rwidget_set_clipping, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_tooltip", NULL, rn_w_Rwidget_set_tooltip, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rwidget_set_tooltip_beside", NULL, rn_w_Rwidget_set_tooltip_beside, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_get_tooltip", NULL, rn_w_Rwidget_get_tooltip, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_cursor", NULL, rn_w_Rwidget_set_cursor, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rwidget_set_size", NULL, rn_w_Rwidget_set_size, NULL, NULL, NULL, napi_enumerable, NULL},

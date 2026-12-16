@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1316 of the 1829 functions of the C API are here, 32 are written by hand (the other files of this
+// 1317 of the 1830 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 481 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -1846,6 +1846,13 @@ widget_set_clipping :: proc(widget: Widget, clip: bool) {
 //  lets the mouse through, takes the hover while it has a tooltip (events it does not use still bubble).
 widget_set_tooltip :: proc(widget: Widget, text: cstring) {
 	raw.Rwidget_set_tooltip(raw.Rid(widget), text)
+}
+
+// R_TRUE: the tooltip stands at the right of the widget (under it
+// when there is no room), not under the pointer: for a row of a list,
+// whose tooltip would cover the next one.
+widget_set_tooltip_beside :: proc(widget: Widget, beside: i32) {
+	raw.Rwidget_set_tooltip_beside(raw.Rid(widget), beside)
 }
 
 // Returns: The tooltip text of the widget, "" when it has none.
