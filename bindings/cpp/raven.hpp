@@ -2345,6 +2345,11 @@ public:
 	/// Returns: R_FALSE when the window system cannot do it.
 	int set_topmost(int topmost) const { return Rwindow_set_topmost(id_, topmost); }
 
+	/// The window covers the whole screen (a presentation, a video), or
+	/// comes back to the size it had. Linux (Wayland and X11).
+	/// Returns: R_FALSE when the window system cannot do it.
+	int set_fullscreen(int fullscreen) const { return Rwindow_set_fullscreen(id_, fullscreen); }
+
 	/// Gives the window an owner (a tool window or an inspector of the
 	/// main window): it stays above its owner, has no button of its own in the
 	/// taskbar, is minimized and restored with it (where the window system

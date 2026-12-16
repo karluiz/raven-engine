@@ -1681,6 +1681,7 @@ int Rwindow_has_own_theme(Rid window);
 int Rwindow_set_opacity(Rid window, float opacity);
 float Rwindow_get_opacity(Rid window);
 int Rwindow_set_topmost(Rid window, int topmost);
+int Rwindow_set_fullscreen(Rid window, int fullscreen);
 int Rwindow_set_owner(Rid window, Rid owner);
 Rid Rwindow_get_owner(Rid window);
 int Rwindow_set_picture_in_picture(Rid window, int enabled);

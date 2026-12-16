@@ -10187,6 +10187,24 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rwindow_set_fullscreen$;
+
+    /**
+     * The window covers the whole screen (a presentation, a video), or
+     * comes back to the size it had. Linux (Wayland and X11).
+     * Returns: R_FALSE when the window system cannot do it.
+     */
+    public static int Rwindow_set_fullscreen(int window, int fullscreen) {
+        MethodHandle $h = Rwindow_set_fullscreen$;
+        if ($h == null) Rwindow_set_fullscreen$ = $h = find("Rwindow_set_fullscreen", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(window, fullscreen);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rwindow_set_owner$;
 
     /**

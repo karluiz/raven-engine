@@ -224,6 +224,12 @@ static const char g_page[] =
 	"<input id='t' oninput=\"window.raven.postMessage({typed: this.value})\">"
 	"<script>window.raven.postMessage('ready');</script></body></html>";
 
+static int on_input(Rid view, const REvent* event, void* user_data) {
+	(void)view;
+	(void)user_data;
+	return event->type == R_EVENT_MOUSE_DOWN || event->type == R_EVENT_MOUSE_UP;
+}
+
 static void test_with_browser(void) {
 	Rid window, view, box;
 	float x, y, w, h;
@@ -416,6 +422,58 @@ static void test_with_browser(void) {
 	pump_for(0.5);
 	CHECK(g_messages == 2);
 	CHECK_STR(Rweb_view_get_error(view), "");
+
+#if !defined(RAVEN_TEST_NO_IMAGE_DECODER)
+	/*
+	 * A window denser than the page counts, and a page that never rests: every
+	 * picture has the pixels of the screen (one of the size of the page,
+	 * taking turns with the right one, made the view flicker), and a click
+	 * lands where it is seen.
+	 */
+	{
+		double start;
+		int i, width = 0, height = 0, wrong = 0;
+		Rset_ui_scale(1.15f);
+		g_messages = 0;
+		Rweb_view_load_html(view, "<body style='margin:0'><div id='m' style='position:absolute;width:40px;height:40px;background:red'></div>"
+			"<script>var i = 0; (function f(){ m.style.left = (i++ % 300) + 'px'; requestAnimationFrame(f); })();"
+			"addEventListener('mousedown', function(e){ raven.postMessage(e.clientX + ',' + e.clientY); });</script>", NULL);
+		start = Rget_time();
+		while (Rget_time() - start < 15.0) {
+			Rtexture_get_size(Rweb_view_get_texture(view), &width, &height);
+			if (width == 800 && height == 600) break;
+			Rwait_frame(0.02);
+		}
+		pump_for(0.5);
+		for (i = 0; i < 60; i++) {
+			Rwait_frame(0.02);
+			Rtexture_get_size(Rweb_view_get_texture(view), &width, &height);
+			if (width != 800 || height != 600) wrong++;
+		}
+		CHECK(wrong == 0);
+		g_script_calls = 0;
+		Rweb_view_run_javascript(view, "window.innerWidth + 'x' + window.innerHeight", on_script, NULL);
+		CHECK(pump(&g_script_calls, 1, 10.0));
+		CHECK_STR(g_script_result, "\"696x522\"");
+		Rwidget_get_rect(view, &x, &y, &w, &h);
+		Rwindow_inject_mouse_move(window, x + 200.0f, y + 100.0f);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+		CHECK(pump(&g_messages, 1, 10.0));
+		{
+			int px = 0, py = 0;
+			CHECK(sscanf(g_message, "%d,%d", &px, &py) == 2 && abs(px - 200) <= 1 && abs(py - 100) <= 1);
+		}
+		/* what the application keeps, the page does not get */
+		Rweb_view_set_input_callback(view, on_input, NULL);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_TRUE);
+		Rwindow_inject_mouse_button(window, R_MOUSE_LEFT, R_FALSE);
+		pump_for(0.4);
+		CHECK(g_messages == 1);
+		Rweb_view_set_input_callback(view, NULL, NULL);
+		Rset_ui_scale(1.0f);
+	}
+#endif
 
 	/* a second view shares the browser; deleting one leaves the other working */
 	{

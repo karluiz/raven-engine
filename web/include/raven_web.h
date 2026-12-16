@@ -188,6 +188,14 @@ extern "C" {
 	 */
 	RAVEN_WEB_API void Rweb_view_set_event_callback(Rid view, RWebEventCallback callback, void* user_data);
 
+	/**
+	 * @brief Sees the events of the mouse and the keyboard before the page:
+	 * return R_TRUE to keep one (a shortcut of the application), R_FALSE to
+	 * let the page have it.
+	 */
+	typedef int (*RWebInputCallback)(Rid view, const REvent* event, void* user_data);
+	RAVEN_WEB_API void Rweb_view_set_input_callback(Rid view, RWebInputCallback callback, void* user_data);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

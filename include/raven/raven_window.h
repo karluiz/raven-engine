@@ -585,6 +585,13 @@ extern "C" {
 	RAVEN_API int Rwindow_set_topmost(Rid window, int topmost);
 
 	/**
+	 * @brief The window covers the whole screen (a presentation, a video), or
+	 * comes back to the size it had. Linux (Wayland and X11).
+	 * @return R_FALSE when the window system cannot do it.
+	 */
+	RAVEN_API int Rwindow_set_fullscreen(Rid window, int fullscreen);
+
+	/**
 	 * @brief Gives the window an owner (a tool window or an inspector of the
 	 * main window): it stays above its owner, has no button of its own in the
 	 * taskbar, is minimized and restored with it (where the window system

@@ -4907,6 +4907,17 @@ def Rwindow_set_topmost(window, topmost):
     return _lib.Rwindow_set_topmost(window, topmost)
 
 
+_lib.Rwindow_set_fullscreen.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rwindow_set_fullscreen.restype = ctypes.c_int
+
+
+def Rwindow_set_fullscreen(window, fullscreen):
+    """The window covers the whole screen (a presentation, a video), or
+    comes back to the size it had. Linux (Wayland and X11).
+    Returns: R_FALSE when the window system cannot do it."""
+    return _lib.Rwindow_set_fullscreen(window, fullscreen)
+
+
 _lib.Rwindow_set_owner.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
 _lib.Rwindow_set_owner.restype = ctypes.c_int
 

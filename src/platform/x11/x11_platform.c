@@ -829,6 +829,12 @@ static void rvn_x11_send_states(rvn_pwindow_t* window, int add, Atom first, Atom
 	XSendEvent(g_x11.display, g_x11.root, False, SubstructureRedirectMask | SubstructureNotifyMask, &event);
 }
 
+static int rvn_x11_window_set_fullscreen(rvn_pwindow_t* window, int fullscreen) {
+	rvn_x11_send_states(window, fullscreen, XInternAtom(g_x11.display, "_NET_WM_STATE_FULLSCREEN", False), None);
+	XFlush(g_x11.display);
+	return R_TRUE;
+}
+
 static int rvn_x11_has_state(rvn_pwindow_t* window, Atom state) {
 	Atom type;
 	int format, found = R_FALSE;
@@ -2287,6 +2293,7 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_set_backdrop = rvn_x11_window_set_backdrop,
 		.window_set_opacity = rvn_x11_window_set_opacity,
 		.window_set_topmost = rvn_x11_window_set_topmost,
+		.window_set_fullscreen = rvn_x11_window_set_fullscreen,
 		.window_set_owner = rvn_x11_window_set_owner,
 		.window_set_picture_in_picture = rvn_x11_window_set_picture_in_picture,
 		.window_center = rvn_x11_window_center,

@@ -2062,6 +2062,12 @@ func WindowSetTopmost(window ID, topmost int) int {
 	return int(C.Rwindow_set_topmost(C.Rid(window), C.int(topmost)))
 }
 
+// WindowSetFullscreen: The window covers the whole screen (a presentation, a video), or comes back to the
+// size it had. Linux (Wayland and X11). Returns: R_FALSE when the window system cannot do it.
+func WindowSetFullscreen(window ID, fullscreen int) int {
+	return int(C.Rwindow_set_fullscreen(C.Rid(window), C.int(fullscreen)))
+}
+
 // WindowSetOwner: Gives the window an owner (a tool window or an inspector of the main window): it stays
 // above its owner, has no button of its own in the taskbar, is minimized and restored with it (where the
 // window system does it: Windows, X11), and is destroyed with it (everywhere: Raven destroys the windows a

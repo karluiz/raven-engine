@@ -3085,6 +3085,10 @@ proc Rwindow_get_opacity*(window: Rid): cfloat {.rapi.}
 proc Rwindow_set_topmost*(window: Rid, topmost: cint): cint {.rapi.}
   ## Keeps the window above the other windows (splash screens, tools).
   ## Returns: R_FALSE when the window system cannot do it.
+proc Rwindow_set_fullscreen*(window: Rid, fullscreen: cint): cint {.rapi.}
+  ## The window covers the whole screen (a presentation, a video), or
+  ## comes back to the size it had. Linux (Wayland and X11).
+  ## Returns: R_FALSE when the window system cannot do it.
 proc Rwindow_set_owner*(window: Rid, owner: Rid): cint {.rapi.}
   ## Gives the window an owner (a tool window or an inspector of the
   ## main window): it stays above its owner, has no button of its own in the

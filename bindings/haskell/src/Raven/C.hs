@@ -5716,6 +5716,11 @@ foreign import ccall safe "Rwindow_get_opacity" rwindow_get_opacity :: Rid -> IO
 -- Returns: R_FALSE when the window system cannot do it.
 foreign import ccall safe "Rwindow_set_topmost" rwindow_set_topmost :: Rid -> CInt -> IO CInt
 
+-- | The window covers the whole screen (a presentation, a video), or
+-- comes back to the size it had. Linux (Wayland and X11).
+-- Returns: R_FALSE when the window system cannot do it.
+foreign import ccall safe "Rwindow_set_fullscreen" rwindow_set_fullscreen :: Rid -> CInt -> IO CInt
+
 -- | Gives the window an owner (a tool window or an inspector of the
 -- main window): it stays above its owner, has no button of its own in the
 -- taskbar, is minimized and restored with it (where the window system

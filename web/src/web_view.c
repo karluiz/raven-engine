@@ -46,12 +46,17 @@ typedef enum rw_kind_t {
 	/** A command that prepares the page: the view is ready once all of them are answered. */
 	RW_KIND_SETUP,
 	/** A picture of the page asked for when the screencast sent none (rw_view_want_picture). */
-	RW_KIND_CAPTURE
+	RW_KIND_CAPTURE,
+	/** The pictures were started, or the size told: refused while a page replaces another, and asked again. */
+	RW_KIND_CAST,
+	RW_KIND_SIZE
 } rw_kind_t;
 
 /* How long the view waits for a picture of the screencast before it asks the browser for one, and how many times. */
 #define RW_PICTURE_WAIT 0.3
 #define RW_PICTURE_TRIES 10
+/* Starting and loading are only told when they take longer than this: for less, it would be a flicker. */
+#define RW_LONG 0.6
 
 /** A command whose answer is awaited. */
 typedef struct rw_request_t {
@@ -122,6 +127,22 @@ typedef struct rw_view_t {
 	int picture_tries;
 	/** R_TRUE while a timer will look whether a picture came. */
 	int picture_timer;
+	/** When a picture of another size than the page was last shown, or 0 (rw_view_show_picture). */
+	double picture_soft;
+	/** The picture held: its pixels, the scale of the window it was made for, the colour of its last corner. */
+	int picture_width, picture_height;
+	float picture_scale;
+	float picture_edge[3];
+	/** The page that was asked has been reached: before, the pictures are of the empty one, and are not shown. */
+	int page_reached;
+	/** When a picture came that nobody has looked at yet, or 0. The pictures stop (cast_paused) until the view is looked at. */
+	double unseen_since;
+	int cast_paused;
+	/** Commands refused in a row (RW_KIND_CAST, RW_KIND_SIZE): after RW_PICTURE_TRIES, no more. */
+	int refused;
+	double created_at, loading_since;
+	RWebInputCallback input_callback;
+	void* input_user;
 	char error[256];
 } rw_view_t;
 
@@ -132,6 +153,21 @@ static const char g_rw_bridge[] =
 	"(function(){ if (window.raven) return;"
 	" window.raven = { postMessage: function(message) {"
 	" window.ravenPostMessage(typeof message === 'string' ? message : JSON.stringify(message)); } }; })();";
+
+/*
+ * The pointer over the page is drawn by Raven: the page says which one it
+ * wants, each time that changes.
+ */
+static const char g_rw_cursor[] =
+	"(function(){ var last = '', tell = window.ravenCursor; if (!tell) return;"
+	" addEventListener('mousemove', function(event) {"
+	" var target = event.target, cursor = 'default';"
+	" try { cursor = target && target.nodeType === 1 ? getComputedStyle(target).cursor : 'default';"
+	" cursor = cursor.split(',').pop().trim();"
+	" if (cursor === 'auto') cursor = target.isContentEditable || target.tagName === 'TEXTAREA' ||"
+	" (target.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/.test(target.type)) ? 'text' : 'default';"
+	" } catch (error) { cursor = 'default'; }"
+	" if (cursor !== last) { last = cursor; tell(cursor); } }, { capture: true, passive: true }); })();";
 
 /* ---------------------------------------------------------------------------
  *  Lists
@@ -266,19 +302,41 @@ static void rw_view_drop_html(rw_view_t* view) {
 
 static void rw_view_want_picture(rw_view_t* view);
 
-/* Tells the browser how large the page is shown. */
+/* The size of the pictures of the page, in pixels of the screen. */
+static void rw_view_pixels(const rw_view_t* view, int* width, int* height) {
+	*width = (int)floorf(view->sent_width * view->sent_scale + 0.5f);
+	*height = (int)floorf(view->sent_height * view->sent_scale + 0.5f);
+	if (*width < 1) *width = 1;
+	if (*height < 1) *height = 1;
+}
+
+/*
+ * Tells the browser how large the page is shown. The screencast gives
+ * pictures of the size of the view of the browser, whatever the density of
+ * the page: the view gets the pixels of the screen (setVisibleSize) and the
+ * page is drawn scaled up to them (scale), so a page that moves is as sharp
+ * as one that rests. The view goes last: the size of the page sets it too.
+ * (A picture that comes between the two has another size, and is not shown.)
+ */
 static void rw_view_metrics(rw_view_t* view, float width, float height, float scale) {
 	char params[200];
-	float zoom = view->zoom > 0.0f ? view->zoom : 1.0f;
-	int w = (int)floorf(width / zoom + 0.5f), h = (int)floorf(height / zoom + 0.5f);
-	if (w < 1) w = 1;
-	if (h < 1) h = 1;
+	float zoom = view->zoom > 0.0f ? view->zoom : 1.0f, density = scale * zoom;
+	int pixels_wide, pixels_high, w, h;
 	view->sent_width = width;
 	view->sent_height = height;
 	view->sent_scale = scale;
 	view->sent_zoom = zoom;
-	snprintf(params, sizeof(params), "{\"width\":%d,\"height\":%d,\"deviceScaleFactor\":%.4f,\"mobile\":false}", w, h, (double)(scale * zoom));
-	rw_view_send(view, "Emulation.setDeviceMetricsOverride", params, RW_KIND_NONE, NULL, NULL);
+	rw_view_pixels(view, &pixels_wide, &pixels_high);
+	w = (int)floorf((float)pixels_wide / density + 0.5f);
+	h = (int)floorf((float)pixels_high / density + 0.5f);
+	if (w < 1) w = 1;
+	if (h < 1) h = 1;
+	/* (a page counts whole pixels of its own: the density is what makes them cover the view to its edges) */
+	density = fmaxf((float)pixels_wide / (float)w, (float)pixels_high / (float)h);
+	snprintf(params, sizeof(params), "{\"width\":%d,\"height\":%d,\"deviceScaleFactor\":%.5f,\"scale\":%.5f,\"mobile\":false}", w, h, (double)density, (double)density);
+	rw_view_send(view, "Emulation.setDeviceMetricsOverride", params, RW_KIND_SIZE, NULL, NULL);
+	snprintf(params, sizeof(params), "{\"width\":%d,\"height\":%d}", pixels_wide, pixels_high);
+	rw_view_send(view, "Emulation.setVisibleSize", params, RW_KIND_SIZE, NULL, NULL);
 	if (view->state == RW_STATE_READY) rw_view_want_picture(view);
 }
 
@@ -286,7 +344,7 @@ static void rw_view_cast(rw_view_t* view) {
 	char params[120];
 	if (view->frames == R_WEB_FRAMES_JPEG) snprintf(params, sizeof(params), "{\"format\":\"jpeg\",\"quality\":%d,\"everyNthFrame\":1}", view->quality);
 	else snprintf(params, sizeof(params), "{\"format\":\"png\",\"everyNthFrame\":1}");
-	rw_view_send(view, "Page.startScreencast", params, RW_KIND_NONE, NULL, NULL);
+	rw_view_send(view, "Page.startScreencast", params, RW_KIND_CAST, NULL, NULL);
 }
 
 static void rw_view_ready(rw_view_t* view);
@@ -308,9 +366,16 @@ static void rw_view_attached(rw_view_t* view) {
 	rw_view_setup(view, "Page.enable", NULL);
 	rw_view_setup(view, "Runtime.enable", NULL);
 	rw_view_setup(view, "Runtime.addBinding", "{\"name\":\"ravenPostMessage\"}");
+	rw_view_setup(view, "Runtime.addBinding", "{\"name\":\"ravenCursor\"}");
 	memset(&params, 0, sizeof(params));
 	rw_text_puts(&params, "{\"source\":");
 	rw_text_json(&params, g_rw_bridge);
+	rw_text_puts(&params, "}");
+	rw_view_setup(view, "Page.addScriptToEvaluateOnNewDocument", params.data);
+	rw_text_free(&params);
+	memset(&params, 0, sizeof(params));
+	rw_text_puts(&params, "{\"source\":");
+	rw_text_json(&params, g_rw_cursor);
 	rw_text_puts(&params, "}");
 	rw_view_setup(view, "Page.addScriptToEvaluateOnNewDocument", params.data);
 	rw_text_free(&params);
@@ -383,23 +448,61 @@ static rw_view_t* rw_view_by_widget(Rid widget) {
 	return NULL;
 }
 
+static void rw_view_picture_later(rw_view_t* view);
+
+/* Somebody looks at the page (again): its pictures come. */
+static void rw_view_seen(rw_view_t* view) {
+	view->unseen_since = 0.0;
+	if (!view->cast_paused || view->state != RW_STATE_READY) return;
+	view->cast_paused = 0;
+	rw_view_cast(view);
+	rw_view_want_picture(view);
+}
+
 /* The pixels of the page become its texture. */
 static void rw_view_show_picture(rw_view_t* view, const uint8_t* pixels, int width, int height) {
-	int expected_width = (int)floorf(view->sent_width * view->sent_scale + 0.5f);
-	int expected_height = (int)floorf(view->sent_height * view->sent_scale + 0.5f);
-	if (view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture)) Rtexture_update(view->texture, pixels, width, height);
+	int expected_width, expected_height, fits;
+	int has_picture = view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture);
+	double now = Rget_time();
+	const uint8_t* corner = pixels + ((size_t)width * (size_t)height - 1) * 4;
+	rw_view_pixels(view, &expected_width, &expected_height);
+	fits = view->sent_width <= 0.0f || (abs(width - expected_width) <= 1 && abs(height - expected_height) <= 1);
+	if (getenv("RAVEN_WEB_TRACE")) fprintf(stderr, "[raven_web] %.3f picture %dx%d, asked %dx%d\n", now, width, height, expected_width, expected_height);
+	/* (the empty page the view was created with would be a white flash) */
+	if (!view->page_reached) return;
+	/* one made for the size before, that arrives late: the right one is on its way */
+	if (!fits && has_picture && now - view->picture_wanted < 2.0 * RW_PICTURE_WAIT) return;
+
+	if (has_picture) Rtexture_update(view->texture, pixels, width, height);
 	else view->texture = Rtexture_create_from_pixels(pixels, width, height);
+	view->picture_width = width;
+	view->picture_height = height;
+	view->picture_scale = view->sent_scale;
+	view->picture_edge[0] = (float)corner[0] / 255.0f;
+	view->picture_edge[1] = (float)corner[1] / 255.0f;
+	view->picture_edge[2] = (float)corner[2] / 255.0f;
 	Rwidget_invalidate(view->widget);
+	/* a page that moves where nobody looks (another page of the application, a hidden window) is left alone */
+	if (view->unseen_since <= 0.0) {
+		view->unseen_since = now;
+	} else if (!view->cast_paused && now - view->unseen_since > 0.5) {
+		view->cast_paused = 1;
+		rw_view_send(view, "Page.stopScreencast", NULL, RW_KIND_NONE, NULL, NULL);
+	}
 	/*
-	 * A picture drawn at another size than the one asked (one made before
-	 * the size was set, that arrives late): shown until the right one comes,
-	 * which is asked for.
+	 * A browser that keeps sending another size: its pictures are shown as
+	 * they come, and only when the page rests is one of the right size asked.
+	 * Asked while it moves, the two would take turns on the screen.
 	 */
-	if (view->sent_width > 0.0f && (abs(width - expected_width) > 1 || abs(height - expected_height) > 1)) {
-		if (view->state == RW_STATE_READY && view->picture_time >= view->picture_wanted) rw_view_want_picture(view);
+	if (!fits) {
+		view->picture_soft = now;
+		view->picture_wanted = now;
+		view->picture_tries = 0;
+		rw_view_picture_later(view);
 		return;
 	}
-	view->picture_time = Rget_time();
+	view->picture_soft = 0.0;
+	view->picture_time = now;
 	view->picture_tries = 0;
 }
 
@@ -418,7 +521,12 @@ static void rw_view_picture_timer(Rid timer, void* user_data) {
 	view->picture_timer = 0;
 	/* (a picture came since it was wanted: nothing to do) */
 	if (view->state == RW_STATE_FAILED || view->picture_time >= view->picture_wanted) return;
-	if (view->picture_tries >= RW_PICTURE_TRIES) return;
+	if (view->picture_tries >= RW_PICTURE_TRIES || view->cast_paused) return;
+	if (view->picture_soft > 0.0 && Rget_time() - view->picture_soft < 0.9 * RW_PICTURE_WAIT) {
+		/* (the page still moves) */
+		rw_view_picture_later(view);
+		return;
+	}
 	/* not ready yet, or a picture already asked: looked at again later */
 	if (view->state == RW_STATE_READY && !view->capturing) {
 		view->capturing = 1;
@@ -436,8 +544,20 @@ static void rw_view_want_picture(rw_view_t* view) {
 	rw_view_picture_later(view);
 }
 
+static void rw_view_repaint(Rid timer, void* user_data) {
+	Rid widget = (Rid)(uintptr_t)user_data;
+	(void)timer;
+	if (rw_view_by_widget(widget) && Rwidget_is_valid(widget)) Rwidget_invalidate(widget);
+}
+
+/* What takes long is said, what does not is not: drawn again when it has taken long. */
+static void rw_view_repaint_later(rw_view_t* view) {
+	Rtimer_create(RW_LONG + 0.05, R_FALSE, rw_view_repaint, (void*)(uintptr_t)view->widget);
+}
+
 static void rw_view_navigated(rw_view_t* view, const char* url) {
 	Rid widget = view->widget;
+	if (url && strcmp(url, "about:blank") != 0) view->page_reached = 1;
 	if (!url || (view->url && strcmp(view->url, url) == 0)) return;
 	rw_view_set(&view->url, url);
 	rw_view_send(view, "Page.getNavigationHistory", NULL, RW_KIND_HISTORY, NULL, NULL);
@@ -494,6 +614,17 @@ static void rw_answer(rw_view_t* view, rw_request_t* request, const rw_json_t* m
 			}
 			break;
 		}
+		case RW_KIND_CAST:
+		case RW_KIND_SIZE:
+			if (!error) {
+				view->refused = 0;
+			} else if (++view->refused <= RW_PICTURE_TRIES) {
+				/* (the next paint asks again: rw_view_seen, rw_view_paint) */
+				if (request->kind == RW_KIND_CAST) view->cast_paused = 1;
+				else view->sent_zoom = 0.0f;
+				Rtimer_create(0.1, R_FALSE, rw_view_repaint, (void*)(uintptr_t)view->widget);
+			}
+			break;
 		case RW_KIND_SETUP:
 			/* (a command the browser refused only leaves the page without that: it is shown all the same) */
 			if (view->state == RW_STATE_SETTING_UP && --view->setup_left <= 0) rw_view_ready(view);
@@ -551,11 +682,31 @@ static void rw_answer(rw_view_t* view, rw_request_t* request, const rw_json_t* m
 	}
 }
 
+/* The pointer a page asks for, by its name in CSS. */
+static RCursor rw_cursor(const char* name) {
+	static const struct { const char* name; RCursor cursor; } cursors[] = {
+		{ "pointer", R_CURSOR_HAND }, { "text", R_CURSOR_IBEAM }, { "vertical-text", R_CURSOR_IBEAM }, { "crosshair", R_CURSOR_CROSSHAIR },
+		{ "move", R_CURSOR_MOVE }, { "grab", R_CURSOR_HAND }, { "grabbing", R_CURSOR_MOVE }, { "all-scroll", R_CURSOR_MOVE },
+		{ "ew-resize", R_CURSOR_RESIZE_H }, { "e-resize", R_CURSOR_RESIZE_H }, { "w-resize", R_CURSOR_RESIZE_H }, { "col-resize", R_CURSOR_RESIZE_H },
+		{ "ns-resize", R_CURSOR_RESIZE_V }, { "n-resize", R_CURSOR_RESIZE_V }, { "s-resize", R_CURSOR_RESIZE_V }, { "row-resize", R_CURSOR_RESIZE_V },
+		{ "nwse-resize", R_CURSOR_RESIZE_NWSE }, { "nw-resize", R_CURSOR_RESIZE_NWSE }, { "se-resize", R_CURSOR_RESIZE_NWSE },
+		{ "nesw-resize", R_CURSOR_RESIZE_NESW }, { "ne-resize", R_CURSOR_RESIZE_NESW }, { "sw-resize", R_CURSOR_RESIZE_NESW },
+		{ "not-allowed", R_CURSOR_NOT_ALLOWED }, { "no-drop", R_CURSOR_NOT_ALLOWED }, { "none", R_CURSOR_NONE }
+	};
+	size_t i;
+	for (i = 0; i < sizeof(cursors) / sizeof(cursors[0]); i++) {
+		if (strcmp(cursors[i].name, name) == 0) return cursors[i].cursor;
+	}
+	return R_CURSOR_ARROW;
+}
+
 static void rw_event(rw_view_t* view, const char* method, const rw_json_t* params) {
 	if (strcmp(method, "Page.frameStartedLoading") == 0) {
 		if (view->html_write && view->target && strcmp(rw_json_string(params, "frameId", ""), view->target) == 0) view->html_started = 1;
 		if (view->target && strcmp(rw_json_string(params, "frameId", ""), view->target) == 0 && !view->loading) {
 			view->loading = 1;
+			view->loading_since = Rget_time();
+			rw_view_repaint_later(view);
 			rw_view_notify(view, R_WEB_EVENT_LOADING);
 		}
 	} else if (strcmp(method, "Page.frameStoppedLoading") == 0) {
@@ -591,7 +742,9 @@ static void rw_event(rw_view_t* view, const char* method, const rw_json_t* param
 		const char* url = rw_json_string(params, "url", NULL);
 		if (url && url[0]) Rweb_view_load_url(view->widget, url);
 	} else if (strcmp(method, "Runtime.bindingCalled") == 0) {
-		if (strcmp(rw_json_string(params, "name", ""), "ravenPostMessage") == 0 && view->message_callback) {
+		if (strcmp(rw_json_string(params, "name", ""), "ravenCursor") == 0) {
+			Rwidget_set_cursor(view->widget, rw_cursor(rw_json_string(params, "payload", "")));
+		} else if (strcmp(rw_json_string(params, "name", ""), "ravenPostMessage") == 0 && view->message_callback) {
 			view->message_callback(view->widget, rw_json_string(params, "payload", ""), view->message_user);
 		}
 	} else if (strcmp(method, "Inspector.targetCrashed") == 0) {
@@ -695,8 +848,10 @@ static void rw_view_paint(Rid widget, RPainter* painter, float width, float heig
 	rw_view_t* view = (rw_view_t*)user_data;
 	float scale = Rwindow_get_scale(Rwidget_get_window(widget));
 	float r, g, b, a;
+	double now = Rget_time();
 	if (scale <= 0.0f) scale = 1.0f;
 
+	rw_view_seen(view);
 	/* the page follows the size of the widget */
 	if (width >= 1.0f && height >= 1.0f && view->state != RW_STATE_FAILED &&
 		(fabsf(width - view->sent_width) > 0.5f || fabsf(height - view->sent_height) > 0.5f || scale != view->sent_scale || view->zoom != view->sent_zoom)) {
@@ -713,12 +868,25 @@ static void rw_view_paint(Rid widget, RPainter* painter, float width, float heig
 
 	Rdraw_push_clip_rect(painter, 0.0f, 0.0f, width, height);
 	if (view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture)) {
-		Rdraw_image(painter, view->texture, 0.0f, 0.0f, width, height, 1.0f, 1.0f, 1.0f, 1.0f);
+		/*
+		 * While the view changes size, the picture of the size before keeps its
+		 * own and the rest takes its colour: stretched, the page would wobble.
+		 */
+		float shown_width = width, shown_height = height;
+		int pixels_wide, pixels_high;
+		rw_view_pixels(view, &pixels_wide, &pixels_high);
+		if (view->picture_soft <= 0.0 && view->picture_scale > 0.0f &&
+			(abs(view->picture_width - pixels_wide) > 1 || abs(view->picture_height - pixels_high) > 1)) {
+			shown_width = (float)view->picture_width / view->picture_scale;
+			shown_height = (float)view->picture_height / view->picture_scale;
+			Rdraw_rect(painter, 0.0f, 0.0f, width, height, 0.0f, view->picture_edge[0], view->picture_edge[1], view->picture_edge[2], 1.0f);
+		}
+		Rdraw_image(painter, view->texture, 0.0f, 0.0f, shown_width, shown_height, 1.0f, 1.0f, 1.0f, 1.0f);
 	} else {
 		Rwidget_get_color(widget, R_COLOR_INPUT, &r, &g, &b, &a);
 		Rdraw_rect(painter, 0.0f, 0.0f, width, height, 0.0f, r, g, b, a);
 	}
-	if (view->state == RW_STATE_FAILED || view->texture == R_INVALID_ID) {
+	if (view->state == RW_STATE_FAILED || (view->texture == R_INVALID_ID && now - view->created_at > RW_LONG)) {
 		/* what is going on, where the page would be */
 		const char* text = view->state == RW_STATE_FAILED ? view->error : "Starting the browser...";
 		float text_width = 0.0f, text_height = 0.0f;
@@ -732,7 +900,7 @@ static void rw_view_paint(Rid widget, RPainter* painter, float width, float heig
 		}
 		Rdraw_text(painter, R_INVALID_ID, 0.0f, floorf((width - text_width) * 0.5f), floorf((height - text_height) * 0.5f), text, r, g, b, a * 0.75f);
 	}
-	if (view->loading) {
+	if (view->loading && now - view->loading_since > RW_LONG) {
 		/* a page is on its way */
 		Rwidget_get_color(widget, R_COLOR_ACCENT, &r, &g, &b, &a);
 		Rdraw_rect(painter, 0.0f, 0.0f, width, 2.0f, 0.0f, r, g, b, a);
@@ -747,10 +915,11 @@ static int rw_modifiers(Ruint modifiers) {
 
 static void rw_view_mouse(rw_view_t* view, const char* type, const REvent* event, const char* button, int clicks, float delta_x, float delta_y) {
 	char params[320];
-	float zoom = view->zoom > 0.0f ? view->zoom : 1.0f;
+	/* (the browser takes the place in its view, which has the pixels of the screen: rw_view_metrics) */
+	float scale = view->sent_scale > 0.0f ? view->sent_scale : 1.0f;
 	snprintf(params, sizeof(params),
 		"{\"type\":\"%s\",\"x\":%.2f,\"y\":%.2f,\"modifiers\":%d,\"button\":\"%s\",\"buttons\":%d,\"clickCount\":%d,\"deltaX\":%.2f,\"deltaY\":%.2f}",
-		type, (double)(event->local_x / zoom), (double)(event->local_y / zoom), rw_modifiers(event->modifiers), button, view->buttons, clicks,
+		type, (double)(event->local_x * scale), (double)(event->local_y * scale), rw_modifiers(event->modifiers), button, view->buttons, clicks,
 		(double)delta_x, (double)delta_y);
 	rw_view_send(view, "Input.dispatchMouseEvent", params, RW_KIND_NONE, NULL, NULL);
 }
@@ -927,6 +1096,8 @@ static int rw_view_event(Rid widget, const REvent* event, void* user_data) {
 	const char* button;
 	int mask = 0;
 	if (view->state == RW_STATE_FAILED) return R_FALSE;
+	/* the application first: what it takes, the page does not get */
+	if (view->input_callback && view->input_callback(widget, event, view->input_user)) return R_TRUE;
 	switch (event->type) {
 		case R_EVENT_MOUSE_MOVE:
 			rw_view_mouse(view, "mouseMoved", event, (view->buttons & 1) ? "left" : "none", 0, 0.0f, 0.0f);
@@ -1024,6 +1195,7 @@ Rid Rweb_view_create(void) {
 	view->frames = R_WEB_FRAMES_PNG;
 	view->quality = 85;
 	view->back_entry = view->forward_entry = -1;
+	view->created_at = Rget_time();
 	view->url = rw_strdup("");
 	view->title = rw_strdup("");
 	view->next = g_rw_views;
@@ -1033,6 +1205,7 @@ Rid Rweb_view_create(void) {
 	Rwidget_set_event_callback(widget, rw_view_event, view);
 	Rwidget_set_destroy_callback(widget, rw_view_destroyed, view);
 	Rwidget_set_focusable(widget, R_TRUE);
+	rw_view_repaint_later(view);
 	rw_view_open(view);
 	return widget;
 }
@@ -1079,10 +1252,12 @@ void Rweb_view_load_html(Rid widget, const char* html, const char* base_url) {
 	   Page.addScriptToEvaluateOnNewDocument for an about:blank that replaces about:blank,
 	   so the page written below would find no window.raven (issue #10). */
 	rw_text_puts(&script, g_rw_bridge);
+	rw_text_puts(&script, g_rw_cursor);
 	rw_text_puts(&script, "(function(html){ document.open(); document.write(html); document.close(); })(");
 	rw_text_json(&script, page.data ? page.data : "");
 	rw_text_puts(&script, ")");
 	rw_view_drop_html(view);
+	view->page_reached = 1;
 	if (!view->has_page) {
 		/* the view still holds the empty page it was created with: the text is written into it */
 		view->has_page = 1;
@@ -1169,6 +1344,8 @@ const char* Rweb_view_get_error(Rid widget) {
 
 Rid Rweb_view_get_texture(Rid widget) {
 	rw_view_t* view = rw_view_checked(widget, "Rweb_view_get_texture");
+	/* (drawn by the application: looked at all the same) */
+	if (view) rw_view_seen(view);
 	return view && view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture) ? view->texture : R_INVALID_ID;
 }
 
@@ -1196,7 +1373,7 @@ void Rweb_view_set_frames(Rid widget, RWebFrames format, int quality) {
 	if (view->frames == format && view->quality == quality) return;
 	view->frames = format == R_WEB_FRAMES_JPEG ? R_WEB_FRAMES_JPEG : R_WEB_FRAMES_PNG;
 	view->quality = quality;
-	if (view->state == RW_STATE_READY) {
+	if (view->state == RW_STATE_READY && !view->cast_paused) {
 		rw_view_send(view, "Page.stopScreencast", NULL, RW_KIND_NONE, NULL, NULL);
 		rw_view_cast(view);
 	}
@@ -1213,6 +1390,13 @@ void Rweb_view_set_message_callback(Rid widget, RWebMessageCallback callback, vo
 	if (!view) return;
 	view->message_callback = callback;
 	view->message_user = user_data;
+}
+
+void Rweb_view_set_input_callback(Rid widget, RWebInputCallback callback, void* user_data) {
+	rw_view_t* view = rw_view_checked(widget, "Rweb_view_set_input_callback");
+	if (!view) return;
+	view->input_callback = callback;
+	view->input_user = user_data;
 }
 
 void Rweb_view_set_event_callback(Rid widget, RWebEventCallback callback, void* user_data) {

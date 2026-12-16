@@ -3038,6 +3038,12 @@ int Rwindow_set_opacity(Rid id, float opacity) {
 	return R_TRUE;
 }
 
+int Rwindow_set_fullscreen(Rid id, int fullscreen) {
+	RVN_WINDOW(window, id, R_FALSE);
+	if (!g_rvn.platform->window_set_fullscreen) return R_FALSE;
+	return g_rvn.platform->window_set_fullscreen(window->platform, fullscreen ? R_TRUE : R_FALSE);
+}
+
 int Rwindow_set_topmost(Rid id, int topmost) {
 	RVN_WINDOW(window, id, R_FALSE);
 	if (!g_rvn.platform->window_set_topmost) return R_FALSE;

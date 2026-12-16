@@ -281,6 +281,7 @@ const _symbols = {
 	Rwindow_set_opacity: { args: ["u32", "f32"], returns: "i32" },
 	Rwindow_get_opacity: { args: ["u32"], returns: "f32" },
 	Rwindow_set_topmost: { args: ["u32", "i32"], returns: "i32" },
+	Rwindow_set_fullscreen: { args: ["u32", "i32"], returns: "i32" },
 	Rwindow_set_owner: { args: ["u32", "u32"], returns: "i32" },
 	Rwindow_get_owner: { args: ["u32"], returns: "u32" },
 	Rwindow_set_picture_in_picture: { args: ["u32", "i32"], returns: "i32" },
@@ -10531,6 +10532,15 @@ export function Rwindow_get_opacity(window: Rid): number {
  */
 export function Rwindow_set_topmost(window: Rid, topmost: number): number {
 	return _lib.Rwindow_set_topmost(window, topmost);
+}
+
+/**
+ * The window covers the whole screen (a presentation, a video), or
+ * comes back to the size it had. Linux (Wayland and X11).
+ * Returns: R_FALSE when the window system cannot do it.
+ */
+export function Rwindow_set_fullscreen(window: Rid, fullscreen: number): number {
+	return _lib.Rwindow_set_fullscreen(window, fullscreen);
 }
 
 /**

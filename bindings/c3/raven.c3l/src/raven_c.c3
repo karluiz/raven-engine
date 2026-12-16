@@ -3780,6 +3780,13 @@ extern fn float r_window_get_opacity(Rid window) @cname("Rwindow_get_opacity");
 extern fn CInt r_window_set_topmost(Rid window, CInt topmost) @cname("Rwindow_set_topmost");
 
 <*
+ The window covers the whole screen (a presentation, a video), or
+ comes back to the size it had. Linux (Wayland and X11).
+ Returns R_FALSE when the window system cannot do it.
+*>
+extern fn CInt r_window_set_fullscreen(Rid window, CInt fullscreen) @cname("Rwindow_set_fullscreen");
+
+<*
  Gives the window an owner (a tool window or an inspector of the
  main window): it stays above its owner, has no button of its own in the
  taskbar, is minimized and restored with it (where the window system

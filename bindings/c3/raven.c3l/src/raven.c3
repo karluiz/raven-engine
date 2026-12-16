@@ -8229,6 +8229,13 @@ fn float Window.get_opacity(self) @inline => c::r_window_get_opacity((c::Rid)sel
 fn bool Window.set_topmost(self, bool topmost) @inline => c::r_window_set_topmost((c::Rid)self, (CInt)topmost) != 0;
 
 <*
+ The window covers the whole screen (a presentation, a video), or
+ comes back to the size it had. Linux (Wayland and X11).
+ Returns R_FALSE when the window system cannot do it.
+*>
+fn bool Window.set_fullscreen(self, CInt fullscreen) @inline => c::r_window_set_fullscreen((c::Rid)self, fullscreen) != 0;
+
+<*
  Gives the window an owner (a tool window or an inspector of the
  main window): it stays above its owner, has no button of its own in the
  taskbar, is minimized and restored with it (where the window system

@@ -203,6 +203,7 @@ typedef struct rl_table {
 	int (*Rwindow_set_opacity)(Rid, float);
 	float (*Rwindow_get_opacity)(Rid);
 	int (*Rwindow_set_topmost)(Rid, int);
+	int (*Rwindow_set_fullscreen)(Rid, int);
 	int (*Rwindow_set_owner)(Rid, Rid);
 	Rid (*Rwindow_get_owner)(Rid);
 	int (*Rwindow_set_picture_in_picture)(Rid, int);
@@ -2050,6 +2051,7 @@ static const struct {
 	{"Rwindow_set_opacity", offsetof(rl_table, Rwindow_set_opacity)},
 	{"Rwindow_get_opacity", offsetof(rl_table, Rwindow_get_opacity)},
 	{"Rwindow_set_topmost", offsetof(rl_table, Rwindow_set_topmost)},
+	{"Rwindow_set_fullscreen", offsetof(rl_table, Rwindow_set_fullscreen)},
 	{"Rwindow_set_owner", offsetof(rl_table, Rwindow_set_owner)},
 	{"Rwindow_get_owner", offsetof(rl_table, Rwindow_get_owner)},
 	{"Rwindow_set_picture_in_picture", offsetof(rl_table, Rwindow_set_picture_in_picture)},
@@ -11593,6 +11595,22 @@ static int rl_w_Rwindow_set_topmost(lua_State* L) {
 	a1 = rl_int(L, 2, NULL);
 	{
 		int value_ = RL(Rwindow_set_topmost)((Rid)a0, (int)a1);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rwindow_set_fullscreen(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	{
+		int value_ = RL(Rwindow_set_fullscreen)((Rid)a0, (int)a1);
 		lua_pushinteger(L, (lua_Integer)value_);
 		results_++;
 	}
@@ -37866,6 +37884,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rwindow_set_opacity", rl_w_Rwindow_set_opacity},
 	{"Rwindow_get_opacity", rl_w_Rwindow_get_opacity},
 	{"Rwindow_set_topmost", rl_w_Rwindow_set_topmost},
+	{"Rwindow_set_fullscreen", rl_w_Rwindow_set_fullscreen},
 	{"Rwindow_set_owner", rl_w_Rwindow_set_owner},
 	{"Rwindow_get_owner", rl_w_Rwindow_get_owner},
 	{"Rwindow_set_picture_in_picture", rl_w_Rwindow_set_picture_in_picture},

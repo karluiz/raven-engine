@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1321 of the 1839 functions of the C API are here, 32 are written by hand (the other files of this
+// 1322 of the 1840 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 486 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -713,6 +713,13 @@ window_get_opacity :: proc(window: Window) -> f32 {
 // Returns: R_FALSE when the window system cannot do it.
 window_set_topmost :: proc(window: Window, topmost: bool) -> bool {
 	return raw.Rwindow_set_topmost(raw.Rid(window), (1 if topmost else 0)) != 0
+}
+
+// The window covers the whole screen (a presentation, a video), or
+// comes back to the size it had. Linux (Wayland and X11).
+// Returns: R_FALSE when the window system cannot do it.
+window_set_fullscreen :: proc(window: Window, fullscreen: i32) -> bool {
+	return raw.Rwindow_set_fullscreen(raw.Rid(window), fullscreen) != 0
 }
 
 // Picture in picture: the window becomes a small floating window

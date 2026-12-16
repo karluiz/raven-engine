@@ -407,6 +407,8 @@ typedef struct rvn_platform_t {
 	/** Optional (may be NULL). Opacity of the whole window, 0..1. Returns R_FALSE when it cannot. */
 	int   (*window_set_opacity)(rvn_pwindow_t* window, float opacity);
 	int   (*window_set_topmost)(rvn_pwindow_t* window, int topmost);
+	/** Optional (may be NULL). The window covers the whole screen, or comes back. Returns R_FALSE when it cannot. */
+	int   (*window_set_fullscreen)(rvn_pwindow_t* window, int fullscreen);
 	/**
 	 * Optional (may be NULL). `owner` (NULL: none) owns the window: the window
 	 * stays above it, out of the taskbar, and is minimized and restored with it

@@ -49,6 +49,7 @@ What follows from that:
 | the engine | the real one, up to date, with nothing to build or ship: the library is about 3 000 lines of C, 70 KB once built |
 | a browser must be installed | `Rweb_is_available()` tells. Without one a view shows a message instead of a page, and everything stays safe to call |
 | pages are pictures | they arrive a frame or two after what they show; smooth for documents and tools, not for a game. `Rweb_view_set_frames(view, R_WEB_FRAMES_JPEG, 80)` makes them lighter for pages that move a lot (PNG, the default, keeps text sharp) |
+| pictures stop when nobody looks | a view that is not painted (another tab, a hidden window) stops receiving them, and starts again when it is; `Rweb_view_get_texture` counts as looking |
 | one browser for all the views | it starts with the first view (a fraction of a second) and stops when the last one is deleted |
 | its own profile | a temporary folder, deleted when the browser stops: no cookies or history of the user, and nothing kept. `Rweb_set_profile_folder` gives it a lasting one |
 | not available | the cursor does not change over links; file choosers, downloads, printing, video capture devices and other things that need a window of the browser; `alert` / `confirm` / `prompt` are accepted at once so that the page goes on; a link that asks for a new window opens in the view |
@@ -112,6 +113,9 @@ Rweb_view_run_javascript(view, "fetch('/api').then(r => r.json())", on_result, N
 static void on_message(Rid view, const char* message, void* user) { ... }
 Rweb_view_set_message_callback(view, on_message, NULL);
 ```
+
+`Rweb_view_set_input_callback` sees the mouse and the keyboard before the page:
+return `R_TRUE` to keep an event (a shortcut of the application).
 
 ```js
 window.raven.postMessage("saved");            // a string arrives as it is

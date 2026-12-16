@@ -219,6 +219,8 @@ static struct {
 	void (*frame_set_minimized)(struct libdecor_frame* frame);
 	void (*frame_set_maximized)(struct libdecor_frame* frame);
 	void (*frame_unset_maximized)(struct libdecor_frame* frame);
+	void (*frame_set_fullscreen)(struct libdecor_frame* frame, struct wl_output* output);
+	void (*frame_unset_fullscreen)(struct libdecor_frame* frame);
 	void (*frame_map)(struct libdecor_frame* frame);
 	void (*frame_commit)(struct libdecor_frame* frame, struct libdecor_state* state, struct libdecor_configuration* configuration);
 	void (*frame_set_min_content_size)(struct libdecor_frame* frame, int width, int height);
@@ -345,6 +347,8 @@ static int rvn_wl_load_decor(void) {
 	RVN_LOAD(frame_set_minimized, "libdecor_frame_set_minimized");
 	RVN_LOAD(frame_set_maximized, "libdecor_frame_set_maximized");
 	RVN_LOAD(frame_unset_maximized, "libdecor_frame_unset_maximized");
+	RVN_LOAD(frame_set_fullscreen, "libdecor_frame_set_fullscreen");
+	RVN_LOAD(frame_unset_fullscreen, "libdecor_frame_unset_fullscreen");
 	RVN_LOAD(frame_map, "libdecor_frame_map");
 	RVN_LOAD(frame_commit, "libdecor_frame_commit");
 	RVN_LOAD(frame_set_min_content_size, "libdecor_frame_set_min_content_size");
@@ -452,6 +456,9 @@ struct rvn_pwindow_t {
 	int blur;
 	/* from the last xdg_toplevel.configure, applied on xdg_surface.configure */
 	int pending_width, pending_height, pending_maximized;
+	/** The size to come back to when the window stops covering the screen and the compositor leaves it to us; 0: none. */
+	int before_full_width, before_full_height;
+	int leaving_full;
 };
 
 static struct {
@@ -844,7 +851,11 @@ static void rvn_wl_apply_configure(rvn_pwindow_t* window, int width, int height,
 	if (width > 0 && height > 0) {
 		window->width = width;
 		window->height = height;
+	} else if (window->leaving_full && window->before_full_width > 0) {
+		window->width = window->before_full_width;
+		window->height = window->before_full_height;
 	}
+	if (window->leaving_full) window->leaving_full = window->before_full_width = window->before_full_height = 0;
 	window->maximized = maximized;
 	window->configured = R_TRUE;
 	rvn_wl_resized(window, R_FALSE);
@@ -874,7 +885,8 @@ static void rvn_wl_toplevel_configure(void* data, struct xdg_toplevel* toplevel,
 	window->pending_height = height;
 	window->pending_maximized = R_FALSE;
 	for (i = 0; i < count; i++) {
-		if (state[i] == XDG_TOPLEVEL_STATE_MAXIMIZED) window->pending_maximized = R_TRUE;
+		/* (one that covers the screen has no edges to pull nor corners to round either) */
+		if (state[i] == XDG_TOPLEVEL_STATE_MAXIMIZED || state[i] == XDG_TOPLEVEL_STATE_FULLSCREEN) window->pending_maximized = R_TRUE;
 	}
 }
 
@@ -3146,6 +3158,26 @@ static int rvn_wl_window_set_backdrop(rvn_pwindow_t* window, int backdrop, int d
 	return backdrop == (int)R_BACKDROP_NONE ? (int)R_BACKDROP_NONE : (int)R_BACKDROP_TRANSPARENT;
 }
 
+static int rvn_wl_window_set_fullscreen(rvn_pwindow_t* window, int fullscreen) {
+	struct xdg_toplevel* toplevel = window->frame ? NULL : window->toplevel;
+	if (window->frame) {
+		if (fullscreen) g_decor.frame_set_fullscreen(window->frame, NULL);
+		else g_decor.frame_unset_fullscreen(window->frame);
+	} else if (toplevel) {
+		if (fullscreen) xdg_toplevel_set_fullscreen(toplevel, NULL);
+		else xdg_toplevel_unset_fullscreen(toplevel);
+	} else {
+		return R_FALSE;
+	}
+	if (!fullscreen) {
+		window->leaving_full = R_TRUE;
+	} else if (window->before_full_width <= 0) {
+		window->before_full_width = window->width;
+		window->before_full_height = window->height;
+	}
+	return R_TRUE;
+}
+
 static int rvn_wl_window_set_topmost(rvn_pwindow_t* window, int topmost) {
 	/* not something a Wayland client may ask */
 	RVN_UNUSED(window); RVN_UNUSED(topmost);
@@ -3448,6 +3480,7 @@ const rvn_platform_t* rvn_platform_wayland(void) {
 		.window_set_backdrop = rvn_wl_window_set_backdrop,
 		.window_set_opacity = NULL,
 		.window_set_topmost = rvn_wl_window_set_topmost,
+		.window_set_fullscreen = rvn_wl_window_set_fullscreen,
 		.window_center = rvn_wl_window_center,
 		.window_set_icon = rvn_wl_window_set_icon,
 		.window_set_cursor = rvn_wl_window_set_cursor,
