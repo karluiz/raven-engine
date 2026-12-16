@@ -1604,6 +1604,7 @@ const _symbols = {
 	Rnode_graph_set_link_flow: { args: ["u32", "i32", "i32"], returns: "void" },
 	Rnode_graph_set_link_color: { args: ["u32", "i32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rnode_graph_set_starfield: { args: ["u32", "i32"], returns: "void" },
+	Rnode_graph_set_journey: { args: ["u32", "f32", "f32"], returns: "void" },
 	Rblock_editor_create: { args: [], returns: "u32" },
 	Rblock_editor_add_kind: { args: ["u32", "ptr", "ptr", "i32", "ptr"], returns: "i32" },
 	Rblock_editor_set_category_color: { args: ["u32", "ptr", "f32", "f32", "f32"], returns: "void" },
@@ -18225,6 +18226,19 @@ export function Rnode_graph_set_link_color(graph: Rid, link: number, r: number, 
 /** R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it). */
 export function Rnode_graph_set_starfield(graph: Rid, starfield: number): void {
 	_lib.Rnode_graph_set_starfield(graph, starfield);
+}
+
+/**
+ * Life for a route of waypoints, on a clock of the application's: `time` seconds
+ * since the route came on screen. It draws itself leg by leg from where it starts, and then
+ * a light travels it every few seconds, each waypoint answering as it is reached; `light`
+ * (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+ * rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+ * the window drawing for it: give the time each frame, and stop to hold it as it is.
+ * A negative time, the default, is a still graph.
+ */
+export function Rnode_graph_set_journey(graph: Rid, time: number, light: number): void {
+	_lib.Rnode_graph_set_journey(graph, time, light);
 }
 
 export function Rblock_editor_create(): Rid {

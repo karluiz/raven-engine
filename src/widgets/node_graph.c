@@ -143,6 +143,8 @@ typedef struct rvn_ng_node_t {
 	Rid icon;
 	/** RNodeForm, and for a waypoint its ring (RNodeRing) and whether it is filled. */
 	int form, ring, ring_filled;
+	/** How many legs lead here from where the route starts (Rnode_graph_set_journey). */
+	int depth;
 	/** R_FALSE: the icon is the application's (Rnode_graph_set_node_icon), not deleted with the node. */
 	int icon_owned;
 } rvn_ng_node_t;
@@ -290,6 +292,9 @@ typedef struct rvn_node_graph_t {
 	void* pin_clicked_user;
 	/** Clock of the breathing ring of the active nodes. */
 	float active_time;
+	/** Rnode_graph_set_journey: its clock (negative: still), the light of its traveller, the legs of the longest way. */
+	float journey, journey_light;
+	int journey_legs;
 } rvn_node_graph_t;
 
 static const uint32_t g_ng_palette[] = {
@@ -1050,6 +1055,7 @@ static void rvn_node_graph_init(rvn_widget_t* widget) {
 	rvn_node_graph_t* graph = (rvn_node_graph_t*)widget;
 	graph->zoom = 1.0f;
 	graph->draw_zoom = 1.0f;
+	graph->journey = -1.0f;
 	graph->pinned = R_TRUE;
 	graph->next_id = 1;
 	graph->geometry_dirty = R_TRUE;
@@ -1651,7 +1657,47 @@ static void rvn_ng_paint_arc(RPainter* painter, float cx, float cy, float r, flo
 	}
 }
 
-/*
+/* The journey (Rnode_graph_set_journey): the route draws itself leg by leg, then a light travels it now and again. */
+#define RVN_NG_JOURNEY_DRAW 0.34f /* seconds to draw a leg */
+#define RVN_NG_JOURNEY_LEG  0.95f /* seconds the light takes along one */
+#define RVN_NG_JOURNEY_WAIT 4.5f  /* seconds between two travels */
+
+static void rvn_ng_journey_measure(rvn_node_graph_t* graph) {
+	uint32_t i, round;
+	int changed = R_TRUE;
+	graph->journey_legs = 0;
+	if (graph->journey < 0.0f) return;
+	for (i = 0; i < graph->node_count; i++) graph->nodes[i].depth = 0;
+	/* (as many rounds as nodes: a loop in the graph ends the same) */
+	for (round = 0; changed && round < graph->node_count; round++) {
+		changed = R_FALSE;
+		for (i = 0; i < graph->link_count; i++) {
+			rvn_ng_pin_t* from = rvn_ng_pin(graph, graph->links[i].from);
+			rvn_ng_pin_t* to = rvn_ng_pin(graph, graph->links[i].to);
+			rvn_ng_node_t* a = from ? rvn_ng_node(graph, from->node) : NULL;
+			rvn_ng_node_t* b = to ? rvn_ng_node(graph, to->node) : NULL;
+			if (a && b && b->depth < a->depth + 1) { b->depth = a->depth + 1; changed = R_TRUE; }
+		}
+	}
+	for (i = 0; i < graph->node_count; i++) if (graph->nodes[i].depth > graph->journey_legs) graph->journey_legs = graph->nodes[i].depth;
+}
+
+/* How much of what stands `depth` legs along the route has been drawn, 0 to 1. */
+static float rvn_ng_journey_drawn(const rvn_node_graph_t* graph, float depth) {
+	float t;
+	if (graph->journey < 0.0f) return 1.0f;
+	t = rvn_clampf((graph->journey - depth * RVN_NG_JOURNEY_DRAW) / RVN_NG_JOURNEY_DRAW, 0.0f, 1.0f);
+	return 1.0f - (1.0f - t) * (1.0f - t);
+}
+
+/* Where the light is, in legs from the start; negative while there is none. */
+static float rvn_ng_journey_at(const rvn_node_graph_t* graph) {
+	float t = graph->journey - (float)(graph->journey_legs + 1) * RVN_NG_JOURNEY_DRAW - 0.8f;
+	if (graph->journey < 0.0f || t < 0.0f || graph->journey_legs < 1 || graph->journey_light <= 0.01f) return -1.0f;
+	return fmodf(t, (float)graph->journey_legs * RVN_NG_JOURNEY_LEG + RVN_NG_JOURNEY_WAIT) / RVN_NG_JOURNEY_LEG;
+}
+
+/**
  * A waypoint (R_NODE_FORM_WAYPOINT): a ring on the canvas, filled with the canvas (the wires that reach it
  * stop at its edge) or with a tint of its color, its icon inside, its content under it. Light around it while
  * selected; a moon goes round it while it is active; its pins show while the pointer is on it.
@@ -1672,9 +1718,21 @@ static void rvn_ng_paint_waypoint(rvn_node_graph_t* graph, const RPainter* canva
 	rvn_color_t fill = node->ring_filled ? rvn_color_mix(disc, tone, look->c.dark ? 0.2f : 0.14f) : disc;
 	float r = RVN_NG_RING, cx = node->x + node->w * 0.5f, cy = node->y + RVN_NG_RING, width = 2.0f + lift * 1.2f, scale;
 
+	float turn = graph->journey < 0.0f ? 0.0f : graph->journey, light = rvn_ng_journey_at(graph), met = 0.0f;
+
 	painter.clip_depth = 0;
+	appear *= rvn_ng_journey_drawn(graph, (float)node->depth);
 	painter.opacity *= rvn_clampf(appear * 1.4f, 0.0f, 1.0f);
 	if (painter.opacity <= 0.004f) return;
+	if (light >= (float)node->depth) {
+		/* the light of the journey has come by: the ring takes it, and a wave leaves */
+		float since = (light - (float)node->depth) * RVN_NG_JOURNEY_LEG, wave = rvn_clampf(since / 1.1f, 0.0f, 1.0f);
+		float out = r + 2.0f + 13.0f * (1.0f - (1.0f - wave) * (1.0f - wave));
+		met = rvn_minf(since / 0.08f, 1.0f) * expf(-since * 2.1f) * graph->journey_light;
+		if (wave < 1.0f) rvn_paint_box(&painter, rvn_rect(cx - out, cy - out, out * 2.0f, out * 2.0f), out, 0, 1.2f, rvn_color_fade(rvn_color_mix(look->accent, look->text, 0.35f) | 0xFF000000u, 0.6f * (1.0f - wave) * graph->journey_light));
+		if (look->c.dark && met > 0.01f) rvn_paint_shadow(&painter, rvn_rect(cx - r, cy - r, r * 2.0f, r * 2.0f), r, 12.0f, rvn_color_fade(tone, 0.5f * met));
+		tone = rvn_color_mix(tone, rvn_color_mix(look->accent, look->text, 0.35f) | 0xFF000000u, 0.85f * met);
+	}
 	if (glow > 0.01f) rvn_paint_shadow(&painter, rvn_rect(cx - r - 2.0f, cy - r - 2.0f, r * 2.0f + 4.0f, r * 2.0f + 4.0f), r + 2.0f, 14.0f, rvn_color_fade(tone, 0.55f * glow));
 	if (active > 0.01f) {
 		/* a running waypoint: a faint orbit breathes around it */
@@ -1686,16 +1744,19 @@ static void rvn_ng_paint_waypoint(rvn_node_graph_t* graph, const RPainter* canva
 		case R_NODE_RING_DASHED: {
 			int i;
 			for (i = 0; i < 16; i++) {
-				float a = (float)i * 6.2831853f / 16.0f;
+				float a = (float)i * 6.2831853f / 16.0f + turn * 0.16f;
 				rvn_ng_paint_arc(&painter, cx, cy, r, a, a + 6.2831853f / 16.0f * 0.5f, width * 0.75f, rvn_color_fade(tone, 0.8f));
 			}
 			break;
 		}
 		case R_NODE_RING_SPLIT:
 			/* (open left and right, a little tilted: a docking ring) */
-			rvn_ng_paint_arc(&painter, cx, cy, r, -2.62f + 0.35f, -0.52f + 0.35f, width, tone);
-			rvn_ng_paint_arc(&painter, cx, cy, r, 0.52f + 0.35f, 2.62f + 0.35f, width, tone);
-			rvn_paint_box(&painter, rvn_rect(cx - r * 0.36f, cy - r * 0.36f, r * 0.72f, r * 0.72f), r * 0.36f, tone, 0.0f, 0);
+			{
+				float tilt = 0.35f + 0.16f * sinf(turn * 0.7f), dot = r * (0.36f + 0.025f * sinf(turn * 1.4f));
+				rvn_ng_paint_arc(&painter, cx, cy, r, -2.62f + tilt, -0.52f + tilt, width, tone);
+				rvn_ng_paint_arc(&painter, cx, cy, r, 0.52f + tilt, 2.62f + tilt, width, tone);
+				rvn_paint_box(&painter, rvn_rect(cx - dot, cy - dot, dot * 2.0f, dot * 2.0f), dot, tone, 0.0f, 0);
+			}
 			break;
 		case R_NODE_RING_BROKEN:
 			rvn_ng_paint_arc(&painter, cx, cy, r, -1.5707964f + 0.5f, 4.712389f - 0.5f, width, tone);
@@ -1752,24 +1813,59 @@ static void rvn_ng_curve_part(const float p[8], float t0, float t1, float out[8]
 static void rvn_ng_paint_path(RPainter* painter, const rvn_ng_look_t* look, const rvn_ng_path_t* path, const rvn_part_look_t* link,
 	rvn_color_t from, rvn_color_t to, int selected, float flow, float time);
 
-/* A wire in dashes, `dash` long and `gap` apart along its length. */
-static void rvn_ng_paint_dashed(RPainter* painter, const rvn_ng_look_t* look, const rvn_ng_path_t* path, const rvn_part_look_t* link,
-	rvn_color_t from, rvn_color_t to, int selected, float dash, float gap) {
-	float lengths[RVN_NG_PATH_MAX], total = rvn_ng_path_lengths(path, lengths), s, at;
-	int i, guard = 0;
-	if (total <= 0.0f) return;
-	for (s = 0.0f; s < total && guard < 2000; s += dash + gap, guard++) {
-		float e = rvn_minf(s + dash, total);
-		rvn_ng_path_t piece;
-		piece.count = 0;
-		at = 0.0f;
-		for (i = 0; i < path->count && piece.count < RVN_NG_PATH_MAX; i++) {
-			float a = rvn_maxf(s, at), b = rvn_minf(e, at + lengths[i]);
-			if (b > a && lengths[i] > 0.0f) rvn_ng_curve_part(path->segments[i], (a - at) / lengths[i], (b - at) / lengths[i], piece.segments[piece.count++]);
-			at += lengths[i];
-		}
-		if (piece.count) rvn_ng_paint_path(painter, look, &piece, link, rvn_color_mix(from, to, s / total), rvn_color_mix(from, to, e / total), selected, 0.0f, 0.0f);
+/* The part of a path from `s` to `e`, along its length. */
+static void rvn_ng_path_between(const rvn_ng_path_t* path, const float* lengths, float s, float e, rvn_ng_path_t* piece) {
+	float at = 0.0f;
+	int i;
+	piece->count = 0;
+	for (i = 0; i < path->count && piece->count < RVN_NG_PATH_MAX; i++) {
+		float a = rvn_maxf(s, at), b = rvn_minf(e, at + lengths[i]);
+		if (b > a && lengths[i] > 0.0f) rvn_ng_curve_part(path->segments[i], (a - at) / lengths[i], (b - at) / lengths[i], piece->segments[piece->count++]);
+		at += lengths[i];
 	}
+}
+
+/* A wire in dashes, `dash` long and `gap` apart along its length, `shift` further on. */
+static void rvn_ng_paint_dashed(RPainter* painter, const rvn_ng_look_t* look, const rvn_ng_path_t* path, const rvn_part_look_t* link,
+	rvn_color_t from, rvn_color_t to, int selected, float dash, float gap, float shift) {
+	float lengths[RVN_NG_PATH_MAX], total = rvn_ng_path_lengths(path, lengths), s = 0.0f;
+	int guard = 0;
+	if (total <= 0.0f) return;
+	if (shift > 0.0f) s = fmodf(shift, dash + gap) - (dash + gap);
+	for (; s < total && guard < 2000; s += dash + gap, guard++) {
+		float b = rvn_maxf(s, 0.0f), e = rvn_minf(s + dash, total);
+		rvn_ng_path_t piece;
+		if (e <= b) continue;
+		rvn_ng_path_between(path, lengths, b, e, &piece);
+		if (piece.count) rvn_ng_paint_path(painter, look, &piece, link, rvn_color_mix(from, to, b / total), rvn_color_mix(from, to, e / total), selected, 0.0f, 0.0f);
+	}
+}
+
+/* The light of the journey, `along` (0 to 1) a wire: a small head and the tail it leaves. */
+static void rvn_ng_paint_traveller(RPainter* painter, const rvn_ng_look_t* look, const rvn_ng_path_t* path, float along, rvn_color_t color, float strength) {
+	float lengths[RVN_NG_PATH_MAX], total = rvn_ng_path_lengths(path, lengths), at = total * along, tail = 96.0f, end[8], x, y;
+	float shown = strength * rvn_minf(1.0f, rvn_minf(along, 1.0f - along) * 9.0f);
+	rvn_curve_t curve;
+	rvn_ng_path_t piece;
+	int i;
+	if (total <= 0.0f || shown <= 0.01f) return;
+	for (i = 0; i < 8; i++) {
+		float b = rvn_maxf(at - tail * (1.0f - (float)i / 8.0f), 0.0f), e = at - tail * (1.0f - (float)(i + 1) / 8.0f);
+		int k;
+		if (e <= b) continue;
+		rvn_ng_path_between(path, lengths, b, e, &piece);
+		memset(&curve, 0, sizeof(curve));
+		curve.thickness = 1.4f + 1.6f * (float)(i + 1) / 8.0f;
+		curve.from = rvn_color_fade(color, shown * 0.75f * (float)i / 8.0f);
+		curve.to = rvn_color_fade(color, shown * 0.75f * (float)(i + 1) / 8.0f);
+		for (k = 0; k < piece.count; k++) rvn_paint_curve(painter, piece.segments[k], &curve);
+	}
+	rvn_ng_path_between(path, lengths, rvn_maxf(at - 1.0f, 0.0f), rvn_maxf(at, 0.5f), &piece);
+	if (!piece.count) return;
+	memcpy(end, piece.segments[piece.count - 1], sizeof(end));
+	x = end[6]; y = end[7];
+	if (look->c.dark) rvn_paint_shadow(painter, rvn_rect(x - 4.0f, y - 4.0f, 8.0f, 8.0f), 4.0f, 14.0f, rvn_color_fade(color, 0.85f * shown));
+	rvn_paint_box(painter, rvn_rect(x - 3.2f, y - 3.2f, 6.4f, 6.4f), 3.2f, rvn_color_fade(color, shown), 0.0f, 0);
 }
 
 /* A wire along its path: shading from one color to the other, light around it, pulses running from its start. */
@@ -1842,7 +1938,9 @@ static void rvn_ng_paint_grid(rvn_node_graph_t* graph, RPainter* painter, const 
 	if (graph->starfield) {
 		/* stars fixed to the canvas: a few in each cell of 96 units, placed and lit by a hash of the cell */
 		float zoom = rvn_maxf(graph->draw_zoom, 0.05f), cell = 96.0f;
-		int x0 = (int)floorf((-graph->pan_x / zoom) / cell) - 1, x1 = (int)floorf(((bounds.w - graph->pan_x) / zoom) / cell) + 1;
+		/* (with a journey the sky drifts, its near half a little faster, and some of its stars flicker) */
+		float clock = graph->journey < 0.0f ? 0.0f : graph->journey, drift = look->c.dark ? clock * 1.1f : 0.0f;
+		int x0 = (int)floorf((-graph->pan_x / zoom) / cell) - 1, x1 = (int)floorf(((bounds.w - graph->pan_x) / zoom + drift * 2.2f) / cell) + 1;
 		int y0 = (int)floorf((-graph->pan_y / zoom) / cell) - 1, y1 = (int)floorf(((bounds.h - graph->pan_y) / zoom) / cell) + 1;
 		rvn_color_t ink = (look->c.dark ? rvn_hex(0xDDE8E2, 255) : rvn_hex(0x30403A, 255));
 		int cx, cy, n;
@@ -1861,16 +1959,35 @@ static void rvn_ng_paint_grid(rvn_node_graph_t* graph, RPainter* painter, const 
 						sx = graph->pan_x + ((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell * zoom;
 						sy = graph->pan_y + ((float)cy + (float)((h >> 12) & 255u) / 255.0f) * cell * zoom;
 						arm = ((h >> 28) & 3u) == 0u ? 3.5f : 2.5f;
-						rvn_paint_rect(painter, rvn_rect(floorf(sx) - arm, floorf(sy), arm * 2.0f + 1.0f, 1.0f), rvn_color_fade(ink, 0.24f));
-						rvn_paint_rect(painter, rvn_rect(floorf(sx), floorf(sy) - arm, 1.0f, arm * 2.0f + 1.0f), rvn_color_fade(ink, 0.24f));
+						bright = 0.24f + 0.1f * sinf(clock * 0.9f + (float)((h >> 8) & 63u)) * (graph->journey < 0.0f ? 0.0f : 1.0f);
+						rvn_paint_rect(painter, rvn_rect(floorf(sx) - arm, floorf(sy), arm * 2.0f + 1.0f, 1.0f), rvn_color_fade(ink, bright));
+						rvn_paint_rect(painter, rvn_rect(floorf(sx), floorf(sy) - arm, 1.0f, arm * 2.0f + 1.0f), rvn_color_fade(ink, bright));
 						continue;
 					}
-					sx = graph->pan_x + ((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell * zoom;
+					sx = graph->pan_x + (((float)cx + (float)((h >> 4) & 255u) / 255.0f) * cell - drift * (n ? 2.2f : 1.0f)) * zoom;
 					sy = graph->pan_y + ((float)cy + (float)((h >> 12) & 255u) / 255.0f) * cell * zoom;
 					bright = 0.12f + 0.38f * (float)((h >> 20) & 255u) / 255.0f;
+					if (graph->journey >= 0.0f && ((h >> 9) & 1u)) bright *= 1.0f + 0.6f * sinf(clock * (0.7f + (float)((h >> 14) & 7u) * 0.16f) + (float)((h >> 8) & 63u));
 					half = ((h >> 28) & 7u) == 0u ? 1.3f : 0.75f;
 					rvn_paint_box(painter, rvn_rect(sx - half, sy - half, half * 2.0f, half * 2.0f), half, rvn_color_fade(ink, bright * (look->c.dark ? 1.0f : 0.6f)), 0.0f, 0);
 				}
+			}
+		}
+		if (look->c.dark && graph->journey > 0.0f) {
+			/* now and again a star falls, high in the sky */
+			float period = 13.0f, t = fmodf(graph->journey + 6.0f, period) / 0.9f;
+			if (t < 1.0f) {
+				uint32_t f = ((uint32_t)((graph->journey + 6.0f) / period) + 1u) * 2654435761u;
+				float fx = bounds.w * (0.12f + 0.66f * (float)((f >> 8) & 255u) / 255.0f), fy = bounds.h * (0.06f + 0.22f * (float)((f >> 16) & 255u) / 255.0f);
+				float go = 190.0f * (1.0f - (1.0f - t) * (1.0f - t)), back = rvn_minf(go, 70.0f * sinf(t * 3.14159f)), p[8];
+				rvn_curve_t curve;
+				int k;
+				for (k = 0; k < 4; k++) { float at = go - back * (1.0f - (float)k / 3.0f); p[k * 2] = fx + at * 0.92f; p[k * 2 + 1] = fy + at * 0.38f; }
+				memset(&curve, 0, sizeof(curve));
+				curve.thickness = 1.4f;
+				curve.from = rvn_color_fade(ink, 0.0f);
+				curve.to = rvn_color_fade(ink, 0.7f * sinf(t * 3.14159f));
+				rvn_paint_curve(painter, p, &curve);
 			}
 		}
 		return;
@@ -1922,6 +2039,7 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_ng_sync(graph, painter);
 	zoom = graph->draw_zoom;
 	rvn_ng_resolve(graph, painter, &look);
+	rvn_ng_journey_measure(graph);
 	{
 		/* the ring of the active nodes breathes: the window keeps drawing while one runs */
 		int any_active = R_FALSE;
@@ -2011,14 +2129,31 @@ static void rvn_node_graph_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 		if (link->has_color) from_color = to_color = link->color;
 		grow = rvn_clampf(rvn_paint_spring_from(painter, &link->grow, 1.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
+		if (graph->journey >= 0.0f) {
+			/* drawn from one waypoint towards the next, as the route reaches it */
+			const rvn_ng_node_t* start = rvn_ng_node(graph, from->node);
+			grow = rvn_minf(grow, rvn_ng_journey_drawn(graph, start ? (float)start->depth + 0.5f : 0.0f));
+			if (grow <= 0.004f) continue;
+		}
 		if (grow < 0.995f) {
 			rvn_ng_path_start(&path, grow, &part);
-			rvn_ng_paint_path(&canvas, &look, &part, &ll, from_color, rvn_color_mix(from_color, to_color, grow), link->selected, 0.0f, 0.0f);
+			/* (a dashed leg of a journey is dashed from its first moment) */
+			if (graph->journey >= 0.0f && link->dash > 0.0f) rvn_ng_paint_dashed(&canvas, &look, &part, &ll, from_color, rvn_color_mix(from_color, to_color, grow), link->selected, link->dash, rvn_maxf(link->gap, 1.0f), graph->journey * 5.0f);
+			else rvn_ng_paint_path(&canvas, &look, &part, &ll, from_color, rvn_color_mix(from_color, to_color, grow), link->selected, 0.0f, 0.0f);
 		} else if (link->dash > 0.0f) {
-			rvn_ng_paint_dashed(&canvas, &look, &path, &ll, from_color, to_color, link->selected, link->dash, rvn_maxf(link->gap, 1.0f));
+			rvn_ng_paint_dashed(&canvas, &look, &path, &ll, from_color, to_color, link->selected, link->dash, rvn_maxf(link->gap, 1.0f), graph->journey < 0.0f ? 0.0f : graph->journey * 5.0f);
 		} else {
 			float own = rvn_clampf(rvn_paint_spring(painter, &link->flow_shown, link->flow && painter->enabled ? 1.0f : 0.0f, R_MOTION_SMOOTH), 0.0f, 1.0f);
 			rvn_ng_paint_path(&canvas, &look, &path, &ll, from_color, to_color, link->selected, rvn_maxf(look.flow, own * (look.c.dark ? 1.0f : 0.45f)), graph->flow_time);
+		}
+		{
+			const rvn_ng_node_t* start = rvn_ng_node(graph, from->node);
+			const rvn_ng_node_t* stop = rvn_ng_node(graph, to->node);
+			float light = rvn_ng_journey_at(graph);
+			if (start && stop && stop->depth > start->depth && light > (float)start->depth && light < (float)stop->depth) {
+				float along = (light - (float)start->depth) / (float)(stop->depth - start->depth);
+				rvn_ng_paint_traveller(&canvas, &look, &path, along * along * (3.0f - 2.0f * along), rvn_color_mix(look.accent, look.text, 0.35f) | 0xFF000000u, graph->journey_light);
+			}
 		}
 	}
 	/* wires that were let go draw back into their pin */
@@ -3768,6 +3903,16 @@ void Rnode_graph_set_link_color(Rid id, int link_id, float r, float g, float b, 
 void Rnode_graph_set_starfield(Rid id, int starfield) {
 	RVN_NODE_GRAPH_VOID(graph, id);
 	graph->starfield = starfield != 0;
+	rvn_widget_invalidate_paint(&graph->base);
+}
+
+void Rnode_graph_set_journey(Rid id, float time, float light) {
+	RVN_NODE_GRAPH_VOID(graph, id);
+	time = time < 0.0f ? -1.0f : time;
+	light = rvn_clampf(light, 0.0f, 1.0f);
+	if (graph->journey == time && graph->journey_light == light) return;
+	graph->journey = time;
+	graph->journey_light = light;
 	rvn_widget_invalidate_paint(&graph->base);
 }
 

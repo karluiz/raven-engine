@@ -6077,6 +6077,14 @@ proc Rnode_graph_set_link_color*(graph: Rid, link: cint, r: cfloat, g: cfloat, b
   ## Color of one link, over its pins' colors (a step taken, a step ahead); a negative component restores them.
 proc Rnode_graph_set_starfield*(graph: Rid, starfield: cint) {.rapi.}
   ## R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
+proc Rnode_graph_set_journey*(graph: Rid, time: cfloat, light: cfloat) {.rapi.}
+  ## Life for a route of waypoints, on a clock of the application's: `time` seconds
+  ## since the route came on screen. It draws itself leg by leg from where it starts, and then
+  ## a light travels it every few seconds, each waypoint answering as it is reached; `light`
+  ## (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+  ## rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+  ## the window drawing for it: give the time each frame, and stop to hold it as it is.
+  ## A negative time, the default, is a still graph.
 proc Rblock_editor_create*(): Rid {.rapi.}
 proc Rblock_editor_add_kind*(editor: Rid, name: cstring, label: cstring, shape: RBlockShape, category: cstring): cint {.rapi.}
   ## A kind of block, and its block in the palette. Returns its index, -1 on an error.

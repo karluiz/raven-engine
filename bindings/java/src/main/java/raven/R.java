@@ -31075,6 +31075,27 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rnode_graph_set_journey$;
+
+    /**
+     * Life for a route of waypoints, on a clock of the application's: `time` seconds
+     * since the route came on screen. It draws itself leg by leg from where it starts, and then
+     * a light travels it every few seconds, each waypoint answering as it is reached; `light`
+     * (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+     * rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+     * the window drawing for it: give the time each frame, and stop to hold it as it is.
+     * A negative time, the default, is a still graph.
+     */
+    public static void Rnode_graph_set_journey(int graph, float time, float light) {
+        MethodHandle $h = Rnode_graph_set_journey$;
+        if ($h == null) Rnode_graph_set_journey$ = $h = find("Rnode_graph_set_journey", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact(graph, time, light);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rblock_editor_create$;
 
     public static int Rblock_editor_create() {

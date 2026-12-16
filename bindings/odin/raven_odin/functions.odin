@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1313 of the 1825 functions of the C API are here, 32 are written by hand (the other files of this
+// 1314 of the 1826 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 480 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -6352,6 +6352,17 @@ node_graph_set_link_color :: proc(graph: Widget, link: i32, r: f32, g: f32, b: f
 // R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it).
 node_graph_set_starfield :: proc(graph: Widget, starfield: i32) {
 	raw.Rnode_graph_set_starfield(raw.Rid(graph), starfield)
+}
+
+// Life for a route of waypoints, on a clock of the application's: `time` seconds
+// since the route came on screen. It draws itself leg by leg from where it starts, and then
+// a light travels it every few seconds, each waypoint answering as it is reached; `light`
+// (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+// rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+// the window drawing for it: give the time each frame, and stop to hold it as it is.
+// A negative time, the default, is a still graph.
+node_graph_set_journey :: proc(graph: Widget, time: f32, light: f32) {
+	raw.Rnode_graph_set_journey(raw.Rid(graph), time, light)
 }
 
 block_editor_create :: proc() -> (handle: Widget, ok: bool) #optional_ok {

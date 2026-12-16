@@ -13154,6 +13154,18 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rnode_graph_set_starfield(uint graph, int starfield);
 
+        /// <summary>
+        /// Life for a route of waypoints, on a clock of the application's: `time` seconds
+        /// since the route came on screen. It draws itself leg by leg from where it starts, and then
+        /// a light travels it every few seconds, each waypoint answering as it is reached; `light`
+        /// (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+        /// rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+        /// the window drawing for it: give the time each frame, and stop to hold it as it is.
+        /// A negative time, the default, is a still graph.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rnode_graph_set_journey(uint graph, float time, float light);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern uint Rblock_editor_create();
 

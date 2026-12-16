@@ -1480,6 +1480,7 @@ static struct {
 	void (*Rnode_graph_set_link_flow)(Rid, int, int);
 	void (*Rnode_graph_set_link_color)(Rid, int, float, float, float, float);
 	void (*Rnode_graph_set_starfield)(Rid, int);
+	void (*Rnode_graph_set_journey)(Rid, float, float);
 	Rid (*Rblock_editor_create)(void);
 	int (*Rblock_editor_add_kind)(Rid, const char*, const char*, RBlockShape, const char*);
 	void (*Rblock_editor_set_category_color)(Rid, const char*, float, float, float);
@@ -3311,6 +3312,7 @@ static const struct {
 	{"Rnode_graph_set_link_flow", offsetof(__typeof__(rn), Rnode_graph_set_link_flow)},
 	{"Rnode_graph_set_link_color", offsetof(__typeof__(rn), Rnode_graph_set_link_color)},
 	{"Rnode_graph_set_starfield", offsetof(__typeof__(rn), Rnode_graph_set_starfield)},
+	{"Rnode_graph_set_journey", offsetof(__typeof__(rn), Rnode_graph_set_journey)},
 	{"Rblock_editor_create", offsetof(__typeof__(rn), Rblock_editor_create)},
 	{"Rblock_editor_add_kind", offsetof(__typeof__(rn), Rblock_editor_add_kind)},
 	{"Rblock_editor_set_category_color", offsetof(__typeof__(rn), Rblock_editor_set_category_color)},
@@ -30091,6 +30093,22 @@ static napi_value rn_w_Rnode_graph_set_starfield(napi_env env, napi_callback_inf
 	return result_;
 }
 
+static napi_value rn_w_Rnode_graph_set_journey(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	float a1;
+	float a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_float(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	rn.Rnode_graph_set_journey((Rid)a0, (float)a1, (float)a2);
+	return result_;
+}
+
 static napi_value rn_w_Rblock_editor_create(napi_env env, napi_callback_info info) {
 	napi_value result_ = NULL;
 	(void)env;
@@ -38012,6 +38030,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rnode_graph_set_link_flow", NULL, rn_w_Rnode_graph_set_link_flow, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnode_graph_set_link_color", NULL, rn_w_Rnode_graph_set_link_color, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rnode_graph_set_starfield", NULL, rn_w_Rnode_graph_set_starfield, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rnode_graph_set_journey", NULL, rn_w_Rnode_graph_set_journey, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rblock_editor_create", NULL, rn_w_Rblock_editor_create, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rblock_editor_add_kind", NULL, rn_w_Rblock_editor_add_kind, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rblock_editor_set_category_color", NULL, rn_w_Rblock_editor_set_category_color, NULL, NULL, NULL, napi_enumerable, NULL},

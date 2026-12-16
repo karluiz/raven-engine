@@ -17398,6 +17398,21 @@ def Rnode_graph_set_starfield(graph, starfield):
     _lib.Rnode_graph_set_starfield(graph, starfield)
 
 
+_lib.Rnode_graph_set_journey.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float]
+_lib.Rnode_graph_set_journey.restype = None
+
+
+def Rnode_graph_set_journey(graph, time, light):
+    """Life for a route of waypoints, on a clock of the application's: `time` seconds
+    since the route came on screen. It draws itself leg by leg from where it starts, and then
+    a light travels it every few seconds, each waypoint answering as it is reached; `light`
+    (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+    rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+    the window drawing for it: give the time each frame, and stop to hold it as it is.
+    A negative time, the default, is a still graph."""
+    _lib.Rnode_graph_set_journey(graph, time, light)
+
+
 _lib.Rblock_editor_create.argtypes = []
 _lib.Rblock_editor_create.restype = ctypes.c_uint32
 

@@ -3003,6 +3003,7 @@ void Rnode_graph_set_link_dashed(Rid graph, int link, float dash, float gap);
 void Rnode_graph_set_link_flow(Rid graph, int link, int flow);
 void Rnode_graph_set_link_color(Rid graph, int link, float r, float g, float b, float a);
 void Rnode_graph_set_starfield(Rid graph, int starfield);
+void Rnode_graph_set_journey(Rid graph, float time, float light);
 Rid Rblock_editor_create(void);
 int Rblock_editor_add_kind(Rid editor, const char* name, const char* label, RBlockShape shape, const char* category);
 void Rblock_editor_set_category_color(Rid editor, const char* category, float r, float g, float b);

@@ -530,6 +530,20 @@ static void test_node_graph_editor_hooks(void) {
 				CHECK(fabsf(oy - iy) < 0.5f && ox > ix);
 				Rnode_graph_remove_pin(graph, b_out);
 			}
+			/* a journey: drawn and travelled at any moment, it never moves a node nor what is under the pointer */
+			{
+				float t, jx, jy;
+				Rnode_graph_set_link_dashed(graph, link, 6.0f, 8.0f);
+				for (t = 0.0f; t < 16.0f; t += 0.37f) {
+					Rnode_graph_set_journey(graph, t, 1.0f);
+					Rdraw_frame();
+				}
+				Rnode_graph_get_node_position(graph, b, &jx, &jy);
+				CHECK(jx == nx && jy == ny);
+				Rnode_graph_set_journey(graph, -5.0f, 1.0f);
+				Rnode_graph_set_link_dashed(graph, link, 0.0f, 0.0f);
+				Rdraw_frame();
+			}
 			Rnode_graph_set_node_active(graph, b, R_FALSE);
 			Rnode_graph_set_starfield(graph, R_FALSE);
 			Rnode_graph_set_node_form(graph, b, R_NODE_FORM_CARD);

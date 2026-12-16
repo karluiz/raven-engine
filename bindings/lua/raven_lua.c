@@ -1526,6 +1526,7 @@ typedef struct rl_table {
 	void (*Rnode_graph_set_link_flow)(Rid, int, int);
 	void (*Rnode_graph_set_link_color)(Rid, int, float, float, float, float);
 	void (*Rnode_graph_set_starfield)(Rid, int);
+	void (*Rnode_graph_set_journey)(Rid, float, float);
 	Rid (*Rblock_editor_create)(void);
 	int (*Rblock_editor_add_kind)(Rid, const char*, const char*, RBlockShape, const char*);
 	void (*Rblock_editor_set_category_color)(Rid, const char*, float, float, float);
@@ -3359,6 +3360,7 @@ static const struct {
 	{"Rnode_graph_set_link_flow", offsetof(rl_table, Rnode_graph_set_link_flow)},
 	{"Rnode_graph_set_link_color", offsetof(rl_table, Rnode_graph_set_link_color)},
 	{"Rnode_graph_set_starfield", offsetof(rl_table, Rnode_graph_set_starfield)},
+	{"Rnode_graph_set_journey", offsetof(rl_table, Rnode_graph_set_journey)},
 	{"Rblock_editor_create", offsetof(rl_table, Rblock_editor_create)},
 	{"Rblock_editor_add_kind", offsetof(rl_table, Rblock_editor_add_kind)},
 	{"Rblock_editor_set_category_color", offsetof(rl_table, Rblock_editor_set_category_color)},
@@ -31381,6 +31383,20 @@ static int rl_w_Rnode_graph_set_starfield(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rnode_graph_set_journey(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	RL(Rnode_graph_set_journey)((Rid)a0, (float)a1, (float)a2);
+	return results_;
+}
+
 static int rl_w_Rblock_editor_create(lua_State* L) {
 	int results_ = 0;
 	(void)L;
@@ -38892,6 +38908,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rnode_graph_set_link_flow", rl_w_Rnode_graph_set_link_flow},
 	{"Rnode_graph_set_link_color", rl_w_Rnode_graph_set_link_color},
 	{"Rnode_graph_set_starfield", rl_w_Rnode_graph_set_starfield},
+	{"Rnode_graph_set_journey", rl_w_Rnode_graph_set_journey},
 	{"Rblock_editor_create", rl_w_Rblock_editor_create},
 	{"Rblock_editor_add_kind", rl_w_Rblock_editor_add_kind},
 	{"Rblock_editor_set_category_color", rl_w_Rblock_editor_set_category_color},

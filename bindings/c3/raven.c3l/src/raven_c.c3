@@ -8547,6 +8547,17 @@ extern fn void r_node_graph_set_link_color(Rid graph, CInt link, float r, float 
 <* R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it). *>
 extern fn void r_node_graph_set_starfield(Rid graph, CInt starfield) @cname("Rnode_graph_set_starfield");
 
+<*
+ Life for a route of waypoints, on a clock of the application's: `time` seconds
+ since the route came on screen. It draws itself leg by leg from where it starts, and then
+ a light travels it every few seconds, each waypoint answering as it is reached; `light`
+ (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+ rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+ the window drawing for it: give the time each frame, and stop to hold it as it is.
+ A negative time, the default, is a still graph.
+*>
+extern fn void r_node_graph_set_journey(Rid graph, float time, float light) @cname("Rnode_graph_set_journey");
+
 extern fn Rid r_block_editor_create() @cname("Rblock_editor_create");
 
 <* A kind of block, and its block in the palette. Returns its index, -1 on an error. *>

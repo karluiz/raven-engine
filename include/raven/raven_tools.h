@@ -648,6 +648,16 @@ extern "C" {
 	RAVEN_API void Rnode_graph_set_link_color(Rid graph, int link, float r, float g, float b, float a);
 	/** @brief R_TRUE: stars in place of the grid, fixed to the canvas (they pan and zoom with it). */
 	RAVEN_API void Rnode_graph_set_starfield(Rid graph, int starfield);
+	/**
+	 * @brief Life for a route of waypoints, on a clock of the application's: `time` seconds
+	 * since the route came on screen. It draws itself leg by leg from where it starts, and then
+	 * a light travels it every few seconds, each waypoint answering as it is reached; `light`
+	 * (0 to 1) is how bright, 0 for none. Dashes creep towards where they lead, dashed and split
+	 * rings turn slowly, the stars of Rnode_graph_set_starfield drift. The graph does not keep
+	 * the window drawing for it: give the time each frame, and stop to hold it as it is.
+	 * A negative time, the default, is a still graph.
+	 */
+	RAVEN_API void Rnode_graph_set_journey(Rid graph, float time, float light);
 
 	/* ============================================================================
 	 *  Block editor

@@ -5561,6 +5561,7 @@ export const Rnode_graph_set_link_dashed = _lib.Rnode_graph_set_link_dashed;
 export const Rnode_graph_set_link_flow = _lib.Rnode_graph_set_link_flow;
 export const Rnode_graph_set_link_color = _lib.Rnode_graph_set_link_color;
 export const Rnode_graph_set_starfield = _lib.Rnode_graph_set_starfield;
+export const Rnode_graph_set_journey = _lib.Rnode_graph_set_journey;
 export const Rblock_editor_create = _lib.Rblock_editor_create;
 export const Rblock_editor_add_kind = _lib.Rblock_editor_add_kind;
 export const Rblock_editor_set_category_color = _lib.Rblock_editor_set_category_color;
