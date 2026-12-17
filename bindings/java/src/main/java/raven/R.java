@@ -34438,6 +34438,21 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rdraw_image_rounded$;
+
+    /**
+     * The same with rounded corners (radius 0 = sharp).
+     */
+    public static void Rdraw_image_rounded(MemorySegment painter, int texture, float x, float y, float width, float height, float radius, float r, float g, float b, float a) {
+        MethodHandle $h = Rdraw_image_rounded$;
+        if ($h == null) Rdraw_image_rounded$ = $h = find("Rdraw_image_rounded", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
+        try {
+            $h.invokeExact((MemorySegment) (painter == null ? MemorySegment.NULL : painter), texture, x, y, width, height, radius, r, g, b, a);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rdraw_text$;
 
     /**

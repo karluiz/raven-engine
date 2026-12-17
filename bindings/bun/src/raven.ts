@@ -1797,6 +1797,7 @@ const _symbols = {
 	Rdraw_curve: { args: ["ptr", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rdraw_triangle: { args: ["ptr", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rdraw_image: { args: ["ptr", "u32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32"], returns: "void" },
+	Rdraw_image_rounded: { args: ["ptr", "u32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rdraw_text: { args: ["ptr", "u32", "f32", "f32", "f32", "ptr", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rdraw_glass: { args: ["ptr", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32", "f32"], returns: "void" },
 	Rdraw_spring: { args: ["ptr", "ptr", "f32", "i32"], returns: "f32" },
@@ -19529,6 +19530,11 @@ export function Rdraw_triangle(painter: RPointer, x0: number, y0: number, x1: nu
 /** Texture stretched to a rectangle and multiplied by a tint color. */
 export function Rdraw_image(painter: RPointer, texture: Rid, x: number, y: number, width: number, height: number, r: number, g: number, b: number, a: number): void {
 	_lib.Rdraw_image(painter, texture, x, y, width, height, r, g, b, a);
+}
+
+/** The same with rounded corners (radius 0 = sharp). */
+export function Rdraw_image_rounded(painter: RPointer, texture: Rid, x: number, y: number, width: number, height: number, radius: number, r: number, g: number, b: number, a: number): void {
+	_lib.Rdraw_image_rounded(painter, texture, x, y, width, height, radius, r, g, b, a);
 }
 
 /**

@@ -9171,6 +9171,9 @@ fn void Painter.triangle(&self, float x0, float y0, float x1, float y1, float x2
 <* Texture stretched to a rectangle and multiplied by a tint color. *>
 fn void Painter.image(&self, Id texture, float x, float y, float width, float height, float r, float g, float b, float a) @inline => c::r_draw_image((c::RPainter*)self, (c::Rid)texture, x, y, width, height, r, g, b, a);
 
+<* The same with rounded corners (radius 0 = sharp). *>
+fn void Painter.image_rounded(&self, Id texture, float x, float y, float width, float height, float radius, float r, float g, float b, float a) @inline => c::r_draw_image_rounded((c::RPainter*)self, (c::Rid)texture, x, y, width, height, radius, r, g, b, a);
+
 <* Draws UTF-8 text; (x, y) is the top-left corner of the first line. *>
 fn void Painter.text(&self, Id font, float size, float x, float y, ZString text, float r, float g, float b, float a) @inline => c::r_draw_text((c::RPainter*)self, (c::Rid)font, size, x, y, (char*)text, r, g, b, a);
 

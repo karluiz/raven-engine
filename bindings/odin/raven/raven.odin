@@ -6540,6 +6540,8 @@ foreign lib {
 	Rdraw_triangle :: proc(painter: ^RPainter, x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, y2: f32, r: f32, g: f32, b: f32, a: f32) ---
 	// Texture stretched to a rectangle and multiplied by a tint color.
 	Rdraw_image :: proc(painter: ^RPainter, texture: Rid, x: f32, y: f32, width: f32, height: f32, r: f32, g: f32, b: f32, a: f32) ---
+	// The same with rounded corners (radius 0 = sharp).
+	Rdraw_image_rounded :: proc(painter: ^RPainter, texture: Rid, x: f32, y: f32, width: f32, height: f32, radius: f32, r: f32, g: f32, b: f32, a: f32) ---
 	// Draws UTF-8 text; (x, y) is the top-left corner of the first line.
 	// font R_INVALID_ID uses the theme font.
 	// size 0 uses R_METRIC_FONT_SIZE.

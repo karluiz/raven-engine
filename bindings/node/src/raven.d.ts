@@ -10586,6 +10586,9 @@ export function Rdraw_triangle(painter: RPointer, x0: number, y0: number, x1: nu
 /** Texture stretched to a rectangle and multiplied by a tint color. */
 export function Rdraw_image(painter: RPointer, texture: Rid, x: number, y: number, width: number, height: number, r: number, g: number, b: number, a: number): void;
 
+/** The same with rounded corners (radius 0 = sharp). */
+export function Rdraw_image_rounded(painter: RPointer, texture: Rid, x: number, y: number, width: number, height: number, radius: number, r: number, g: number, b: number, a: number): void;
+
 /**
  * Draws UTF-8 text; (x, y) is the top-left corner of the first line.
  * font R_INVALID_ID uses the theme font.

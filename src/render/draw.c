@@ -908,6 +908,12 @@ void Rdraw_image(RPainter* painter, Rid texture, float x, float y, float width, 
 	rvn_paint_image(painter, rvn_rect(x, y, width, height), texture, NULL, rvn_rgba(r, g, b, a), 0.0f);
 }
 
+void Rdraw_image_rounded(RPainter* painter, Rid texture, float x, float y, float width, float height, float radius,
+	float r, float g, float b, float a) {
+	if (!painter) return;
+	rvn_paint_image(painter, rvn_rect(x, y, width, height), texture, NULL, rvn_rgba(r, g, b, a), rvn_maxf(radius, 0.0f));
+}
+
 void Rdraw_text(RPainter* painter, Rid font, float size, float x, float y,
 	const char* text, float r, float g, float b, float a) {
 	rvn_font_t* resolved;

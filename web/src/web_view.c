@@ -133,6 +133,8 @@ typedef struct rw_view_t {
 	int picture_width, picture_height;
 	float picture_scale;
 	float picture_edge[3];
+	/* corners of the page as it is drawn (Rweb_view_set_corner_radius) */
+	float corner_radius;
 	/** The page that was asked has been reached: before, the pictures are of the empty one, and are not shown. */
 	int page_reached;
 	/** When a picture came that nobody has looked at yet, or 0. The pictures stop (cast_paused) until the view is looked at. */
@@ -879,12 +881,12 @@ static void rw_view_paint(Rid widget, RPainter* painter, float width, float heig
 			(abs(view->picture_width - pixels_wide) > 1 || abs(view->picture_height - pixels_high) > 1)) {
 			shown_width = (float)view->picture_width / view->picture_scale;
 			shown_height = (float)view->picture_height / view->picture_scale;
-			Rdraw_rect(painter, 0.0f, 0.0f, width, height, 0.0f, view->picture_edge[0], view->picture_edge[1], view->picture_edge[2], 1.0f);
+			Rdraw_rect(painter, 0.0f, 0.0f, width, height, view->corner_radius, view->picture_edge[0], view->picture_edge[1], view->picture_edge[2], 1.0f);
 		}
-		Rdraw_image(painter, view->texture, 0.0f, 0.0f, shown_width, shown_height, 1.0f, 1.0f, 1.0f, 1.0f);
+		Rdraw_image_rounded(painter, view->texture, 0.0f, 0.0f, shown_width, shown_height, view->corner_radius, 1.0f, 1.0f, 1.0f, 1.0f);
 	} else {
 		Rwidget_get_color(widget, R_COLOR_INPUT, &r, &g, &b, &a);
-		Rdraw_rect(painter, 0.0f, 0.0f, width, height, 0.0f, r, g, b, a);
+		Rdraw_rect(painter, 0.0f, 0.0f, width, height, view->corner_radius, r, g, b, a);
 	}
 	if (view->state == RW_STATE_FAILED || (view->texture == R_INVALID_ID && now - view->created_at > RW_LONG)) {
 		/* what is going on, where the page would be */
@@ -903,7 +905,7 @@ static void rw_view_paint(Rid widget, RPainter* painter, float width, float heig
 	if (view->loading && now - view->loading_since > RW_LONG) {
 		/* a page is on its way */
 		Rwidget_get_color(widget, R_COLOR_ACCENT, &r, &g, &b, &a);
-		Rdraw_rect(painter, 0.0f, 0.0f, width, 2.0f, 0.0f, r, g, b, a);
+		Rdraw_rect(painter, view->corner_radius, 0.0f, width - view->corner_radius * 2.0f, 2.0f, 0.0f, r, g, b, a);
 	}
 	Rdraw_pop_clip_rect(painter);
 }
@@ -1347,6 +1349,15 @@ Rid Rweb_view_get_texture(Rid widget) {
 	/* (drawn by the application: looked at all the same) */
 	if (view) rw_view_seen(view);
 	return view && view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture) ? view->texture : R_INVALID_ID;
+}
+
+void Rweb_view_set_corner_radius(Rid widget, float radius) {
+	rw_view_t* view = rw_view_checked(widget, "Rweb_view_set_corner_radius");
+	if (!view || !isfinite(radius)) return;
+	radius = radius > 0.0f ? radius : 0.0f;
+	if (radius == view->corner_radius) return;
+	view->corner_radius = radius;
+	Rwidget_invalidate(widget);
 }
 
 void Rweb_view_set_zoom(Rid widget, float zoom) {

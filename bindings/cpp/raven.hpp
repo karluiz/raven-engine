@@ -3047,6 +3047,9 @@ public:
 	/// Texture stretched to a rectangle and multiplied by a tint color.
 	void image(Rid texture, float x, float y, float width, float height, float r, float g, float b, float a) const { Rdraw_image(painter_, texture, x, y, width, height, r, g, b, a); }
 
+	/// The same with rounded corners (radius 0 = sharp).
+	void image_rounded(Rid texture, float x, float y, float width, float height, float radius, float r, float g, float b, float a) const { Rdraw_image_rounded(painter_, texture, x, y, width, height, radius, r, g, b, a); }
+
 	/// Draws UTF-8 text; (x, y) is the top-left corner of the first line.
 	/// font R_INVALID_ID uses the theme font.
 	/// size 0 uses R_METRIC_FONT_SIZE.

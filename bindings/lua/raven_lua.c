@@ -1719,6 +1719,7 @@ typedef struct rl_table {
 	void (*Rdraw_curve)(RPainter*, float, float, float, float, float, float, float, float, float, float, float, float, float);
 	void (*Rdraw_triangle)(RPainter*, float, float, float, float, float, float, float, float, float, float);
 	void (*Rdraw_image)(RPainter*, Rid, float, float, float, float, float, float, float, float);
+	void (*Rdraw_image_rounded)(RPainter*, Rid, float, float, float, float, float, float, float, float, float);
 	void (*Rdraw_text)(RPainter*, Rid, float, float, float, const char*, float, float, float, float);
 	void (*Rdraw_glass)(RPainter*, float, float, float, float, float, float, float, float, float);
 	float (*Rdraw_spring)(RPainter*, RSpring*, float, RMotion);
@@ -3571,6 +3572,7 @@ static const struct {
 	{"Rdraw_curve", offsetof(rl_table, Rdraw_curve)},
 	{"Rdraw_triangle", offsetof(rl_table, Rdraw_triangle)},
 	{"Rdraw_image", offsetof(rl_table, Rdraw_image)},
+	{"Rdraw_image_rounded", offsetof(rl_table, Rdraw_image_rounded)},
 	{"Rdraw_text", offsetof(rl_table, Rdraw_text)},
 	{"Rdraw_glass", offsetof(rl_table, Rdraw_glass)},
 	{"Rdraw_spring", offsetof(rl_table, Rdraw_spring)},
@@ -34754,6 +34756,36 @@ static int rl_w_Rdraw_image(lua_State* L) {
 	return results_;
 }
 
+static int rl_w_Rdraw_image_rounded(lua_State* L) {
+	void* a0;
+	uint32_t a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	float a6;
+	float a7;
+	float a8;
+	float a9;
+	float a10;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 11);
+	a0 = rl_ptr(L, 1, NULL);
+	a1 = rl_u32(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	a3 = (float)rl_number(L, 4, NULL);
+	a4 = (float)rl_number(L, 5, NULL);
+	a5 = (float)rl_number(L, 6, NULL);
+	a6 = (float)rl_number(L, 7, NULL);
+	a7 = (float)rl_number(L, 8, NULL);
+	a8 = (float)rl_number(L, 9, NULL);
+	a9 = (float)rl_number(L, 10, NULL);
+	a10 = (float)rl_number(L, 11, NULL);
+	RL(Rdraw_image_rounded)((RPainter*)a0, (Rid)a1, (float)a2, (float)a3, (float)a4, (float)a5, (float)a6, (float)a7, (float)a8, (float)a9, (float)a10);
+	return results_;
+}
+
 static int rl_w_Rdraw_text(lua_State* L) {
 	void* a0;
 	uint32_t a1;
@@ -39466,6 +39498,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rdraw_curve", rl_w_Rdraw_curve},
 	{"Rdraw_triangle", rl_w_Rdraw_triangle},
 	{"Rdraw_image", rl_w_Rdraw_image},
+	{"Rdraw_image_rounded", rl_w_Rdraw_image_rounded},
 	{"Rdraw_text", rl_w_Rdraw_text},
 	{"Rdraw_glass", rl_w_Rdraw_glass},
 	{"Rdraw_spring", rl_w_Rdraw_spring},

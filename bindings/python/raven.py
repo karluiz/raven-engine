@@ -19318,6 +19318,15 @@ def Rdraw_image(painter, texture, x, y, width, height, r, g, b, a):
     _lib.Rdraw_image(painter, texture, x, y, width, height, r, g, b, a)
 
 
+_lib.Rdraw_image_rounded.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
+_lib.Rdraw_image_rounded.restype = None
+
+
+def Rdraw_image_rounded(painter, texture, x, y, width, height, radius, r, g, b, a):
+    """The same with rounded corners (radius 0 = sharp)."""
+    _lib.Rdraw_image_rounded(painter, texture, x, y, width, height, radius, r, g, b, a)
+
+
 _lib.Rdraw_text.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_char_p, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float]
 _lib.Rdraw_text.restype = None
 

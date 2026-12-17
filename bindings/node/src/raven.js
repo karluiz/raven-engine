@@ -5784,6 +5784,7 @@ export const Rdraw_line = _lib.Rdraw_line;
 export const Rdraw_curve = _lib.Rdraw_curve;
 export const Rdraw_triangle = _lib.Rdraw_triangle;
 export const Rdraw_image = _lib.Rdraw_image;
+export const Rdraw_image_rounded = _lib.Rdraw_image_rounded;
 export const Rdraw_text = _lib.Rdraw_text;
 export const Rdraw_glass = _lib.Rdraw_glass;
 export function Rdraw_spring(painter, spring, target, motion) {

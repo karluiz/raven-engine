@@ -88,6 +88,7 @@ does it for anyone (containers).
 | `Rweb_view_reload`, `_stop`, `_go_back`, `_go_forward`, `_can_go_back`, `_can_go_forward` | the history |
 | `Rweb_view_get_url`, `_get_title`, `_is_loading`, `_is_ready`, `_get_error` | its state |
 | `Rweb_view_set_zoom(view, 1.25)` | the size of the content |
+| `Rweb_view_set_corner_radius(view, 12)` | rounded corners for the page |
 | `Rweb_view_get_texture` | the picture of the page, to draw it somewhere else as well |
 | `Rweb_view_set_event_callback` | `R_WEB_EVENT_NAVIGATED`, `_TITLE`, `_LOADING`, `_LOADED`, `_FAILED`. The action of the widget (`OnChanged`) fires when the address changes |
 

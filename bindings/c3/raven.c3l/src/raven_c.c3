@@ -9332,6 +9332,9 @@ extern fn void r_draw_triangle(RPainter* painter, float x0, float y0, float x1, 
 <* Texture stretched to a rectangle and multiplied by a tint color. *>
 extern fn void r_draw_image(RPainter* painter, Rid texture, float x, float y, float width, float height, float r, float g, float b, float a) @cname("Rdraw_image");
 
+<* The same with rounded corners (radius 0 = sharp). *>
+extern fn void r_draw_image_rounded(RPainter* painter, Rid texture, float x, float y, float width, float height, float radius, float r, float g, float b, float a) @cname("Rdraw_image_rounded");
+
 <* Draws UTF-8 text; (x, y) is the top-left corner of the first line. *>
 extern fn void r_draw_text(RPainter* painter, Rid font, float size, float x, float y, char* text, float r, float g, float b, float a) @cname("Rdraw_text");
 

@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1326 of the 1844 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 486 are raw only: call them through the package `raven`, imported as `raw`.
+// 1326 of the 1845 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 487 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (238):
@@ -132,9 +132,10 @@
 //     Rsystem_web_view_create Rmedia_player_create Rsound_play Rvideo_view_create Rpdf_document_create
 //     Rrich_text_editor_create Rdiff_view_create Rmermaid_view_create Rtest_find
 //
-//   a parameter of type RPainter* (14):
+//   a parameter of type RPainter* (15):
 //     Rdraw_rect Rdraw_shadow Rdraw_rect_outline Rdraw_circle Rdraw_line Rdraw_curve Rdraw_triangle
-//     Rdraw_image Rdraw_text Rdraw_glass Rdraw_spring Rdraw_push_clip_rect Rdraw_pop_clip_rect Rdraw_shader
+//     Rdraw_image Rdraw_image_rounded Rdraw_text Rdraw_glass Rdraw_spring Rdraw_push_clip_rect
+//     Rdraw_pop_clip_rect Rdraw_shader
 //
 //   a parameter of type const uint8_t* (10):
 //     Rclipboard_set_image Rwindow_set_icon Rdrag_set_image Rtexture_create_from_pixels Rtexture_update

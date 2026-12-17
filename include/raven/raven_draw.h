@@ -85,6 +85,10 @@ extern "C" {
 	RAVEN_API void Rdraw_image(RPainter* painter, Rid texture, float x, float y, float width, float height,
 		float r, float g, float b, float a);
 
+	/** @brief The same with rounded corners (radius 0 = sharp). */
+	RAVEN_API void Rdraw_image_rounded(RPainter* painter, Rid texture, float x, float y, float width, float height, float radius,
+		float r, float g, float b, float a);
+
 	/**
 	 * @brief Draws UTF-8 text; (x, y) is the top-left corner of the first line.
 	 * @param font R_INVALID_ID uses the theme font.

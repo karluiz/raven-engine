@@ -6887,6 +6887,8 @@ void Rdraw_curve(RPainter* painter, float x0, float y0, float cx0, float cy0, fl
 void Rdraw_triangle(RPainter* painter, float x0, float y0, float x1, float y1, float x2, float y2, float r, float g, float b, float a);
 /// Texture stretched to a rectangle and multiplied by a tint color.
 void Rdraw_image(RPainter* painter, Rid texture, float x, float y, float width, float height, float r, float g, float b, float a);
+/// The same with rounded corners (radius 0 = sharp).
+void Rdraw_image_rounded(RPainter* painter, Rid texture, float x, float y, float width, float height, float radius, float r, float g, float b, float a);
 /// Draws UTF-8 text; (x, y) is the top-left corner of the first line.
 /// font R_INVALID_ID uses the theme font.
 /// size 0 uses R_METRIC_FONT_SIZE.

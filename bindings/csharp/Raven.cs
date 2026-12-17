@@ -14423,6 +14423,12 @@ namespace Raven
         public static extern void Rdraw_image(IntPtr painter, uint texture, float x, float y, float width, float height, float r, float g, float b, float a);
 
         /// <summary>
+        /// The same with rounded corners (radius 0 = sharp).
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rdraw_image_rounded(IntPtr painter, uint texture, float x, float y, float width, float height, float radius, float r, float g, float b, float a);
+
+        /// <summary>
         /// Draws UTF-8 text; (x, y) is the top-left corner of the first line.
         /// font R_INVALID_ID uses the theme font.
         /// size 0 uses R_METRIC_FONT_SIZE.

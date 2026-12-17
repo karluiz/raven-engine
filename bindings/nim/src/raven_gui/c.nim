@@ -6570,6 +6570,8 @@ proc Rdraw_curve*(painter: ptr RPainter, x0: cfloat, y0: cfloat, cx0: cfloat, cy
 proc Rdraw_triangle*(painter: ptr RPainter, x0: cfloat, y0: cfloat, x1: cfloat, y1: cfloat, x2: cfloat, y2: cfloat, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
 proc Rdraw_image*(painter: ptr RPainter, texture: Rid, x: cfloat, y: cfloat, width: cfloat, height: cfloat, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
   ## Texture stretched to a rectangle and multiplied by a tint color.
+proc Rdraw_image_rounded*(painter: ptr RPainter, texture: Rid, x: cfloat, y: cfloat, width: cfloat, height: cfloat, radius: cfloat, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
+  ## The same with rounded corners (radius 0 = sharp).
 proc Rdraw_text*(painter: ptr RPainter, font: Rid, size: cfloat, x: cfloat, y: cfloat, text: cstring, r: cfloat, g: cfloat, b: cfloat, a: cfloat) {.rapi.}
   ## Draws UTF-8 text; (x, y) is the top-left corner of the first line.
   ## font R_INVALID_ID uses the theme font.

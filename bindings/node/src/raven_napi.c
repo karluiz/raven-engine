@@ -1673,6 +1673,7 @@ static struct {
 	void (*Rdraw_curve)(RPainter*, float, float, float, float, float, float, float, float, float, float, float, float, float);
 	void (*Rdraw_triangle)(RPainter*, float, float, float, float, float, float, float, float, float, float);
 	void (*Rdraw_image)(RPainter*, Rid, float, float, float, float, float, float, float, float);
+	void (*Rdraw_image_rounded)(RPainter*, Rid, float, float, float, float, float, float, float, float, float);
 	void (*Rdraw_text)(RPainter*, Rid, float, float, float, const char*, float, float, float, float);
 	void (*Rdraw_glass)(RPainter*, float, float, float, float, float, float, float, float, float);
 	float (*Rdraw_spring)(RPainter*, RSpring*, float, RMotion);
@@ -3523,6 +3524,7 @@ static const struct {
 	{"Rdraw_curve", offsetof(__typeof__(rn), Rdraw_curve)},
 	{"Rdraw_triangle", offsetof(__typeof__(rn), Rdraw_triangle)},
 	{"Rdraw_image", offsetof(__typeof__(rn), Rdraw_image)},
+	{"Rdraw_image_rounded", offsetof(__typeof__(rn), Rdraw_image_rounded)},
 	{"Rdraw_text", offsetof(__typeof__(rn), Rdraw_text)},
 	{"Rdraw_glass", offsetof(__typeof__(rn), Rdraw_glass)},
 	{"Rdraw_spring", offsetof(__typeof__(rn), Rdraw_spring)},
@@ -33726,6 +33728,38 @@ static napi_value rn_w_Rdraw_image(napi_env env, napi_callback_info info) {
 	return result_;
 }
 
+static napi_value rn_w_Rdraw_image_rounded(napi_env env, napi_callback_info info) {
+	size_t argc = 11;
+	napi_value argv[11];
+	napi_value result_ = NULL;
+	(void)env;
+	void* a0;
+	uint32_t a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	float a6;
+	float a7;
+	float a8;
+	float a9;
+	float a10;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_ptr(env, argv[0], &a0)) return NULL;
+	if (!rn_get_uint32(env, argv[1], &a1)) return NULL;
+	if (!rn_get_float(env, argv[2], &a2)) return NULL;
+	if (!rn_get_float(env, argv[3], &a3)) return NULL;
+	if (!rn_get_float(env, argv[4], &a4)) return NULL;
+	if (!rn_get_float(env, argv[5], &a5)) return NULL;
+	if (!rn_get_float(env, argv[6], &a6)) return NULL;
+	if (!rn_get_float(env, argv[7], &a7)) return NULL;
+	if (!rn_get_float(env, argv[8], &a8)) return NULL;
+	if (!rn_get_float(env, argv[9], &a9)) return NULL;
+	if (!rn_get_float(env, argv[10], &a10)) return NULL;
+	rn.Rdraw_image_rounded((RPainter*)a0, (Rid)a1, (float)a2, (float)a3, (float)a4, (float)a5, (float)a6, (float)a7, (float)a8, (float)a9, (float)a10);
+	return result_;
+}
+
 static napi_value rn_w_Rdraw_text(napi_env env, napi_callback_info info) {
 	size_t argc = 10;
 	napi_value argv[10];
@@ -38601,6 +38635,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rdraw_curve", NULL, rn_w_Rdraw_curve, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdraw_triangle", NULL, rn_w_Rdraw_triangle, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdraw_image", NULL, rn_w_Rdraw_image, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rdraw_image_rounded", NULL, rn_w_Rdraw_image_rounded, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdraw_text", NULL, rn_w_Rdraw_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdraw_glass", NULL, rn_w_Rdraw_glass, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rdraw_spring", NULL, rn_w_Rdraw_spring, NULL, NULL, NULL, napi_enumerable, NULL},

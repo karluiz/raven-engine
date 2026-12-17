@@ -132,6 +132,8 @@ extern "C" {
 
 	/** @brief Size of the content of the page: 1 = as the page asks, 1.25 = a quarter larger. */
 	RAVEN_WEB_API void Rweb_view_set_zoom(Rid view, float zoom);
+	/** @brief Draws the page with rounded corners, in logical units. 0: sharp (default). */
+	RAVEN_WEB_API void Rweb_view_set_corner_radius(Rid view, float radius);
 	RAVEN_WEB_API float Rweb_view_get_zoom(Rid view);
 
 	typedef enum RWebFrames {

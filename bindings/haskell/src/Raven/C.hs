@@ -10717,6 +10717,9 @@ foreign import ccall safe "Rdraw_triangle" rdraw_triangle :: Ptr RPainter -> CFl
 -- | Texture stretched to a rectangle and multiplied by a tint color.
 foreign import ccall safe "Rdraw_image" rdraw_image :: Ptr RPainter -> Rid -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
 
+-- | The same with rounded corners (radius 0 = sharp).
+foreign import ccall safe "Rdraw_image_rounded" rdraw_image_rounded :: Ptr RPainter -> Rid -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> CFloat -> IO ()
+
 -- | Draws UTF-8 text; (x, y) is the top-left corner of the first line.
 -- font R_INVALID_ID uses the theme font.
 -- size 0 uses R_METRIC_FONT_SIZE.
