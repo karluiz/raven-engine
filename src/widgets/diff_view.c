@@ -169,6 +169,7 @@ typedef struct rvn_dv_metrics_t {
 	float pane_x[2];
 	float text_x[2];
 	float text_w;
+	float inset;   /* from the frame to the rows */
 } rvn_dv_metrics_t;
 
 static void rvn_dv_init(rvn_widget_t* widget) {
@@ -688,9 +689,14 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 	rvn_widget_t* widget = &dv->base;
 	rvn_font_metrics_t fm;
 	float bar = rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE);
-	float inner_w = rvn_maxf(0.0f, widget->rect.w - 2.0f), inner_h, content, wide;
+	/* Rows are drawn in a square: kept far enough inside the frame that they never cover its
+	   rounded corners (a square inset d sits inside a corner of radius r once d >= r(1 - 1/sqrt 2)). */
+	float inset = rvn_maxf(1.0f, ceilf(rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS) * 0.3f));
+	float inner_w = rvn_maxf(0.0f, widget->rect.w - 2.0f * inset), inner_h, content, wide;
 	int vertical, horizontal, largest = 1, p;
 	uint32_t i;
+
+	m->inset = inset;
 
 	m->theme = rvn_widget_theme(widget);
 	m->font_id = g_rvn.mono_font;
@@ -702,7 +708,7 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 	if (m->char_w <= 0.0f) m->char_w = m->size * 0.6f;
 	m->tab = m->char_w * (float)RVN_DV_TAB_SIZE;
 	m->header = rvn_dv_has_header(dv) ? m->row + 6.0f : 0.0f;
-	inner_h = rvn_maxf(0.0f, widget->rect.h - 2.0f - m->header);
+	inner_h = rvn_maxf(0.0f, widget->rect.h - 2.0f * inset - m->header);
 
 	for (i = 0; i < dv->entry_count; i++) {
 		if (dv->entries[i].left > largest) largest = dv->entries[i].left;
@@ -728,10 +734,10 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 		}
 		break;
 	}
-	m->body = rvn_rect(1.0f, 1.0f + m->header, rvn_maxf(0.0f, inner_w - (vertical ? bar : 0.0f)),
+	m->body = rvn_rect(inset, inset + m->header, rvn_maxf(0.0f, inner_w - (vertical ? bar : 0.0f)),
 		rvn_maxf(0.0f, inner_h - (horizontal ? bar : 0.0f)));
-	m->vtrack = rvn_rect(widget->rect.w - 1.0f - bar, m->body.y, vertical ? bar : 0.0f, m->body.h);
-	m->htrack = rvn_rect(1.0f, m->body.y + m->body.h, m->body.w, horizontal ? bar : 0.0f);
+	m->vtrack = rvn_rect(widget->rect.w - inset - bar, m->body.y, vertical ? bar : 0.0f, m->body.h);
+	m->htrack = rvn_rect(inset, m->body.y + m->body.h, m->body.w, horizontal ? bar : 0.0f);
 	for (p = 0; p < m->panes; p++) {
 		float gutter = RVN_DV_MARK + (m->panes == 1 ? 2.0f * m->number_w : m->number_w) + m->sign_w;
 		m->pane_x[p] = m->body.x + m->pane_w * (float)p;
@@ -760,7 +766,7 @@ static void rvn_dv_rewrap(rvn_diff_view_t* dv) {
 	dv->hbar = hbar;
 	if (dv->wrap && widget->rect.w > 0.0f) {
 		/* (always with room for the scrollbar: the lines must not depend on how many there are) */
-		float pane = floorf((widget->rect.w - 2.0f - rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE)) / (float)m.panes);
+		float pane = floorf((widget->rect.w - 2.0f * m.inset - rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE)) / (float)m.panes);
 		float gutter = RVN_DV_MARK + (m.panes == 1 ? 2.0f * m.number_w : m.number_w) + m.sign_w;
 		columns = (int)floorf((pane - gutter - RVN_DV_PAD) / m.char_w);
 		if (columns < 12) columns = 0;
@@ -1121,11 +1127,14 @@ static void rvn_dv_paint(rvn_widget_t* widget, RPainter* painter) {
 	scroll_x = rvn_scrollbar_shown(&dv->hbar, painter);
 
 	rvn_paint_box(painter, rect, rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS), rvn_widget_color(widget, R_COLOR_INPUT),
-		rvn_widget_metric(widget, R_METRIC_BORDER_WIDTH), rvn_widget_color(widget, focused ? R_COLOR_FOCUS : R_COLOR_BORDER));
+		rvn_widget_metric(widget, R_METRIC_BORDER_WIDTH),
+		/* (a click gives it focus too: then the current change's bar is enough, and a frame in the
+		   same colour beside it read as a second, broken edge) */
+		rvn_widget_color(widget, focused && rvn_widget_focus_visible(widget) ? R_COLOR_FOCUS : R_COLOR_BORDER));
 
 	/* the names over the sides */
 	if (m.header > 0.0f) {
-		rvn_rect_t bar_rect = rvn_rect(1.0f, 1.0f, rect.w - 2.0f, m.header);
+		rvn_rect_t bar_rect = rvn_rect(m.inset, m.inset, rect.w - 2.0f * m.inset, m.header);
 		rvn_paint_push_clip(painter, bar_rect);
 		rvn_paint_rect(painter, bar_rect, header);
 		if (m.panes == 2) {
@@ -1134,10 +1143,10 @@ static void rvn_dv_paint(rvn_widget_t* widget, RPainter* painter) {
 			names[0] = dv->left_name;
 			names[1] = dv->right_name;
 			for (p = 0; p < 2; p++) {
-				rvn_rect_t cell = rvn_rect(m.pane_x[p] + RVN_DV_PAD + RVN_DV_MARK, 1.0f, m.pane_w - RVN_DV_PAD * 2.0f, m.header);
+				rvn_rect_t cell = rvn_rect(m.pane_x[p] + RVN_DV_PAD + RVN_DV_MARK, m.inset, m.pane_w - RVN_DV_PAD * 2.0f, m.header);
 				if (names[p]) rvn_paint_text_in(painter, R_INVALID_ID, ui_size, cell, 0.0f, names[p], -1, text);
 			}
-			rvn_paint_rect(painter, rvn_rect(m.pane_x[1] - 1.0f, 1.0f, 1.0f, m.header), separator);
+			rvn_paint_rect(painter, rvn_rect(m.pane_x[1] - 1.0f, m.inset, 1.0f, m.header), separator);
 		} else {
 			rvn_text_t* label = &dv->scratch;
 			label->length = 0;
@@ -1146,10 +1155,10 @@ static void rvn_dv_paint(rvn_widget_t* widget, RPainter* painter) {
 			} else {
 				rvn_text_add(label, dv->right_name ? dv->right_name : dv->left_name ? dv->left_name : "");
 			}
-			rvn_paint_text_in(painter, R_INVALID_ID, ui_size, rvn_rect(RVN_DV_PAD + RVN_DV_MARK, 1.0f, rect.w - RVN_DV_PAD * 2.0f, m.header),
+			rvn_paint_text_in(painter, R_INVALID_ID, ui_size, rvn_rect(m.inset + RVN_DV_PAD + RVN_DV_MARK, m.inset, rect.w - RVN_DV_PAD * 2.0f, m.header),
 				0.0f, label->data ? label->data : "", -1, text);
 		}
-		rvn_paint_rect(painter, rvn_rect(1.0f, m.header, rect.w - 2.0f, 1.0f), separator);
+		rvn_paint_rect(painter, rvn_rect(m.inset, m.inset + m.header - 1.0f, rect.w - 2.0f * m.inset, 1.0f), separator);
 		rvn_paint_pop_clip(painter);
 	}
 
