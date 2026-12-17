@@ -4347,6 +4347,9 @@ proc Rmenu_item_set_shortcut_text*(item: Rid, text: cstring) {.rapi.}
   ## Display-only shortcut hint; copied, never binds a key. Overrides
   ## the formatted shortcut without changing its binding. NULL restores the
   ## formatted shortcut; an empty string hides it. XML: ShortcutText.
+proc Rmenu_item_set_detail*(item: Rid, text: cstring) {.rapi.}
+  ## A second line under the text, quieter: what the item does, where it is. Copied; NULL
+  ## removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
 proc Rmenu_item_set_checkable*(item: Rid, checkable: cint) {.rapi.}
 proc Rmenu_item_set_checked*(item: Rid, checked: cint) {.rapi.}
 proc Rmenu_item_set_icon*(item: Rid, texture: Rid, u0: cfloat, v0: cfloat, u1: cfloat, v1: cfloat, tint: cint) {.rapi.}

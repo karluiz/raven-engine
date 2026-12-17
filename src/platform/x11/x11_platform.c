@@ -2289,6 +2289,7 @@ const rvn_platform_t* rvn_platform_x11(void) {
 		.window_set_state = rvn_x11_window_set_state,
 		.window_get_state = rvn_x11_window_get_state,
 		.window_begin_move = rvn_x11_window_begin_move,
+		.move_after_drag = R_TRUE,
 		.window_begin_resize = rvn_x11_window_begin_resize,
 		.window_set_backdrop = rvn_x11_window_set_backdrop,
 		.window_set_opacity = rvn_x11_window_set_opacity,

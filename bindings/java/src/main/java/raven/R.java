@@ -18111,6 +18111,23 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rmenu_item_set_detail$;
+
+    /**
+     * A second line under the text, quieter: what the item does, where it is. Copied; NULL
+     * removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+     */
+    public static void Rmenu_item_set_detail(int item, String text) {
+        MethodHandle $h = Rmenu_item_set_detail$;
+        if ($h == null) Rmenu_item_set_detail$ = $h = find("Rmenu_item_set_detail", FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment text$ = text == null ? MemorySegment.NULL : utf8($a, text);
+            $h.invokeExact(item, text$);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rmenu_item_set_checkable$;
 
     public static void Rmenu_item_set_checkable(int item, int checkable) {

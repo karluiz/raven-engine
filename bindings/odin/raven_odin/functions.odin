@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1325 of the 1843 functions of the C API are here, 32 are written by hand (the other files of this
+// 1326 of the 1844 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 486 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -3245,6 +3245,12 @@ menu_item_set_shortcut :: proc(item: Menu_Item, key: Key, modifiers: u32) {
 // formatted shortcut; an empty string hides it. XML: ShortcutText.
 menu_item_set_shortcut_text :: proc(item: Menu_Item, text: cstring) {
 	raw.Rmenu_item_set_shortcut_text(raw.Rid(item), text)
+}
+
+// A second line under the text, quieter: what the item does, where it is. Copied; NULL
+// removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+menu_item_set_detail :: proc(item: Menu_Item, text: cstring) {
+	raw.Rmenu_item_set_detail(raw.Rid(item), text)
 }
 
 menu_item_set_checkable :: proc(item: Menu_Item, checkable: i32) {

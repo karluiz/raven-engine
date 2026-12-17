@@ -4598,6 +4598,12 @@ fn void MenuItem.set_shortcut(self, Key key, Modifier modifiers) @inline => c::r
 *>
 fn void MenuItem.set_shortcut_text(self, ZString text) @inline => c::r_menu_item_set_shortcut_text((c::Rid)self, (char*)text);
 
+<*
+ A second line under the text, quieter: what the item does, where it is. Copied; NULL
+ removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+*>
+fn void MenuItem.set_detail(self, ZString text) @inline => c::r_menu_item_set_detail((c::Rid)self, (char*)text);
+
 fn void MenuItem.set_checkable(self, bool checkable) @inline => c::r_menu_item_set_checkable((c::Rid)self, (CInt)checkable);
 
 fn void MenuItem.set_checked(self, bool checked) @inline => c::r_menu_item_set_checked((c::Rid)self, (CInt)checked);

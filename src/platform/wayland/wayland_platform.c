@@ -3477,6 +3477,7 @@ const rvn_platform_t* rvn_platform_wayland(void) {
 		.window_begin_move = rvn_wl_window_begin_move,
 		.window_begin_resize = rvn_wl_window_begin_resize,
 		.native_regions = R_FALSE,
+		.move_after_drag = R_TRUE,
 		.window_set_backdrop = rvn_wl_window_set_backdrop,
 		.window_set_opacity = NULL,
 		.window_set_topmost = rvn_wl_window_set_topmost,

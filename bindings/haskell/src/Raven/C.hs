@@ -7473,6 +7473,10 @@ foreign import ccall safe "Rmenu_item_set_shortcut" rmenu_item_set_shortcut :: R
 -- formatted shortcut; an empty string hides it. XML: ShortcutText.
 foreign import ccall safe "Rmenu_item_set_shortcut_text" rmenu_item_set_shortcut_text :: Rid -> CString -> IO ()
 
+-- | A second line under the text, quieter: what the item does, where it is. Copied; NULL
+-- removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+foreign import ccall safe "Rmenu_item_set_detail" rmenu_item_set_detail :: Rid -> CString -> IO ()
+
 foreign import ccall safe "Rmenu_item_set_checkable" rmenu_item_set_checkable :: Rid -> CInt -> IO ()
 
 foreign import ccall safe "Rmenu_item_set_checked" rmenu_item_set_checked :: Rid -> CInt -> IO ()

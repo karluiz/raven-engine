@@ -881,6 +881,11 @@ extern "C" {
 	 * formatted shortcut; an empty string hides it. XML: ShortcutText.
 	 */
 	RAVEN_API void Rmenu_item_set_shortcut_text(Rid item, const char* text);
+	/**
+	 * @brief A second line under the text, quieter: what the item does, where it is. Copied; NULL
+	 * removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+	 */
+	RAVEN_API void Rmenu_item_set_detail(Rid item, const char* text);
 	RAVEN_API void Rmenu_item_set_checkable(Rid item, int checkable);
 	RAVEN_API void Rmenu_item_set_checked(Rid item, int checked);
 	/**

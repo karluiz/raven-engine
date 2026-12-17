@@ -776,6 +776,7 @@ const _symbols = {
 	Rmenu_item_get_text: { args: ["u32"], returns: "cstring" },
 	Rmenu_item_set_shortcut: { args: ["u32", "i32", "u32"], returns: "void" },
 	Rmenu_item_set_shortcut_text: { args: ["u32", "ptr"], returns: "void" },
+	Rmenu_item_set_detail: { args: ["u32", "ptr"], returns: "void" },
 	Rmenu_item_set_checkable: { args: ["u32", "i32"], returns: "void" },
 	Rmenu_item_set_checked: { args: ["u32", "i32"], returns: "void" },
 	Rmenu_item_set_icon: { args: ["u32", "u32", "f32", "f32", "f32", "f32", "i32"], returns: "void" },
@@ -13615,6 +13616,14 @@ export function Rmenu_item_set_shortcut(item: Rid, key: RKey, modifiers: number)
  */
 export function Rmenu_item_set_shortcut_text(item: Rid, text: string | null): void {
 	_lib.Rmenu_item_set_shortcut_text(item, _s(text));
+}
+
+/**
+ * A second line under the text, quieter: what the item does, where it is. Copied; NULL
+ * removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+ */
+export function Rmenu_item_set_detail(item: Rid, text: string | null): void {
+	_lib.Rmenu_item_set_detail(item, _s(text));
 }
 
 export function Rmenu_item_set_checkable(item: Rid, checkable: number): void {

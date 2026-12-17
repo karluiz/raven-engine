@@ -34,6 +34,8 @@ typedef struct rvn_menu_item_t {
 	Rid icon;
 	float icon_uv[4];
 	int icon_tint;
+	/** Second line under the text (Rmenu_item_set_detail), or NULL. */
+	char* detail;
 } rvn_menu_item_t;
 
 typedef struct rvn_menu_t {
@@ -69,10 +71,28 @@ typedef struct rvn_menu_bar_t {
 #define RVN_MENU_GUTTER 24.0f
 /* Room between the shortcuts (and the arrows of the sub-menus) and the right edge: as much as the texts have on the left. */
 #define RVN_MENU_END RVN_MENU_GUTTER
+/* What an entry is taller by when it has a second line. */
+#define RVN_MENU_DETAIL 18.0f
 #define RVN_MENU_ICON 14.0f
 #define RVN_MENU_ICON_COLUMN 20.0f
 
 /* R_TRUE when an item of the menu has an icon : the texts of every item move right of the icon column. */
+static int rvn_menu_has_icons(const rvn_widget_t* widget);
+static const char* rvn_menu_entry_detail(const rvn_widget_t* menu, const rvn_widget_t* child);
+
+/* The icon of an entry, larger beside two lines; and the column, as wide as the largest. */
+static float rvn_menu_icon_size(const rvn_widget_t* menu, const rvn_widget_t* child) {
+	return rvn_menu_entry_detail(menu, child) ? RVN_MENU_ICON + 4.0f : RVN_MENU_ICON;
+}
+
+static float rvn_menu_icon_column(const rvn_widget_t* widget) {
+	float size = 0.0f;
+	uint32_t i;
+	if (!rvn_menu_has_icons(widget)) return 0.0f;
+	for (i = 0; i < widget->child_count; i++) size = rvn_maxf(size, rvn_menu_icon_size(widget, widget->children[i]));
+	return size > RVN_MENU_ICON ? size + 12.0f : RVN_MENU_ICON_COLUMN;
+}
+
 static int rvn_menu_has_icons(const rvn_widget_t* widget) {
 	uint32_t i;
 	for (i = 0; i < widget->child_count; i++) {
@@ -160,6 +180,7 @@ static void rvn_menu_item_destroy(rvn_widget_t* widget) {
 	rvn_free(item->text);
 	rvn_free(item->shortcut_text);
 	rvn_free(item->shortcut_hint);
+	rvn_free(item->detail);
 }
 
 static const char* rvn_menu_shortcut_text(const rvn_menu_item_t* item) {
@@ -211,6 +232,8 @@ static int rvn_menu_item_set_attribute(rvn_widget_t* widget, const char* name, c
 		rvn_menu_item_set_shortcut(widget, key, modifiers);
 	} else if (RVN_ATTR("ShortcutText")) {
 		Rmenu_item_set_shortcut_text(widget->id, value);
+	} else if (RVN_ATTR("Detail")) {
+		Rmenu_item_set_detail(widget->id, value);
 	} else if (RVN_ATTR("Checkable")) {
 		if (!rvn_parse_bool(value, &item->checkable)) return R_FALSE;
 	} else if (RVN_ATTR("Checked")) {
@@ -268,8 +291,15 @@ static const char* rvn_menu_entry_text(const rvn_widget_t* child) {
 	return text ? text : "";
 }
 
+/* The second line of an entry, or NULL; the menus of the platforms have none. */
+static const char* rvn_menu_entry_detail(const rvn_widget_t* menu, const rvn_widget_t* child) {
+	const char* detail = child->cls->type == R_WIDGET_MENU_ITEM ? ((const rvn_menu_item_t*)child)->detail : NULL;
+	return detail && detail[0] && rvn_widget_family(menu) == RVN_FAMILY_RAVEN ? detail : NULL;
+}
+
 static float rvn_menu_entry_height(const rvn_widget_t* menu, const rvn_widget_t* child) {
-	return rvn_menu_entry_is_separator(child) ? RVN_MENU_SEPARATOR_HEIGHT : rvn_widget_metric(menu, R_METRIC_ROW_HEIGHT) + 2.0f;
+	if (rvn_menu_entry_is_separator(child)) return RVN_MENU_SEPARATOR_HEIGHT;
+	return rvn_widget_metric(menu, R_METRIC_ROW_HEIGHT) + 2.0f + (rvn_menu_entry_detail(menu, child) ? RVN_MENU_DETAIL : 0.0f);
 }
 
 /* An entry can be highlighted and triggered. */
@@ -294,13 +324,16 @@ static rvn_vec2_t rvn_menu_measure(rvn_widget_t* widget) {
 		height += rvn_menu_entry_height(widget, child);
 		if (rvn_menu_entry_is_separator(child)) continue;
 		text_width = rvn_maxf(text_width, rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, rvn_menu_entry_text(child)));
+		if (rvn_menu_entry_detail(widget, child)) {
+			text_width = rvn_maxf(text_width, rvn_widget_text_width(widget, R_INVALID_ID, rvn_widget_font_size(widget, 0.0f) - 1.0f, rvn_menu_entry_detail(widget, child)));
+		}
 		if (child->cls->type == R_WIDGET_MENU_ITEM) {
 			shortcut_width = rvn_maxf(shortcut_width,
 				rvn_widget_text_width(widget, R_INVALID_ID, 0.0f, rvn_menu_shortcut_text((rvn_menu_item_t*)child)));
 		}
 	}
 	/* check gutter | icons | text | gap | shortcut or the sub-menu arrow | the same room as on the left */
-	return rvn_vec2(ceilf(RVN_MENU_GUTTER + (rvn_menu_has_icons(widget) ? RVN_MENU_ICON_COLUMN : 0.0f) + text_width + 28.0f +
+	return rvn_vec2(ceilf(RVN_MENU_GUTTER + rvn_menu_icon_column(widget) + text_width + 28.0f +
 		shortcut_width + RVN_MENU_END), ceilf(height));
 }
 
@@ -497,7 +530,7 @@ static void rvn_menu_paint(rvn_widget_t* widget, RPainter* painter) {
 	float font_size = rvn_widget_font_size(widget, 0.0f);
 	rvn_color_t text = rvn_widget_color(widget, R_COLOR_TEXT);
 	rvn_color_t dim = rvn_widget_color(widget, R_COLOR_TEXT_DISABLED);
-	const int icons = rvn_menu_has_icons(widget);
+	const float icon_column = rvn_menu_icon_column(widget);
 	uint32_t i;
 
 	if (rvn_widget_family(widget) != RVN_FAMILY_RAVEN) {
@@ -541,12 +574,19 @@ static void rvn_menu_paint(rvn_widget_t* widget, RPainter* painter) {
 		if (child->cls->type == R_WIDGET_MENU_ITEM && ((rvn_menu_item_t*)child)->has_icon) {
 			const rvn_menu_item_t* item = (const rvn_menu_item_t*)child;
 			rvn_color_t tint = rvn_icon_tint(item->icon, item->icon_tint, color, rvn_rgba(1.0f, 1.0f, 1.0f, enabled ? 1.0f : 0.45f));
-			rvn_paint_image(painter, rvn_rect(row.x + RVN_MENU_GUTTER - RVN_MENU_PADDING, floorf(row.y + (row.h - RVN_MENU_ICON) * 0.5f),
-				RVN_MENU_ICON, RVN_MENU_ICON), item->icon, item->icon_uv, tint, 0.0f);
+			float size = rvn_menu_icon_size(widget, child);
+			rvn_paint_image(painter, rvn_rect(row.x + RVN_MENU_GUTTER - RVN_MENU_PADDING, floorf(row.y + (row.h - size) * 0.5f),
+				size, size), item->icon, item->icon_uv, tint, 0.0f);
 		}
-		rvn_paint_text_in(painter, R_INVALID_ID, font_size,
-			rvn_rect(row.x + RVN_MENU_GUTTER - RVN_MENU_PADDING + (icons ? RVN_MENU_ICON_COLUMN : 0.0f), row.y, row.w, row.h), 0.0f,
-			rvn_menu_entry_text(child), -1, color);
+		{
+			const char* detail = rvn_menu_entry_detail(widget, child);
+			float x = row.x + RVN_MENU_GUTTER - RVN_MENU_PADDING + icon_column;
+			/* (the two lines stand close together, in the middle of the entry) */
+			float line = detail ? rvn_widget_metric(widget, R_METRIC_ROW_HEIGHT) * 0.5f + 5.0f : row.h;
+			float top = detail ? row.y + floorf((row.h - line * 2.0f) * 0.5f) : row.y;
+			rvn_paint_text_in(painter, R_INVALID_ID, font_size, rvn_rect(x, top, row.w, line), 0.0f, rvn_menu_entry_text(child), -1, color);
+			if (detail) rvn_paint_text_in(painter, R_INVALID_ID, font_size - 1.0f, rvn_rect(x, top + line, row.w, line), 0.0f, detail, -1, rvn_color_mix(color, dim, 0.75f));
+		}
 
 		if (child->cls->type == R_WIDGET_MENU) {
 			rvn_paint_icon(painter, RVN_ICON_CHEVRON_RIGHT, row.x + row.w - (RVN_MENU_END - RVN_MENU_PADDING) - 2.0f, row.y + row.h * 0.5f, 7.0f, color);
@@ -1209,6 +1249,13 @@ void Rmenu_item_set_shortcut(Rid id, RKey key, Ruint modifiers) {
 void Rmenu_item_set_shortcut_text(Rid id, const char* text) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_MENU_ITEM);
 	rvn_str_set(&((rvn_menu_item_t*)widget)->shortcut_hint, text);
+	if (widget->parent) rvn_widget_invalidate_layout(widget->parent);
+	rvn_widget_invalidate_paint(widget);
+}
+
+void Rmenu_item_set_detail(Rid id, const char* text) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_MENU_ITEM);
+	rvn_str_set(&((rvn_menu_item_t*)widget)->detail, text);
 	if (widget->parent) rvn_widget_invalidate_layout(widget->parent);
 	rvn_widget_invalidate_paint(widget);
 }

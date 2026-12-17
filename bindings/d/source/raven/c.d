@@ -4664,6 +4664,9 @@ void Rmenu_item_set_shortcut(Rid item, RKey key, uint modifiers);
 /// the formatted shortcut without changing its binding. NULL restores the
 /// formatted shortcut; an empty string hides it. XML: ShortcutText.
 void Rmenu_item_set_shortcut_text(Rid item, const(char)* text);
+/// A second line under the text, quieter: what the item does, where it is. Copied; NULL
+/// removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+void Rmenu_item_set_detail(Rid item, const(char)* text);
 void Rmenu_item_set_checkable(Rid item, int checkable);
 void Rmenu_item_set_checked(Rid item, int checked);
 /// Icon drawn before the text of a menu item (after the check mark column).

@@ -398,6 +398,12 @@ typedef struct rvn_platform_t {
 	 */
 	int native_regions;
 	/**
+	 * R_TRUE: window_begin_move is called once the pointer, held on the title bar, has moved a little, not on the
+	 * press. A press that only raises the window must not start a move: a tiling compositor takes the window out of
+	 * its place at once, and one told after the release leaves it stuck to the pointer.
+	 */
+	int move_after_drag;
+	/**
 	 * Optional (may be NULL). What the window system shows behind a window
 	 * created with R_WINDOW_TRANSPARENT: a RBackdrop. `dark` tells which
 	 * tint the materials of the OS take. Returns the RBackdrop it could give

@@ -5762,6 +5762,12 @@ extern fn void r_menu_item_set_shortcut(Rid item, RKey key, Ruint modifiers) @cn
 *>
 extern fn void r_menu_item_set_shortcut_text(Rid item, char* text) @cname("Rmenu_item_set_shortcut_text");
 
+<*
+ A second line under the text, quieter: what the item does, where it is. Copied; NULL
+ removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+*>
+extern fn void r_menu_item_set_detail(Rid item, char* text) @cname("Rmenu_item_set_detail");
+
 extern fn void r_menu_item_set_checkable(Rid item, CInt checkable) @cname("Rmenu_item_set_checkable");
 
 extern fn void r_menu_item_set_checked(Rid item, CInt checked) @cname("Rmenu_item_set_checked");

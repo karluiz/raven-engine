@@ -940,6 +940,8 @@ struct rvn_window_t {
 	float click_x, click_y;
 	int click_count;
 	int click_button;
+	/** The left button is held on the title bar and the window has not begun to move (rvn_platform_t::move_after_drag). */
+	int caption_held;
 	RCursor cursor;
 	/** Custom header: the resize edge under the pointer, when the window system does not handle them itself. */
 	rvn_pregion_t edge;

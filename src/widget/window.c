@@ -1577,6 +1577,9 @@ void rvn_window_request_close(rvn_window_t* window) {
 	rvn_dispatch_end();
 }
 
+/* How far the pointer goes on the title bar, with the button held, before the window follows it. */
+#define RVN_CAPTION_DRAG_DISTANCE 6.0f
+
 /* The window system took the pointer (it moves or resizes the window): nothing is pressed any more. */
 static void rvn_window_lose_pointer(rvn_window_t* window) {
 	window->capture = NULL;
@@ -1597,6 +1600,11 @@ static int rvn_window_press_region(rvn_window_t* window, float x, float y) {
 	if (g_rvn.platform->native_regions || window->capture) return R_FALSE;
 	region = rvn_window_region(window, x, y);
 	if (region == RVN_PREGION_CLIENT) return R_FALSE;
+	if (region == RVN_PREGION_CAPTION && clicks != 2 && g_rvn.platform->move_after_drag) {
+		/* (rvn_window_caption_drag begins the move) */
+		window->caption_held = R_TRUE;
+		return R_TRUE;
+	}
 	rvn_window_lose_pointer(window);
 	if (window->dead) return R_TRUE;
 	if (region != RVN_PREGION_CAPTION) {
@@ -1608,6 +1616,23 @@ static int rvn_window_press_region(rvn_window_t* window, float x, float y) {
 		window->click_count = clicks;
 		g_rvn.platform->window_begin_move(window->platform);
 	}
+	return R_TRUE;
+}
+
+/* The pointer moves with the left button held on the title bar. R_TRUE: the move is not for the widgets. */
+static int rvn_window_caption_drag(rvn_window_t* window, float x, float y) {
+	int clicks = window->click_count;
+	if (!window->caption_held) return R_FALSE;
+	if (!(window->buttons & (1u << R_MOUSE_LEFT))) {
+		window->caption_held = R_FALSE;
+		return R_FALSE;
+	}
+	if (fabsf(x - window->click_x) < RVN_CAPTION_DRAG_DISTANCE && fabsf(y - window->click_y) < RVN_CAPTION_DRAG_DISTANCE) return R_TRUE;
+	window->caption_held = R_FALSE;
+	rvn_window_lose_pointer(window);
+	if (window->dead) return R_TRUE;
+	window->click_count = clicks;
+	g_rvn.platform->window_begin_move(window->platform);
 	return R_TRUE;
 }
 
@@ -2028,6 +2053,8 @@ static void rvn_window_mouse_move(rvn_window_t* window, float x, float y) {
 		rvn_window_tooltip_arm(window);
 	}
 
+	if (rvn_window_caption_drag(window, x, y)) return;
+
 	/* custom header: the edges resize the window and are not part of the content */
 	if (((window->window_flags & R_WINDOW_CUSTOM_HEADER) || window->pip) && !g_rvn.platform->native_regions && !window->capture) {
 		rvn_pregion_t region = window->buttons ? RVN_PREGION_CLIENT : rvn_window_region(window, x, y);
@@ -2107,6 +2134,11 @@ static void rvn_window_mouse_button_send(rvn_window_t* window, RMouseButton butt
 	if (pressed) window->buttons |= 1u << button;
 	else window->buttons &= ~(1u << button);
 	rvn_window_tooltip_hide(window);
+	if (window->caption_held && button == R_MOUSE_LEFT) {
+		/* released where it was pressed: a click on the title bar */
+		window->caption_held = R_FALSE;
+		if (!pressed) return;
+	}
 
 	{
 		REvent hooked = rvn_window_event(window, pressed ? R_EVENT_MOUSE_DOWN : R_EVENT_MOUSE_UP);

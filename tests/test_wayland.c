@@ -746,6 +746,25 @@ static void do_pointer_press(void* unused) {
 	EVENT0(C.pointer, wl_pointer, "frame");
 }
 
+/* (what the compositor sends of a pointer over the surface made last) */
+static void do_pointer_at_last_surface(void* argument) {
+	point* p = (point*)argument;
+	EVENT(C.pointer, wl_pointer, "enter", S.display_next_serial(C.display), C.last_surface, (int32_t)(p->x * 256.0), (int32_t)(p->y * 256.0));
+	EVENT0(C.pointer, wl_pointer, "frame");
+}
+
+static void do_pointer_to(void* argument) {
+	point* p = (point*)argument;
+	EVENT(C.pointer, wl_pointer, "motion", 3u, (int32_t)(p->x * 256.0), (int32_t)(p->y * 256.0));
+	EVENT0(C.pointer, wl_pointer, "frame");
+}
+
+static void do_pointer_release(void* unused) {
+	(void)unused;
+	EVENT(C.pointer, wl_pointer, "button", S.display_next_serial(C.display), 4u, 0x110u, 0u);
+	EVENT0(C.pointer, wl_pointer, "frame");
+}
+
 static void do_wheel(void* unused) {
 	(void)unused;
 	EVENT(C.pointer, wl_pointer, "axis_source", 0u);
@@ -1408,6 +1427,42 @@ static void test_wayland(void) {
 	CHECK(C.acked_serial == C.configure_serial);
 	pthread_mutex_unlock(&g_lock);
 	Rwindow_destroy(hidden);
+
+	/* a title bar of the window's own: a click on it starts no move; held and dragged, it does, with the serial of the press */
+	{
+		const char* xml = "<Window Width=\"400\" Height=\"200\" CustomHeader=\"true\"><VBox><HeaderBar Name=\"bar\" Height=\"44\" Title=\"T\"/></VBox></Window>";
+		Rid own = Rwindow_create_from_xml(xml, strlen(xml));
+		point at = { 200.0, 22.0 };
+		int before;
+		settle(30);
+		pthread_mutex_lock(&g_lock);
+		before = C.moves;
+		pthread_mutex_unlock(&g_lock);
+		compositor_do(do_pointer_release, NULL);
+		compositor_do(do_pointer_at_last_surface, &at);
+		settle(10);
+		compositor_do(do_pointer_press, NULL);
+		settle(10);
+		at.x = 202.0;
+		compositor_do(do_pointer_to, &at);
+		settle(10);
+		compositor_do(do_pointer_release, NULL);
+		at.x = 260.0;
+		compositor_do(do_pointer_to, &at);
+		settle(10);
+		pthread_mutex_lock(&g_lock);
+		CHECK(C.moves == before);
+		pthread_mutex_unlock(&g_lock);
+		compositor_do(do_pointer_press, NULL);
+		at.x = 270.0;
+		compositor_do(do_pointer_to, &at);
+		settle(20);
+		pthread_mutex_lock(&g_lock);
+		CHECK(C.moves == before + 1 && C.move_serial == C.button_serial);
+		pthread_mutex_unlock(&g_lock);
+		compositor_do(do_pointer_release, NULL);
+		Rwindow_destroy(own);
+	}
 
 	Rshutdown();
 }

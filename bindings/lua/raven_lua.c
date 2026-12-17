@@ -698,6 +698,7 @@ typedef struct rl_table {
 	const char* (*Rmenu_item_get_text)(Rid);
 	void (*Rmenu_item_set_shortcut)(Rid, RKey, Ruint);
 	void (*Rmenu_item_set_shortcut_text)(Rid, const char*);
+	void (*Rmenu_item_set_detail)(Rid, const char*);
 	void (*Rmenu_item_set_checkable)(Rid, int);
 	void (*Rmenu_item_set_checked)(Rid, int);
 	void (*Rmenu_item_set_icon)(Rid, Rid, float, float, float, float, int);
@@ -2549,6 +2550,7 @@ static const struct {
 	{"Rmenu_item_get_text", offsetof(rl_table, Rmenu_item_get_text)},
 	{"Rmenu_item_set_shortcut", offsetof(rl_table, Rmenu_item_set_shortcut)},
 	{"Rmenu_item_set_shortcut_text", offsetof(rl_table, Rmenu_item_set_shortcut_text)},
+	{"Rmenu_item_set_detail", offsetof(rl_table, Rmenu_item_set_detail)},
 	{"Rmenu_item_set_checkable", offsetof(rl_table, Rmenu_item_set_checkable)},
 	{"Rmenu_item_set_checked", offsetof(rl_table, Rmenu_item_set_checked)},
 	{"Rmenu_item_set_icon", offsetof(rl_table, Rmenu_item_set_icon)},
@@ -18907,6 +18909,18 @@ static int rl_w_Rmenu_item_set_shortcut_text(lua_State* L) {
 	a0 = rl_u32(L, 1, NULL);
 	a1 = rl_str(L, 2, NULL);
 	RL(Rmenu_item_set_shortcut_text)((Rid)a0, a1);
+	return results_;
+}
+
+static int rl_w_Rmenu_item_set_detail(lua_State* L) {
+	uint32_t a0;
+	const char* a1;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_str(L, 2, NULL);
+	RL(Rmenu_item_set_detail)((Rid)a0, a1);
 	return results_;
 }
 
@@ -38431,6 +38445,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rmenu_item_get_text", rl_w_Rmenu_item_get_text},
 	{"Rmenu_item_set_shortcut", rl_w_Rmenu_item_set_shortcut},
 	{"Rmenu_item_set_shortcut_text", rl_w_Rmenu_item_set_shortcut_text},
+	{"Rmenu_item_set_detail", rl_w_Rmenu_item_set_detail},
 	{"Rmenu_item_set_checkable", rl_w_Rmenu_item_set_checkable},
 	{"Rmenu_item_set_checked", rl_w_Rmenu_item_set_checked},
 	{"Rmenu_item_set_icon", rl_w_Rmenu_item_set_icon},

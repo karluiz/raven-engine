@@ -4683,6 +4683,14 @@ func MenuItemSetShortcutText(item ID, text string) {
 	C.Rmenu_item_set_shortcut_text(C.Rid(item), text_)
 }
 
+// MenuItemSetDetail: A second line under the text, quieter: what the item does, where it is. Copied; NULL
+// removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+func MenuItemSetDetail(item ID, text string) {
+	text_ := C.CString(text)
+	defer C.free(unsafe.Pointer(text_))
+	C.Rmenu_item_set_detail(C.Rid(item), text_)
+}
+
 func MenuItemSetCheckable(item ID, checkable int) {
 	C.Rmenu_item_set_checkable(C.Rid(item), C.int(checkable))
 }

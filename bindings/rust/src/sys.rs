@@ -4360,6 +4360,9 @@ extern "C" {
     /// the formatted shortcut without changing its binding. NULL restores the
     /// formatted shortcut; an empty string hides it. XML: ShortcutText.
     pub fn Rmenu_item_set_shortcut_text(item: Rid, text: *const c_char);
+    /// A second line under the text, quieter: what the item does, where it is. Copied; NULL
+    /// removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+    pub fn Rmenu_item_set_detail(item: Rid, text: *const c_char);
     pub fn Rmenu_item_set_checkable(item: Rid, checkable: c_int);
     pub fn Rmenu_item_set_checked(item: Rid, checked: c_int);
     /// Icon drawn before the text of a menu item (after the check mark column).

@@ -4317,6 +4317,9 @@ foreign lib {
 	// the formatted shortcut without changing its binding. NULL restores the
 	// formatted shortcut; an empty string hides it. XML: ShortcutText.
 	Rmenu_item_set_shortcut_text :: proc(item: Rid, text: cstring) ---
+	// A second line under the text, quieter: what the item does, where it is. Copied; NULL
+	// removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+	Rmenu_item_set_detail :: proc(item: Rid, text: cstring) ---
 	Rmenu_item_set_checkable :: proc(item: Rid, checkable: i32) ---
 	Rmenu_item_set_checked :: proc(item: Rid, checked: i32) ---
 	// Icon drawn before the text of a menu item (after the check mark column).

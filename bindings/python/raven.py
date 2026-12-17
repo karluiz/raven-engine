@@ -9726,6 +9726,16 @@ def Rmenu_item_set_shortcut_text(item, text):
     _lib.Rmenu_item_set_shortcut_text(item, _s(text))
 
 
+_lib.Rmenu_item_set_detail.argtypes = [ctypes.c_uint32, ctypes.c_char_p]
+_lib.Rmenu_item_set_detail.restype = None
+
+
+def Rmenu_item_set_detail(item, text):
+    """A second line under the text, quieter: what the item does, where it is. Copied; NULL
+    removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail."""
+    _lib.Rmenu_item_set_detail(item, _s(text))
+
+
 _lib.Rmenu_item_set_checkable.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rmenu_item_set_checkable.restype = None
 

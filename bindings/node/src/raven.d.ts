@@ -6943,6 +6943,12 @@ export function Rmenu_item_set_shortcut(item: Rid, key: RKey, modifiers: number)
  */
 export function Rmenu_item_set_shortcut_text(item: Rid, text: string | null): void;
 
+/**
+ * A second line under the text, quieter: what the item does, where it is. Copied; NULL
+ * removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+ */
+export function Rmenu_item_set_detail(item: Rid, text: string | null): void;
+
 export function Rmenu_item_set_checkable(item: Rid, checkable: number): void;
 
 export function Rmenu_item_set_checked(item: Rid, checked: number): void;

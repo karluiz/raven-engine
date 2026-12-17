@@ -8618,6 +8618,13 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rmenu_item_set_shortcut_text(uint item, [MarshalAs(Utf8.Str)] string text);
 
+        /// <summary>
+        /// A second line under the text, quieter: what the item does, where it is. Copied; NULL
+        /// removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rmenu_item_set_detail(uint item, [MarshalAs(Utf8.Str)] string text);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rmenu_item_set_checkable(uint item, int checkable);
 

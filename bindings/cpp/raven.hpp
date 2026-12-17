@@ -1137,6 +1137,10 @@ public:
 	/// formatted shortcut; an empty string hides it. XML: ShortcutText.
 	void set_shortcut_text(const char* text) const { Rmenu_item_set_shortcut_text(id_, text); }
 
+	/// A second line under the text, quieter: what the item does, where it is. Copied; NULL
+	/// removes it. Drawn by the looks of Raven; the menus of the platforms leave it out. XML: Detail.
+	void set_detail(const char* text) const { Rmenu_item_set_detail(id_, text); }
+
 	void set_checkable(int checkable) const { Rmenu_item_set_checkable(id_, checkable); }
 
 	void set_checked(int checked) const { Rmenu_item_set_checked(id_, checked); }
