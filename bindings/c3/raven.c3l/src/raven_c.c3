@@ -5426,6 +5426,9 @@ extern fn void r_text_input_set_max_length(Rid text_input, CInt max_length) @cna
 
 extern fn void r_text_input_select_all(Rid text_input) @cname("Rtext_input_select_all");
 
+<* Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`. *>
+extern fn void r_text_input_select(Rid text_input, CInt start, CInt end) @cname("Rtext_input_select");
+
 <* What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT. *>
 extern fn void r_text_input_set_input_type(Rid text_input, RTextInputType type) @cname("Rtext_input_set_input_type");
 

@@ -4332,6 +4332,9 @@ fn void TextInput.set_max_length(self, CInt max_length) @inline => c::r_text_inp
 
 fn void TextInput.select_all(self) @inline => c::r_text_input_select_all((c::Rid)self);
 
+<* Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`. *>
+fn void TextInput.select(self, CInt start, CInt end) @inline => c::r_text_input_select((c::Rid)self, start, end);
+
 <* What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT. *>
 fn void TextInput.set_input_type(self, TextInputType type) @inline => c::r_text_input_set_input_type((c::Rid)self, (c::RTextInputType)type);
 

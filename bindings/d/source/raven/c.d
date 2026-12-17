@@ -4465,6 +4465,8 @@ void Rtext_input_set_read_only(Rid text_input, int read_only);
 /// Maximum number of characters. 0 = no limit (default).
 void Rtext_input_set_max_length(Rid text_input, int max_length);
 void Rtext_input_select_all(Rid text_input);
+/// Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+void Rtext_input_select(Rid text_input, int start, int end);
 /// What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
 void Rtext_input_set_input_type(Rid text_input, RTextInputType type);
 RTextInputType Rtext_input_get_input_type(Rid text_input);

@@ -4603,6 +4603,7 @@ export const Rtext_input_is_read_only = _lib.Rtext_input_is_read_only;
 export const Rtext_input_set_read_only = _lib.Rtext_input_set_read_only;
 export const Rtext_input_set_max_length = _lib.Rtext_input_set_max_length;
 export const Rtext_input_select_all = _lib.Rtext_input_select_all;
+export const Rtext_input_select = _lib.Rtext_input_select;
 export const Rtext_input_set_input_type = _lib.Rtext_input_set_input_type;
 export const Rtext_input_get_input_type = _lib.Rtext_input_get_input_type;
 export const Rtext_input_set_return_key = _lib.Rtext_input_set_return_key;

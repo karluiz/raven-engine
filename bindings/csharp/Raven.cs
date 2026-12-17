@@ -8088,6 +8088,12 @@ namespace Raven
         public static extern void Rtext_input_select_all(uint text_input);
 
         /// <summary>
+        /// Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rtext_input_select(uint text_input, int start, int end);
+
+        /// <summary>
         /// What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

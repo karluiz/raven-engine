@@ -668,6 +668,7 @@ const _symbols = {
 	Rtext_input_set_read_only: { args: ["u32", "i32"], returns: "void" },
 	Rtext_input_set_max_length: { args: ["u32", "i32"], returns: "void" },
 	Rtext_input_select_all: { args: ["u32"], returns: "void" },
+	Rtext_input_select: { args: ["u32", "i32", "i32"], returns: "void" },
 	Rtext_input_set_input_type: { args: ["u32", "i32"], returns: "void" },
 	Rtext_input_get_input_type: { args: ["u32"], returns: "i32" },
 	Rtext_input_set_return_key: { args: ["u32", "i32"], returns: "void" },
@@ -13052,6 +13053,11 @@ export function Rtext_input_set_max_length(text_input: Rid, max_length: number):
 
 export function Rtext_input_select_all(text_input: Rid): void {
 	_lib.Rtext_input_select_all(text_input);
+}
+
+/** Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`. */
+export function Rtext_input_select(text_input: Rid, start: number, end: number): void {
+	_lib.Rtext_input_select(text_input, start, end);
 }
 
 /** What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT. */

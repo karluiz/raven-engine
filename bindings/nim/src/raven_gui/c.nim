@@ -4148,6 +4148,8 @@ proc Rtext_input_set_read_only*(text_input: Rid, read_only: cint) {.rapi.}
 proc Rtext_input_set_max_length*(text_input: Rid, max_length: cint) {.rapi.}
   ## Maximum number of characters. 0 = no limit (default).
 proc Rtext_input_select_all*(text_input: Rid) {.rapi.}
+proc Rtext_input_select*(text_input: Rid, start: cint, `end`: cint) {.rapi.}
+  ## Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
 proc Rtext_input_set_input_type*(text_input: Rid, `type`: RTextInputType) {.rapi.}
   ## What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
 proc Rtext_input_get_input_type*(text_input: Rid): RTextInputType {.rapi.}

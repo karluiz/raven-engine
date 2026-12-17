@@ -379,6 +379,21 @@ void Rtext_input_select_all(Rid id) {
 	rvn_widget_invalidate_paint(widget);
 }
 
+void Rtext_input_select(Rid id, int start, int end) {
+	rvn_textedit_t* edit;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_TEXT_INPUT);
+	edit = &((rvn_text_input_t*)widget)->edit;
+	if (start < 0) start = 0;
+	if (start > edit->length) start = edit->length;
+	if (end < start) end = start;
+	if (end > edit->length) end = edit->length;
+	while (start > 0 && start < edit->length && ((unsigned char)edit->text[start] & 0xC0) == 0x80) start--;
+	while (end < edit->length && ((unsigned char)edit->text[end] & 0xC0) == 0x80) end++;
+	edit->anchor = start;
+	edit->caret = end;
+	rvn_widget_invalidate_paint(widget);
+}
+
 void Rtext_input_set_spell_check(Rid id, int enabled) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_TEXT_INPUT);
 	((rvn_text_input_t*)widget)->spelling.enabled = enabled != 0;

@@ -16463,6 +16463,21 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rtext_input_select$;
+
+    /**
+     * Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+     */
+    public static void Rtext_input_select(int text_input, int start, int end) {
+        MethodHandle $h = Rtext_input_select$;
+        if ($h == null) Rtext_input_select$ = $h = find("Rtext_input_select", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(text_input, start, end);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rtext_input_set_input_type$;
 
     /**

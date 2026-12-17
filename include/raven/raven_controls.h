@@ -539,6 +539,8 @@ extern "C" {
 	/** @brief Maximum number of characters. 0 = no limit (default). */
 	RAVEN_API void Rtext_input_set_max_length(Rid text_input, int max_length);
 	RAVEN_API void Rtext_input_select_all(Rid text_input);
+	/** @brief Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`. */
+	RAVEN_API void Rtext_input_select(Rid text_input, int start, int end);
 	/** @brief What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT. */
 	RAVEN_API void Rtext_input_set_input_type(Rid text_input, RTextInputType type);
 	RAVEN_API RTextInputType Rtext_input_get_input_type(Rid text_input);

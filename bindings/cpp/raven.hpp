@@ -838,6 +838,9 @@ public:
 
 	void select_all() const { Rtext_input_select_all(id_); }
 
+	/// Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+	void select(int start, int end) const { Rtext_input_select(id_, start, end); }
+
 	/// What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
 	void set_input_type(RTextInputType type) const { Rtext_input_set_input_type(id_, type); }
 

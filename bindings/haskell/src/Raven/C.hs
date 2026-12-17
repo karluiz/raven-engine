@@ -7166,6 +7166,9 @@ foreign import ccall safe "Rtext_input_set_max_length" rtext_input_set_max_lengt
 
 foreign import ccall safe "Rtext_input_select_all" rtext_input_select_all :: Rid -> IO ()
 
+-- | Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+foreign import ccall safe "Rtext_input_select" rtext_input_select :: Rid -> CInt -> CInt -> IO ()
+
 -- | What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
 foreign import ccall safe "Rtext_input_set_input_type" rtext_input_set_input_type :: Rid -> RTextInputType -> IO ()
 

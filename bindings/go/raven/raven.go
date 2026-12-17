@@ -4160,6 +4160,12 @@ func TextInputSelectAll(text_input ID) {
 	C.Rtext_input_select_all(C.Rid(text_input))
 }
 
+// TextInputSelect: Selects the bytes from `start` to `end` (cut to the text and to whole characters); the
+// caret goes to `end`.
+func TextInputSelect(text_input ID, start int, end int) {
+	C.Rtext_input_select(C.Rid(text_input), C.int(start), C.int(end))
+}
+
 // TextInputSetInputType: What it holds: picks the on-screen keyboard on mobile. Default:
 // R_TEXT_INPUT_TYPE_TEXT.
 func TextInputSetInputType(text_input ID, type_ RTextInputType) {

@@ -4118,6 +4118,8 @@ foreign lib {
 	// Maximum number of characters. 0 = no limit (default).
 	Rtext_input_set_max_length :: proc(text_input: Rid, max_length: i32) ---
 	Rtext_input_select_all :: proc(text_input: Rid) ---
+	// Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+	Rtext_input_select :: proc(text_input: Rid, start: i32, end: i32) ---
 	// What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
 	Rtext_input_set_input_type :: proc(text_input: Rid, type: RTextInputType) ---
 	Rtext_input_get_input_type :: proc(text_input: Rid) -> RTextInputType ---

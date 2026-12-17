@@ -544,6 +544,7 @@ static struct {
 	void (*Rtext_input_set_read_only)(Rid, int);
 	void (*Rtext_input_set_max_length)(Rid, int);
 	void (*Rtext_input_select_all)(Rid);
+	void (*Rtext_input_select)(Rid, int, int);
 	void (*Rtext_input_set_input_type)(Rid, RTextInputType);
 	RTextInputType (*Rtext_input_get_input_type)(Rid);
 	void (*Rtext_input_set_return_key)(Rid, RReturnKey);
@@ -2395,6 +2396,7 @@ static const struct {
 	{"Rtext_input_set_read_only", offsetof(__typeof__(rn), Rtext_input_set_read_only)},
 	{"Rtext_input_set_max_length", offsetof(__typeof__(rn), Rtext_input_set_max_length)},
 	{"Rtext_input_select_all", offsetof(__typeof__(rn), Rtext_input_select_all)},
+	{"Rtext_input_select", offsetof(__typeof__(rn), Rtext_input_select)},
 	{"Rtext_input_set_input_type", offsetof(__typeof__(rn), Rtext_input_set_input_type)},
 	{"Rtext_input_get_input_type", offsetof(__typeof__(rn), Rtext_input_get_input_type)},
 	{"Rtext_input_set_return_key", offsetof(__typeof__(rn), Rtext_input_set_return_key)},
@@ -14610,6 +14612,22 @@ static napi_value rn_w_Rtext_input_select_all(napi_env env, napi_callback_info i
 	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	rn.Rtext_input_select_all((Rid)a0);
+	return result_;
+}
+
+static napi_value rn_w_Rtext_input_select(napi_env env, napi_callback_info info) {
+	size_t argc = 3;
+	napi_value argv[3];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	int a2;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	if (!rn_get_int(env, argv[2], &a2)) return NULL;
+	rn.Rtext_input_select((Rid)a0, (int)a1, (int)a2);
 	return result_;
 }
 
@@ -37506,6 +37524,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rtext_input_set_read_only", NULL, rn_w_Rtext_input_set_read_only, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_max_length", NULL, rn_w_Rtext_input_set_max_length, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_select_all", NULL, rn_w_Rtext_input_select_all, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rtext_input_select", NULL, rn_w_Rtext_input_select, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_input_type", NULL, rn_w_Rtext_input_set_input_type, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_get_input_type", NULL, rn_w_Rtext_input_get_input_type, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtext_input_set_return_key", NULL, rn_w_Rtext_input_set_return_key, NULL, NULL, NULL, napi_enumerable, NULL},

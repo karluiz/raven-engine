@@ -4106,6 +4106,8 @@ pub extern fn Rtext_input_set_read_only(text_input: Rid, read_only: c_int) void;
 /// Maximum number of characters. 0 = no limit (default).
 pub extern fn Rtext_input_set_max_length(text_input: Rid, max_length: c_int) void;
 pub extern fn Rtext_input_select_all(text_input: Rid) void;
+/// Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+pub extern fn Rtext_input_select(text_input: Rid, start: c_int, end: c_int) void;
 /// What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.
 pub extern fn Rtext_input_set_input_type(text_input: Rid, type_: RTextInputType) void;
 pub extern fn Rtext_input_get_input_type(text_input: Rid) RTextInputType;

@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1326 of the 1845 functions of the C API are here, 32 are written by hand (the other files of this
+// 1327 of the 1846 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 487 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -2758,6 +2758,11 @@ text_input_set_max_length :: proc(text_input: Widget, max_length: i32) {
 
 text_input_select_all :: proc(text_input: Widget) {
 	raw.Rtext_input_select_all(raw.Rid(text_input))
+}
+
+// Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`.
+text_input_select :: proc(text_input: Widget, start: i32, end: i32) {
+	raw.Rtext_input_select(raw.Rid(text_input), start, end)
 }
 
 // What it holds: picks the on-screen keyboard on mobile. Default: R_TEXT_INPUT_TYPE_TEXT.

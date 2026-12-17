@@ -8759,6 +8759,15 @@ def Rtext_input_select_all(text_input):
     _lib.Rtext_input_select_all(text_input)
 
 
+_lib.Rtext_input_select.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
+_lib.Rtext_input_select.restype = None
+
+
+def Rtext_input_select(text_input, start, end):
+    """Selects the bytes from `start` to `end` (cut to the text and to whole characters); the caret goes to `end`."""
+    _lib.Rtext_input_select(text_input, start, end)
+
+
 _lib.Rtext_input_set_input_type.argtypes = [ctypes.c_uint32, ctypes.c_int]
 _lib.Rtext_input_set_input_type.restype = None
 

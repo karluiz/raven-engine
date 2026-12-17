@@ -590,6 +590,7 @@ typedef struct rl_table {
 	void (*Rtext_input_set_read_only)(Rid, int);
 	void (*Rtext_input_set_max_length)(Rid, int);
 	void (*Rtext_input_select_all)(Rid);
+	void (*Rtext_input_select)(Rid, int, int);
 	void (*Rtext_input_set_input_type)(Rid, RTextInputType);
 	RTextInputType (*Rtext_input_get_input_type)(Rid);
 	void (*Rtext_input_set_return_key)(Rid, RReturnKey);
@@ -2443,6 +2444,7 @@ static const struct {
 	{"Rtext_input_set_read_only", offsetof(rl_table, Rtext_input_set_read_only)},
 	{"Rtext_input_set_max_length", offsetof(rl_table, Rtext_input_set_max_length)},
 	{"Rtext_input_select_all", offsetof(rl_table, Rtext_input_select_all)},
+	{"Rtext_input_select", offsetof(rl_table, Rtext_input_select)},
 	{"Rtext_input_set_input_type", offsetof(rl_table, Rtext_input_set_input_type)},
 	{"Rtext_input_get_input_type", offsetof(rl_table, Rtext_input_get_input_type)},
 	{"Rtext_input_set_return_key", offsetof(rl_table, Rtext_input_set_return_key)},
@@ -17319,6 +17321,20 @@ static int rl_w_Rtext_input_select_all(lua_State* L) {
 	lua_settop(L, 1);
 	a0 = rl_u32(L, 1, NULL);
 	RL(Rtext_input_select_all)((Rid)a0);
+	return results_;
+}
+
+static int rl_w_Rtext_input_select(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	int a2;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 3);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	a2 = rl_int(L, 3, NULL);
+	RL(Rtext_input_select)((Rid)a0, (int)a1, (int)a2);
 	return results_;
 }
 
@@ -38369,6 +38385,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rtext_input_set_read_only", rl_w_Rtext_input_set_read_only},
 	{"Rtext_input_set_max_length", rl_w_Rtext_input_set_max_length},
 	{"Rtext_input_select_all", rl_w_Rtext_input_select_all},
+	{"Rtext_input_select", rl_w_Rtext_input_select},
 	{"Rtext_input_set_input_type", rl_w_Rtext_input_set_input_type},
 	{"Rtext_input_get_input_type", rl_w_Rtext_input_get_input_type},
 	{"Rtext_input_set_return_key", rl_w_Rtext_input_set_return_key},
