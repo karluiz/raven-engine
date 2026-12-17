@@ -1469,6 +1469,18 @@ void Rweb_view_run_javascript(Rid widget, const char* script, RWebResultCallback
 	rw_view_script(view, script, callback ? RW_KIND_SCRIPT : RW_KIND_NONE, callback, user_data);
 }
 
+void Rweb_view_add_start_script(Rid widget, const char* script) {
+	rw_view_t* view = rw_view_checked(widget, "Rweb_view_add_start_script");
+	rw_text_t params;
+	if (!view || !script) return;
+	memset(&params, 0, sizeof(params));
+	rw_text_puts(&params, "{\"source\":");
+	rw_text_json(&params, script);
+	rw_text_puts(&params, "}");
+	rw_view_send(view, "Page.addScriptToEvaluateOnNewDocument", params.data, RW_KIND_NONE, NULL, NULL);
+	rw_text_free(&params);
+}
+
 void Rweb_view_set_message_callback(Rid widget, RWebMessageCallback callback, void* user_data) {
 	rw_view_t* view = rw_view_checked(widget, "Rweb_view_set_message_callback");
 	if (!view) return;

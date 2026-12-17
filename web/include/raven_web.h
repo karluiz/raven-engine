@@ -169,6 +169,13 @@ extern "C" {
 	RAVEN_WEB_API void Rweb_view_run_javascript(Rid view, const char* script, RWebResultCallback callback, void* user_data);
 
 	/**
+	 * @brief Runs JavaScript in every page the view goes to from now on, before
+	 * the scripts of the page itself (and in the frames inside it): to hear what
+	 * happens while it loads. Several are run in the order they were added.
+	 */
+	RAVEN_WEB_API void Rweb_view_add_start_script(Rid view, const char* script);
+
+	/**
 	 * @brief Receives what the page sends with
 	 * `window.raven.postMessage(value)`: a string as it is, anything else
 	 * written as JSON.
