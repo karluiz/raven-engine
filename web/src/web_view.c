@@ -16,6 +16,7 @@
  */
 
 #include "web_internal.h"
+#include <raven/raven_backend.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -55,6 +56,8 @@ typedef enum rw_kind_t {
 /* How long the view waits for a picture of the screencast before it asks the browser for one, and how many times. */
 #define RW_PICTURE_WAIT 0.3
 #define RW_PICTURE_TRIES 10
+/* How long after its size changed a page is taken to have arranged itself. */
+#define RW_SETTLE 0.15
 /* Starting and loading are only told when they take longer than this: for less, it would be a flicker. */
 #define RW_LONG 0.6
 
@@ -129,8 +132,12 @@ typedef struct rw_view_t {
 	int picture_timer;
 	/** When a picture of another size than the page was last shown, or 0 (rw_view_show_picture). */
 	double picture_soft;
-	/** The picture held: its pixels, the scale of the window it was made for, the colour of its last corner. */
+	/** When the size was last told, and how many pictures are still asked for since (rw_view_settle). */
+	double sized_at;
+	int settle, settle_timer;
 	int picture_width, picture_height;
+	/** The picture that is shown, as it came (Rweb_view_copy_picture). */
+	uint8_t* pixels;
 	float picture_scale;
 	float picture_edge[3];
 	/* corners of the page as it is drawn (Rweb_view_set_corner_radius) */
@@ -312,6 +319,8 @@ static void rw_view_pixels(const rw_view_t* view, int* width, int* height) {
 	if (*height < 1) *height = 1;
 }
 
+static void rw_view_settle_later(rw_view_t* view, double delay);
+
 /*
  * Tells the browser how large the page is shown. The screencast gives
  * pictures of the size of the view of the browser, whatever the density of
@@ -340,6 +349,9 @@ static void rw_view_metrics(rw_view_t* view, float width, float height, float sc
 	snprintf(params, sizeof(params), "{\"width\":%d,\"height\":%d}", pixels_wide, pixels_high);
 	rw_view_send(view, "Emulation.setVisibleSize", params, RW_KIND_SIZE, NULL, NULL);
 	if (view->state == RW_STATE_READY) rw_view_want_picture(view);
+	view->sized_at = Rget_time();
+	view->settle = 2;
+	rw_view_settle_later(view, RW_SETTLE);
 }
 
 static void rw_view_cast(rw_view_t* view) {
@@ -461,8 +473,9 @@ static void rw_view_seen(rw_view_t* view) {
 	rw_view_want_picture(view);
 }
 
-/* The pixels of the page become its texture. */
-static void rw_view_show_picture(rw_view_t* view, const uint8_t* pixels, int width, int height) {
+/* The pixels of the page become its texture. The view keeps them while it shows them (and sets *taken to NULL). */
+static void rw_view_show_picture(rw_view_t* view, uint8_t** taken, int width, int height) {
+	const uint8_t* pixels = *taken;
 	int expected_width, expected_height, fits;
 	int has_picture = view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture);
 	double now = Rget_time();
@@ -480,6 +493,9 @@ static void rw_view_show_picture(rw_view_t* view, const uint8_t* pixels, int wid
 	view->picture_width = width;
 	view->picture_height = height;
 	view->picture_scale = view->sent_scale;
+	if (view->pixels) Rpixels_free(view->pixels);
+	view->pixels = *taken;
+	*taken = NULL;
 	view->picture_edge[0] = (float)corner[0] / 255.0f;
 	view->picture_edge[1] = (float)corner[1] / 255.0f;
 	view->picture_edge[2] = (float)corner[2] / 255.0f;
@@ -537,6 +553,37 @@ static void rw_view_picture_timer(Rid timer, void* user_data) {
 		rw_view_send(view, "Page.captureScreenshot", "{\"format\":\"png\"}", RW_KIND_CAPTURE, NULL, NULL);
 	}
 	rw_view_picture_later(view);
+}
+
+/*
+ * A page whose size changed sends a picture of the new size before it has
+ * arranged itself to it, and sometimes none after: the browser is asked for
+ * one once the size rests, and for another for what the page does later.
+ */
+static void rw_view_settle(Rid timer, void* user_data) {
+	rw_view_t* view = rw_view_by_widget((Rid)(uintptr_t)user_data);
+	(void)timer;
+	if (!view) return;
+	view->settle_timer = 0;
+	if (view->state == RW_STATE_FAILED || view->settle <= 0) return;
+	if (view->state != RW_STATE_READY || view->capturing || Rget_time() - view->sized_at < 0.9 * RW_SETTLE) {
+		rw_view_settle_later(view, RW_SETTLE);
+		return;
+	}
+	view->settle--;
+	/* (nobody looks: a picture is wanted when somebody does) */
+	if (!view->cast_paused) {
+		view->capturing = 1;
+		view->picture_asked = Rget_time();
+		rw_view_send(view, "Page.captureScreenshot", "{\"format\":\"png\"}", RW_KIND_CAPTURE, NULL, NULL);
+	}
+	if (view->settle > 0) rw_view_settle_later(view, 3.0 * RW_SETTLE);
+}
+
+static void rw_view_settle_later(rw_view_t* view, double delay) {
+	if (view->settle_timer) return;
+	view->settle_timer = 1;
+	Rtimer_create(delay, R_FALSE, rw_view_settle, (void*)(uintptr_t)view->widget);
 }
 
 /* Something that changes the picture was asked (the size, a new page): a picture should come. */
@@ -610,8 +657,8 @@ static void rw_answer(rw_view_t* view, rw_request_t* request, const rw_json_t* m
 				uint8_t* pixels = file ? Rimage_decode(file, bytes, &width, &height) : NULL;
 				rw_free(file);
 				if (pixels) {
-					rw_view_show_picture(view, pixels, width, height);
-					Rpixels_free(pixels);
+					rw_view_show_picture(view, &pixels, width, height);
+					if (pixels) Rpixels_free(pixels);
 				}
 			}
 			break;
@@ -776,7 +823,7 @@ void rw_views_incoming(rw_incoming_t* incoming) {
 	if (incoming->pixels) {
 		view = rw_view_by_session(incoming->session);
 		if (!view || !Rwidget_is_valid(view->widget)) return;
-		rw_view_show_picture(view, incoming->pixels, incoming->width, incoming->height);
+		rw_view_show_picture(view, &incoming->pixels, incoming->width, incoming->height);
 		return;
 	}
 	if (!incoming->message) return;
@@ -1167,6 +1214,7 @@ static void rw_view_destroyed(Rid widget, void* user_data) {
 		rw_free(pending);
 		pending = next;
 	}
+	if (view->pixels) Rpixels_free(view->pixels);
 	rw_free(view->target);
 	rw_free(view->session);
 	rw_free(view->url);
@@ -1349,6 +1397,31 @@ Rid Rweb_view_get_texture(Rid widget) {
 	/* (drawn by the application: looked at all the same) */
 	if (view) rw_view_seen(view);
 	return view && view->texture != R_INVALID_ID && Rtexture_is_valid(view->texture) ? view->texture : R_INVALID_ID;
+}
+
+uint8_t* Rweb_view_copy_picture(Rid widget, float x, float y, float width, float height, int* pixels_wide, int* pixels_high) {
+	rw_view_t* view = rw_view_checked(widget, "Rweb_view_copy_picture");
+	float scale;
+	int left, top, right, bottom, row;
+	uint8_t* out;
+	if (pixels_wide) *pixels_wide = 0;
+	if (pixels_high) *pixels_high = 0;
+	if (!view || !view->pixels) return NULL;
+	scale = view->picture_scale > 0.0f ? view->picture_scale : 1.0f;
+	left = (int)floorf(fmaxf(0.0f, x) * scale);
+	top = (int)floorf(fmaxf(0.0f, y) * scale);
+	right = (int)ceilf(fminf((x + width) * scale, (float)view->picture_width));
+	bottom = (int)ceilf(fminf((y + height) * scale, (float)view->picture_height));
+	if (right <= left || bottom <= top) return NULL;
+	out = (uint8_t*)Rpixels_alloc((size_t)(right - left) * (size_t)(bottom - top) * 4);
+	if (!out) return NULL;
+	for (row = top; row < bottom; row++) {
+		memcpy(out + (size_t)(row - top) * (size_t)(right - left) * 4,
+			view->pixels + ((size_t)row * (size_t)view->picture_width + (size_t)left) * 4, (size_t)(right - left) * 4);
+	}
+	if (pixels_wide) *pixels_wide = right - left;
+	if (pixels_high) *pixels_high = bottom - top;
+	return out;
 }
 
 void Rweb_view_set_corner_radius(Rid widget, float radius) {

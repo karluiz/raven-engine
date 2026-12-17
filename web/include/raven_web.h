@@ -130,6 +130,14 @@ extern "C" {
 	 */
 	RAVEN_WEB_API Rid Rweb_view_get_texture(Rid view);
 
+	/**
+	 * @brief A part of the page as it is shown now, in RGBA, without asking the
+	 * browser or drawing the window. The place is in logical units from the top
+	 * left of the view, and is cut to it. Free it with Rpixels_free; NULL
+	 * before the first picture, or when nothing of the place is in the view.
+	 */
+	RAVEN_WEB_API uint8_t* Rweb_view_copy_picture(Rid view, float x, float y, float width, float height, int* pixels_wide, int* pixels_high);
+
 	/** @brief Size of the content of the page: 1 = as the page asks, 1.25 = a quarter larger. */
 	RAVEN_WEB_API void Rweb_view_set_zoom(Rid view, float zoom);
 	/** @brief Draws the page with rounded corners, in logical units. 0: sharp (default). */
