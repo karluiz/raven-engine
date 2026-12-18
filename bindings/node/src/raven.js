@@ -4672,6 +4672,7 @@ export const Rlabel_get_mermaid = _lib.Rlabel_get_mermaid;
 export const Rlabel_set_link_callback = _lib.Rlabel_set_link_callback;
 export const Rlabel_get_plain_text = _lib.Rlabel_get_plain_text;
 export const Rlabel_set_code_copy = _lib.Rlabel_set_code_copy;
+export const Rlabel_set_inline_copy = _lib.Rlabel_set_inline_copy;
 export const Rlabel_set_code_header = _lib.Rlabel_set_code_header;
 export const Rlabel_get_text_end = _lib.Rlabel_get_text_end;
 export const Rlabel_set_selectable = _lib.Rlabel_set_selectable;

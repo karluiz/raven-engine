@@ -7864,6 +7864,9 @@ namespace Raven
         public static extern void Rlabel_set_code_copy(uint label, int enabled);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void Rlabel_set_inline_copy(uint label, int enabled);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlabel_set_code_header(uint label, int enabled, RLabelCodeIconCallback icon, IntPtr user_data);
 
         /// <summary>

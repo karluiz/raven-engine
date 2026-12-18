@@ -485,6 +485,7 @@ static struct {
 	void (*Rlabel_set_link_callback)(Rid, RLabelLinkCallback, void*);
 	const char* (*Rlabel_get_plain_text)(Rid);
 	void (*Rlabel_set_code_copy)(Rid, int);
+	void (*Rlabel_set_inline_copy)(Rid, int);
 	void (*Rlabel_set_code_header)(Rid, int, RLabelCodeIconCallback, void*);
 	int (*Rlabel_get_text_end)(Rid, float*, float*, float*);
 	void (*Rlabel_set_selectable)(Rid, int);
@@ -2340,6 +2341,7 @@ static const struct {
 	{"Rlabel_set_link_callback", offsetof(__typeof__(rn), Rlabel_set_link_callback)},
 	{"Rlabel_get_plain_text", offsetof(__typeof__(rn), Rlabel_get_plain_text)},
 	{"Rlabel_set_code_copy", offsetof(__typeof__(rn), Rlabel_set_code_copy)},
+	{"Rlabel_set_inline_copy", offsetof(__typeof__(rn), Rlabel_set_inline_copy)},
 	{"Rlabel_set_code_header", offsetof(__typeof__(rn), Rlabel_set_code_header)},
 	{"Rlabel_get_text_end", offsetof(__typeof__(rn), Rlabel_get_text_end)},
 	{"Rlabel_set_selectable", offsetof(__typeof__(rn), Rlabel_set_selectable)},
@@ -13690,6 +13692,20 @@ static napi_value rn_w_Rlabel_set_code_copy(napi_env env, napi_callback_info inf
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	rn.Rlabel_set_code_copy((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rlabel_set_inline_copy(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	rn.Rlabel_set_inline_copy((Rid)a0, (int)a1);
 	return result_;
 }
 
@@ -37536,6 +37552,7 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rlabel_set_link_callback", NULL, rn_w_Rlabel_set_link_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_plain_text", NULL, rn_w_Rlabel_get_plain_text, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_code_copy", NULL, rn_w_Rlabel_set_code_copy, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlabel_set_inline_copy", NULL, rn_w_Rlabel_set_inline_copy, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_code_header", NULL, rn_w_Rlabel_set_code_header, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_get_text_end", NULL, rn_w_Rlabel_get_text_end, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlabel_set_selectable", NULL, rn_w_Rlabel_set_selectable, NULL, NULL, NULL, napi_enumerable, NULL},

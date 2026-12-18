@@ -57,6 +57,8 @@ typedef struct rvn_label_t {
 	/* Copy on code blocks (Rlabel_set_code_copy): the block under the pointer, the one whose
 	 * button went down, the one that says Copied, and the timer that ends it; -1 = none. */
 	int code_copy;
+	/* ... and on inline code, a click copying it (Rlabel_set_inline_copy; on by default) */
+	int inline_copy;
 	/* Code blocks open with a header band: the language's icon (from the callback) and name, the
 	 * file their fence names, and Copy, always there (Rlabel_set_code_header). */
 	int code_header;
@@ -78,6 +80,7 @@ static void rvn_label_init(rvn_widget_t* widget) {
 	label->pressed_link = -1;
 	label->hot_code = label->pressed_code = label->copied_code = -1;
 	label->hot_inline = label->pressed_inline = label->copied_inline = -1;
+	label->inline_copy = 1;
 	label->copied_timer = R_INVALID_ID;
 }
 
@@ -571,7 +574,7 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 			if (label->copied_code >= 0) rvn_label_paint_code_button(label, painter, label->copied_code);
 			if (label->hot_code >= 0 && label->hot_code != label->copied_code) rvn_label_paint_code_button(label, painter, label->hot_code);
 		}
-		if (label->code_copy && painter->enabled) rvn_label_paint_inline_copy(label, painter);
+		if (label->code_copy && label->inline_copy && painter->enabled) rvn_label_paint_inline_copy(label, painter);
 		if (clipped) rvn_paint_pop_clip(painter);
 		return;
 	}
@@ -745,7 +748,7 @@ static int rvn_label_code_event(rvn_widget_t* widget, const REvent* event) {
 	int over = R_FALSE, code;
 	if (!label->code_copy || !label->markdown || !label->md) return R_FALSE;
 	/* inline code: a click copies the whole span */
-	{
+	if (label->inline_copy) {
 		const float mx = event->local_x - rvn_label_md_x(label);
 		int inline_code;
 		switch (event->type) {
@@ -1154,6 +1157,14 @@ const char* Rlabel_get_plain_text(Rid id) {
 	rvn_free(label->plain);
 	label->plain = out.data;
 	return label->plain ? label->plain : "";
+}
+
+void Rlabel_set_inline_copy(Rid id, int enabled) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_LABEL);
+	rvn_label_t* label = (rvn_label_t*)widget;
+	label->inline_copy = enabled != 0;
+	label->hot_inline = label->pressed_inline = label->copied_inline = -1;
+	rvn_widget_invalidate_paint(widget);
 }
 
 void Rlabel_set_code_copy(Rid id, int enabled) {

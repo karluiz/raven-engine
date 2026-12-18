@@ -4409,6 +4409,7 @@ const(char)* Rlabel_get_plain_text(Rid label);
 /// pointer, it copies its whole span and "Copied" shows over it. Default
 /// R_FALSE.
 void Rlabel_set_code_copy(Rid label, int enabled);
+void Rlabel_set_inline_copy(Rid label, int enabled);
 void Rlabel_set_code_header(Rid label, int enabled, RLabelCodeIconCallback icon, void* user_data);
 /// Where a Markdown label's text ends, in the label's own coordinates: after its last
 /// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.

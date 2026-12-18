@@ -4103,6 +4103,7 @@ extern "C" {
     /// pointer, it copies its whole span and "Copied" shows over it. Default
     /// R_FALSE.
     pub fn Rlabel_set_code_copy(label: Rid, enabled: c_int);
+    pub fn Rlabel_set_inline_copy(label: Rid, enabled: c_int);
     pub fn Rlabel_set_code_header(label: Rid, enabled: c_int, icon: RLabelCodeIconCallback, user_data: *mut c_void);
     /// Where a Markdown label's text ends, in the label's own coordinates: after its last
     /// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.

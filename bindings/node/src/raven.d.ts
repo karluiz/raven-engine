@@ -6505,6 +6505,8 @@ export function Rlabel_get_plain_text(label: Rid): string | null;
  */
 export function Rlabel_set_code_copy(label: Rid, enabled: number): void;
 
+export function Rlabel_set_inline_copy(label: Rid, enabled: number): void;
+
 export function Rlabel_set_code_header(label: Rid, enabled: number, icon: RLabelCodeIconCallback | PointerLike | null, user_data?: RPointer): void;
 
 /**

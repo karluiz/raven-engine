@@ -15705,6 +15705,18 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rlabel_set_inline_copy$;
+
+    public static void Rlabel_set_inline_copy(int label, int enabled) {
+        MethodHandle $h = Rlabel_set_inline_copy$;
+        if ($h == null) Rlabel_set_inline_copy$ = $h = find("Rlabel_set_inline_copy", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT));
+        try {
+            $h.invokeExact(label, enabled);
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlabel_set_code_header$;
 
     public static void Rlabel_set_code_header(int label, int enabled, RLabelCodeIconCallback icon, MemorySegment user_data) {

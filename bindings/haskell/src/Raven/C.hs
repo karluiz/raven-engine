@@ -7095,6 +7095,8 @@ foreign import ccall safe "Rlabel_get_plain_text" rlabel_get_plain_text :: Rid -
 -- R_FALSE.
 foreign import ccall safe "Rlabel_set_code_copy" rlabel_set_code_copy :: Rid -> CInt -> IO ()
 
+foreign import ccall safe "Rlabel_set_inline_copy" rlabel_set_inline_copy :: Rid -> CInt -> IO ()
+
 foreign import ccall safe "Rlabel_set_code_header" rlabel_set_code_header :: Rid -> CInt -> RLabelCodeIconCallback -> Ptr () -> IO ()
 
 -- | Where a Markdown label's text ends, in the label's own coordinates: after its last

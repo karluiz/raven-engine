@@ -370,6 +370,9 @@ extern "C" {
 	 * R_FALSE.
 	 */
 	RAVEN_API void Rlabel_set_code_copy(Rid label, int enabled);
+	/* With code copy, a click on inline code copies it too (on by default): off when the app offers its own
+	 * actions on the piece under the pointer (Rlabel_get_piece_at). */
+	RAVEN_API void Rlabel_set_inline_copy(Rid label, int enabled);
 	/**
 	 * @brief Opens each Markdown code block with a header band: the language's icon and name, the
 	 * file its fence names (```cpp src/app.cpp) and, with Rlabel_set_code_copy, Copy, always shown.

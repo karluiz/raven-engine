@@ -5300,6 +5300,8 @@ extern fn char* r_label_get_plain_text(Rid label) @cname("Rlabel_get_plain_text"
 *>
 extern fn void r_label_set_code_copy(Rid label, CInt enabled) @cname("Rlabel_set_code_copy");
 
+extern fn void r_label_set_inline_copy(Rid label, CInt enabled) @cname("Rlabel_set_inline_copy");
+
 extern fn void r_label_set_code_header(Rid label, CInt enabled, RLabelCodeIconCallback icon, void* user_data) @cname("Rlabel_set_code_header");
 
 <*

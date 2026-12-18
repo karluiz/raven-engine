@@ -4058,6 +4058,7 @@ foreign lib {
 	// pointer, it copies its whole span and "Copied" shows over it. Default
 	// R_FALSE.
 	Rlabel_set_code_copy :: proc(label: Rid, enabled: i32) ---
+	Rlabel_set_inline_copy :: proc(label: Rid, enabled: i32) ---
 	Rlabel_set_code_header :: proc(label: Rid, enabled: i32, icon: RLabelCodeIconCallback, user_data: rawptr) ---
 	// Where a Markdown label's text ends, in the label's own coordinates: after its last
 	// character, the top and height of that line. R_FALSE before it is laid out, or for plain text.

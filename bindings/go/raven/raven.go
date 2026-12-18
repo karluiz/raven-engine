@@ -3884,6 +3884,10 @@ func LabelSetCodeCopy(label ID, enabled int) {
 	C.Rlabel_set_code_copy(C.Rid(label), C.int(enabled))
 }
 
+func LabelSetInlineCopy(label ID, enabled int) {
+	C.Rlabel_set_inline_copy(C.Rid(label), C.int(enabled))
+}
+
 // LabelGetTextEnd: Where a Markdown label's text ends, in the label's own coordinates: after its last
 // character, the top and height of that line. R_FALSE before it is laid out, or for plain text.
 func LabelGetTextEnd(label ID) (result int, x float32, y float32, height float32) {

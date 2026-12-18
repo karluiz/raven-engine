@@ -4130,6 +4130,8 @@ fn ZString Label.get_plain_text(self) @inline => (ZString)c::r_label_get_plain_t
 *>
 fn void Label.set_code_copy(self, bool enabled) @inline => c::r_label_set_code_copy((c::Rid)self, (CInt)enabled);
 
+fn void Label.set_inline_copy(self, bool enabled) @inline => c::r_label_set_inline_copy((c::Rid)self, (CInt)enabled);
+
 fn void Label.set_code_header(self, bool enabled, LabelCodeIconCallback icon, void* user_data) @inline => c::r_label_set_code_header((c::Rid)self, (CInt)enabled, (c::RLabelCodeIconCallback)icon, user_data);
 
 <*

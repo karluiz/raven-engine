@@ -8280,6 +8280,14 @@ def Rlabel_set_code_copy(label, enabled):
     _lib.Rlabel_set_code_copy(label, enabled)
 
 
+_lib.Rlabel_set_inline_copy.argtypes = [ctypes.c_uint32, ctypes.c_int]
+_lib.Rlabel_set_inline_copy.restype = None
+
+
+def Rlabel_set_inline_copy(label, enabled):
+    _lib.Rlabel_set_inline_copy(label, enabled)
+
+
 _lib.Rlabel_set_code_header.argtypes = [ctypes.c_uint32, ctypes.c_int, RLabelCodeIconCallback, ctypes.c_void_p]
 _lib.Rlabel_set_code_header.restype = None
 

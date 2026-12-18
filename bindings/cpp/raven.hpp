@@ -579,6 +579,8 @@ public:
 	/// R_FALSE.
 	void set_code_copy(int enabled) const { Rlabel_set_code_copy(id_, enabled); }
 
+	void set_inline_copy(int enabled) const { Rlabel_set_inline_copy(id_, enabled); }
+
 	void set_code_header(int enabled, RLabelCodeIconCallback icon, void* user_data) const { Rlabel_set_code_header(id_, enabled, icon, user_data); }
 	void set_code_header(int enabled, std::function<Rid(Rid, const char*)> icon) const {
 		Rlabel_set_code_header(id_, enabled, [](Rid label, const char* language, void* kept_) -> Rid { return (*static_cast<std::function<Rid(Rid, const char*)>*>(kept_))(label, language); }, detail::keep(id_, 9, std::move(icon)));
