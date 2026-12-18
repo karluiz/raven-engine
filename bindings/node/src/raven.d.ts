@@ -1799,6 +1799,11 @@ export enum RLanguageFlags {
 	 * are not used.
 	 */
 	R_LANGUAGE_DIFF = 0x0100,
+	/**
+	 * Numbers are text like any other word: for prose that is not code, where
+	 * an id such as e8def15d-c21e-43ba would otherwise light up in pieces.
+	 */
+	R_LANGUAGE_PLAIN_NUMBERS = 0x0200,
 }
 export const R_LANGUAGE_MARKUP: RLanguageFlags.R_LANGUAGE_MARKUP;
 export const R_LANGUAGE_STYLE_SHEET: RLanguageFlags.R_LANGUAGE_STYLE_SHEET;
@@ -1809,6 +1814,7 @@ export const R_LANGUAGE_IGNORE_CASE: RLanguageFlags.R_LANGUAGE_IGNORE_CASE;
 export const R_LANGUAGE_EMBEDS: RLanguageFlags.R_LANGUAGE_EMBEDS;
 export const R_LANGUAGE_FORMATTED_TEXT: RLanguageFlags.R_LANGUAGE_FORMATTED_TEXT;
 export const R_LANGUAGE_DIFF: RLanguageFlags.R_LANGUAGE_DIFF;
+export const R_LANGUAGE_PLAIN_NUMBERS: RLanguageFlags.R_LANGUAGE_PLAIN_NUMBERS;
 
 /** What a part of the text is, for the language of the editor (Rtext_editor_get_token). */
 export enum RToken {

@@ -714,6 +714,7 @@ typedef enum RLanguageFlags {
 	R_LANGUAGE_EMBEDS = 64,
 	R_LANGUAGE_FORMATTED_TEXT = 128,
 	R_LANGUAGE_DIFF = 256,
+	R_LANGUAGE_PLAIN_NUMBERS = 512,
 } RLanguageFlags;
 typedef enum RToken {
 	R_TOKEN_TEXT = 928,

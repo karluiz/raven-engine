@@ -40450,6 +40450,7 @@ static const rl_constant rl_constants[] = {
 	{"R_LANGUAGE_EMBEDS", 64.0},
 	{"R_LANGUAGE_FORMATTED_TEXT", 128.0},
 	{"R_LANGUAGE_DIFF", 256.0},
+	{"R_LANGUAGE_PLAIN_NUMBERS", 512.0},
 	{"R_TOKEN_TEXT", 928.0},
 	{"R_TOKEN_COMMENT", 929.0},
 	{"R_TOKEN_STRING", 930.0},

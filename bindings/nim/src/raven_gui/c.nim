@@ -2246,6 +2246,9 @@ const
     ## removed lines also get a faint ground of their color over the whole
     ## width of the editor. The words and the comments of the description
     ## are not used.
+  R_LANGUAGE_PLAIN_NUMBERS*: RLanguageFlags = 0x0200
+    ## Numbers are text like any other word: for prose that is not code, where
+    ## an id such as e8def15d-c21e-43ba would otherwise light up in pieces.
 
   # RToken
   R_TOKEN_TEXT*: RToken = 0x03A0

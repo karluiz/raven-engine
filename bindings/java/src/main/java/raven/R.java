@@ -1667,6 +1667,11 @@ public final class R {
      * are not used.
      */
     public static final int R_LANGUAGE_DIFF = 0x0100;
+    /**
+     * Numbers are text like any other word: for prose that is not code, where
+     * an id such as e8def15d-c21e-43ba would otherwise light up in pieces.
+     */
+    public static final int R_LANGUAGE_PLAIN_NUMBERS = 0x0200;
 
     // RToken: What a part of the text is, for the language of the editor (Rtext_editor_get_token).
     public static final int R_TOKEN_TEXT = 0x03A0;

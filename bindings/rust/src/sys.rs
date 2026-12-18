@@ -1094,6 +1094,9 @@ pub const R_LANGUAGE_FORMATTED_TEXT: RLanguageFlags = 0x0080;
 /// width of the editor. The words and the comments of the description
 /// are not used.
 pub const R_LANGUAGE_DIFF: RLanguageFlags = 0x0100;
+/// Numbers are text like any other word: for prose that is not code, where
+/// an id such as e8def15d-c21e-43ba would otherwise light up in pieces.
+pub const R_LANGUAGE_PLAIN_NUMBERS: RLanguageFlags = 0x0200;
 
 /// What a part of the text is, for the language of the editor (Rtext_editor_get_token).
 pub type RToken = c_int;

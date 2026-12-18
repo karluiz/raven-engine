@@ -1403,6 +1403,11 @@ constset LanguageFlags : CInt
 	 are not used.
 	*>
 	DIFF = 0x0100,
+	<*
+	 Numbers are text like any other word: for prose that is not code, where
+	 an id such as e8def15d-c21e-43ba would otherwise light up in pieces.
+	*>
+	PLAIN_NUMBERS = 0x0200,
 }
 
 <* Whether every flag of `flags` is set. *>

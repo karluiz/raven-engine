@@ -1065,6 +1065,7 @@ const (
 	R_LANGUAGE_EMBEDS          RLanguageFlags = 0x0040
 	R_LANGUAGE_FORMATTED_TEXT  RLanguageFlags = 0x0080
 	R_LANGUAGE_DIFF            RLanguageFlags = 0x0100
+	R_LANGUAGE_PLAIN_NUMBERS   RLanguageFlags = 0x0200
 )
 
 // RToken: What a part of the text is, for the language of the editor (Rtext_editor_get_token).

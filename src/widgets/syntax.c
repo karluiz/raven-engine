@@ -326,7 +326,7 @@ static uint8_t rvn_lex_code(rvn_lexer_t* lexer, const rvn_language_t* language, 
 			i = end;
 			continue;
 		}
-		if (rvn_lex_is_digit(c) || (c == '.' && i + 1 < to && rvn_lex_is_digit(text[i + 1]))) {
+		if (!(desc->flags & R_LANGUAGE_PLAIN_NUMBERS) && (rvn_lex_is_digit(c) || (c == '.' && i + 1 < to && rvn_lex_is_digit(text[i + 1])))) {
 			end = i + 1;
 			while (end < to && (rvn_lex_is_word(text[end]) || text[end] == '.' ||
 				((text[end] == '+' || text[end] == '-') && (text[end - 1] == 'e' || text[end - 1] == 'E') &&

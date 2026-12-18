@@ -1804,6 +1804,10 @@ pattern R_LANGUAGE_FORMATTED_TEXT = RLanguageFlags 128
 -- are not used.
 pattern R_LANGUAGE_DIFF :: RLanguageFlags
 pattern R_LANGUAGE_DIFF = RLanguageFlags 256
+-- | Numbers are text like any other word: for prose that is not code, where
+-- an id such as e8def15d-c21e-43ba would otherwise light up in pieces.
+pattern R_LANGUAGE_PLAIN_NUMBERS :: RLanguageFlags
+pattern R_LANGUAGE_PLAIN_NUMBERS = RLanguageFlags 512
 
 -- | What a part of the text is, for the language of the editor (Rtext_editor_get_token).
 newtype RToken = RToken CInt

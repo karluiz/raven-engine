@@ -1307,6 +1307,9 @@ enum : RLanguageFlags
     /// width of the editor. The words and the comments of the description
     /// are not used.
     R_LANGUAGE_DIFF = 0x0100,
+    /// Numbers are text like any other word: for prose that is not code, where
+    /// an id such as e8def15d-c21e-43ba would otherwise light up in pieces.
+    R_LANGUAGE_PLAIN_NUMBERS = 0x0200,
 }
 
 /// What a part of the text is, for the language of the editor (Rtext_editor_get_token).
