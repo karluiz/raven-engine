@@ -728,6 +728,8 @@ const _symbols = {
 	Rlist_view_set_selected: { args: ["u32", "i32"], returns: "void" },
 	Rlist_view_get_selected: { args: ["u32"], returns: "i32" },
 	Rlist_view_scroll_to_item: { args: ["u32", "i32"], returns: "void" },
+	Rlist_view_get_hovered: { args: ["u32"], returns: "i32" },
+	Rlist_view_get_item_rect: { args: ["u32", "i32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
 	Rlist_view_set_selection_changed_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rlist_view_set_activated_callback: { args: ["u32", "ptr", "ptr"], returns: "void" },
 	Rtree_view_add_item: { args: ["u32", "u32", "ptr"], returns: "u32" },
@@ -13365,6 +13367,24 @@ export function Rlist_view_get_selected(list_view: Rid): number {
 
 export function Rlist_view_scroll_to_item(list_view: Rid, index: number): void {
 	_lib.Rlist_view_scroll_to_item(list_view, index);
+}
+
+/** The row under the pointer, or -1 when the pointer is not over a row of the list. */
+export function Rlist_view_get_hovered(list_view: Rid): number {
+	return _lib.Rlist_view_get_hovered(list_view);
+}
+
+/**
+ * Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+ *  when it is scrolled out of view. Lets an app float actions over a row.
+ */
+export function Rlist_view_get_item_rect(list_view: Rid, index: number): [result: number, x: number, y: number, width: number, height: number] {
+	const x_ = new Float32Array(1);
+	const y_ = new Float32Array(1);
+	const width_ = new Float32Array(1);
+	const height_ = new Float32Array(1);
+	const result_ = _lib.Rlist_view_get_item_rect(list_view, index, x_, y_, width_, height_);
+	return [result_, x_[0]!, y_[0]!, width_[0]!, height_[0]!];
 }
 
 export function Rlist_view_set_selection_changed_callback(list_view: Rid, callback: RListEventCallback | Pointer | null, user_data: RPointer = null): void {

@@ -8386,6 +8386,19 @@ namespace Raven
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlist_view_scroll_to_item(uint list_view, int index);
 
+        /// <summary>
+        /// The row under the pointer, or -1 when the pointer is not over a row of the list.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlist_view_get_hovered(uint list_view);
+
+        /// <summary>
+        /// Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+        ///  when it is scrolled out of view. Lets an app float actions over a row.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlist_view_get_item_rect(uint list_view, int index, out float x, out float y, out float width, out float height);
+
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern void Rlist_view_set_selection_changed_callback(uint list_view, RListEventCallback callback, IntPtr user_data);
 

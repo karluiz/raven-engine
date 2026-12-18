@@ -14,7 +14,7 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1327 of the 1846 functions of the C API are here, 32 are written by hand (the other files of this
+// 1329 of the 1848 functions of the C API are here, 32 are written by hand (the other files of this
 // folder), and 487 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
@@ -3026,6 +3026,18 @@ list_view_get_selected :: proc(list_view: Widget) -> i32 {
 
 list_view_scroll_to_item :: proc(list_view: Widget, index: i32) {
 	raw.Rlist_view_scroll_to_item(raw.Rid(list_view), index)
+}
+
+// The row under the pointer, or -1 when the pointer is not over a row of the list.
+list_view_get_hovered :: proc(list_view: Widget) -> i32 {
+	return raw.Rlist_view_get_hovered(raw.Rid(list_view))
+}
+
+// Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+//  when it is scrolled out of view. Lets an app float actions over a row.
+list_view_get_item_rect :: proc(list_view: Widget, index: i32) -> (result: i32, x: f32, y: f32, width: f32, height: f32) {
+	result = raw.Rlist_view_get_item_rect(raw.Rid(list_view), index, &x, &y, &width, &height)
+	return
 }
 
 // Adds an item.

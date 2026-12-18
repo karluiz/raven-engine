@@ -4259,6 +4259,11 @@ proc Rlist_view_set_selected*(list_view: Rid, index: cint) {.rapi.}
   ## Selects a row. -1 selects nothing.
 proc Rlist_view_get_selected*(list_view: Rid): cint {.rapi.}
 proc Rlist_view_scroll_to_item*(list_view: Rid, index: cint) {.rapi.}
+proc Rlist_view_get_hovered*(list_view: Rid): cint {.rapi.}
+  ## The row under the pointer, or -1 when the pointer is not over a row of the list.
+proc Rlist_view_get_item_rect*(list_view: Rid, index: cint, x: ptr cfloat, y: ptr cfloat, width: ptr cfloat, height: ptr cfloat): cint {.rapi.}
+  ## Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+  ##  when it is scrolled out of view. Lets an app float actions over a row.
 proc Rlist_view_set_selection_changed_callback*(list_view: Rid, callback: RListEventCallback, user_data: pointer) {.rapi.}
 proc Rlist_view_set_activated_callback*(list_view: Rid, callback: RListEventCallback, user_data: pointer) {.rapi.}
   ## Called on double click or Enter. This also fires the action of the widget.

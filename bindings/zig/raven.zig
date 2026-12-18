@@ -4217,6 +4217,11 @@ pub extern fn Rlist_view_set_item_icon_callback(list_view: Rid, callback: RListI
 pub extern fn Rlist_view_set_selected(list_view: Rid, index: c_int) void;
 pub extern fn Rlist_view_get_selected(list_view: Rid) c_int;
 pub extern fn Rlist_view_scroll_to_item(list_view: Rid, index: c_int) void;
+/// The row under the pointer, or -1 when the pointer is not over a row of the list.
+pub extern fn Rlist_view_get_hovered(list_view: Rid) c_int;
+/// Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+///  when it is scrolled out of view. Lets an app float actions over a row.
+pub extern fn Rlist_view_get_item_rect(list_view: Rid, index: c_int, x: ?*f32, y: ?*f32, width: ?*f32, height: ?*f32) c_int;
 pub extern fn Rlist_view_set_selection_changed_callback(list_view: Rid, callback: RListEventCallback, user_data: ?*anyopaque) void;
 /// Called on double click or Enter. This also fires the action of the widget.
 pub extern fn Rlist_view_set_activated_callback(list_view: Rid, callback: RListEventCallback, user_data: ?*anyopaque) void;

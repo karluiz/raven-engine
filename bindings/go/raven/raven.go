@@ -4456,6 +4456,26 @@ func ListViewScrollToItem(list_view ID, index int) {
 	C.Rlist_view_scroll_to_item(C.Rid(list_view), C.int(index))
 }
 
+// ListViewGetHovered: The row under the pointer, or -1 when the pointer is not over a row of the list.
+func ListViewGetHovered(list_view ID) int {
+	return int(C.Rlist_view_get_hovered(C.Rid(list_view)))
+}
+
+// ListViewGetItemRect: Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+// when it is scrolled out of view. Lets an app float actions over a row.
+func ListViewGetItemRect(list_view ID, index int) (result int, x float32, y float32, width float32, height float32) {
+	var x_ C.float
+	var y_ C.float
+	var width_ C.float
+	var height_ C.float
+	result = int(C.Rlist_view_get_item_rect(C.Rid(list_view), C.int(index), &x_, &y_, &width_, &height_))
+	x = float32(x_)
+	y = float32(y_)
+	width = float32(width_)
+	height = float32(height_)
+	return
+}
+
 // TreeViewAddItem: Adds an item. parent_item Item to add under, or R_INVALID_ID for a top-level item.
 // Returns: The handle of the new item.
 func TreeViewAddItem(tree_view ID, parent_item ID, text string) ID {

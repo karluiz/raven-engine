@@ -604,6 +604,8 @@ static struct {
 	void (*Rlist_view_set_selected)(Rid, int);
 	int (*Rlist_view_get_selected)(Rid);
 	void (*Rlist_view_scroll_to_item)(Rid, int);
+	int (*Rlist_view_get_hovered)(Rid);
+	int (*Rlist_view_get_item_rect)(Rid, int, float*, float*, float*, float*);
 	void (*Rlist_view_set_selection_changed_callback)(Rid, RListEventCallback, void*);
 	void (*Rlist_view_set_activated_callback)(Rid, RListEventCallback, void*);
 	Rid (*Rtree_view_add_item)(Rid, Rid, const char*);
@@ -2456,6 +2458,8 @@ static const struct {
 	{"Rlist_view_set_selected", offsetof(__typeof__(rn), Rlist_view_set_selected)},
 	{"Rlist_view_get_selected", offsetof(__typeof__(rn), Rlist_view_get_selected)},
 	{"Rlist_view_scroll_to_item", offsetof(__typeof__(rn), Rlist_view_scroll_to_item)},
+	{"Rlist_view_get_hovered", offsetof(__typeof__(rn), Rlist_view_get_hovered)},
+	{"Rlist_view_get_item_rect", offsetof(__typeof__(rn), Rlist_view_get_item_rect)},
 	{"Rlist_view_set_selection_changed_callback", offsetof(__typeof__(rn), Rlist_view_set_selection_changed_callback)},
 	{"Rlist_view_set_activated_callback", offsetof(__typeof__(rn), Rlist_view_set_activated_callback)},
 	{"Rtree_view_add_item", offsetof(__typeof__(rn), Rtree_view_add_item)},
@@ -15583,6 +15587,52 @@ static napi_value rn_w_Rlist_view_scroll_to_item(napi_env env, napi_callback_inf
 	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
 	if (!rn_get_int(env, argv[1], &a1)) return NULL;
 	rn.Rlist_view_scroll_to_item((Rid)a0, (int)a1);
+	return result_;
+}
+
+static napi_value rn_w_Rlist_view_get_hovered(napi_env env, napi_callback_info info) {
+	size_t argc = 1;
+	napi_value argv[1];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	int value_ = rn.Rlist_view_get_hovered((Rid)a0);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	return result_;
+}
+
+static napi_value rn_w_Rlist_view_get_item_rect(napi_env env, napi_callback_info info) {
+	size_t argc = 2;
+	napi_value argv[2];
+	napi_value result_ = NULL;
+	(void)env;
+	uint32_t a0;
+	int a1;
+	float a2 = 0;
+	float a3 = 0;
+	float a4 = 0;
+	float a5 = 0;
+	napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+	if (!rn_get_uint32(env, argv[0], &a0)) return NULL;
+	if (!rn_get_int(env, argv[1], &a1)) return NULL;
+	int value_ = rn.Rlist_view_get_item_rect((Rid)a0, (int)a1, &a2, &a3, &a4, &a5);
+	napi_create_int32(env, (int32_t)value_, &result_);
+	{
+		napi_value o0_;
+		napi_create_double(env, (double)a2, &o0_);
+		napi_value o1_;
+		napi_create_double(env, (double)a3, &o1_);
+		napi_value o2_;
+		napi_create_double(env, (double)a4, &o2_);
+		napi_value o3_;
+		napi_create_double(env, (double)a5, &o3_);
+		{
+			const napi_value values_[5] = {result_, o0_, o1_, o2_, o3_};
+			result_ = rn_tuple(env, 5, values_);
+		}
+	}
 	return result_;
 }
 
@@ -37584,6 +37634,8 @@ static const napi_property_descriptor rn_properties[] = {
 	{"Rlist_view_set_selected", NULL, rn_w_Rlist_view_set_selected, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlist_view_get_selected", NULL, rn_w_Rlist_view_get_selected, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlist_view_scroll_to_item", NULL, rn_w_Rlist_view_scroll_to_item, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlist_view_get_hovered", NULL, rn_w_Rlist_view_get_hovered, NULL, NULL, NULL, napi_enumerable, NULL},
+	{"Rlist_view_get_item_rect", NULL, rn_w_Rlist_view_get_item_rect, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlist_view_set_selection_changed_callback", NULL, rn_w_Rlist_view_set_selection_changed_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rlist_view_set_activated_callback", NULL, rn_w_Rlist_view_set_activated_callback, NULL, NULL, NULL, napi_enumerable, NULL},
 	{"Rtree_view_add_item", NULL, rn_w_Rtree_view_add_item, NULL, NULL, NULL, napi_enumerable, NULL},

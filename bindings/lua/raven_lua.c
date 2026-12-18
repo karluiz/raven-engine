@@ -650,6 +650,8 @@ typedef struct rl_table {
 	void (*Rlist_view_set_selected)(Rid, int);
 	int (*Rlist_view_get_selected)(Rid);
 	void (*Rlist_view_scroll_to_item)(Rid, int);
+	int (*Rlist_view_get_hovered)(Rid);
+	int (*Rlist_view_get_item_rect)(Rid, int, float*, float*, float*, float*);
 	void (*Rlist_view_set_selection_changed_callback)(Rid, RListEventCallback, void*);
 	void (*Rlist_view_set_activated_callback)(Rid, RListEventCallback, void*);
 	Rid (*Rtree_view_add_item)(Rid, Rid, const char*);
@@ -2504,6 +2506,8 @@ static const struct {
 	{"Rlist_view_set_selected", offsetof(rl_table, Rlist_view_set_selected)},
 	{"Rlist_view_get_selected", offsetof(rl_table, Rlist_view_get_selected)},
 	{"Rlist_view_scroll_to_item", offsetof(rl_table, Rlist_view_scroll_to_item)},
+	{"Rlist_view_get_hovered", offsetof(rl_table, Rlist_view_get_hovered)},
+	{"Rlist_view_get_item_rect", offsetof(rl_table, Rlist_view_get_item_rect)},
 	{"Rlist_view_set_selection_changed_callback", offsetof(rl_table, Rlist_view_set_selection_changed_callback)},
 	{"Rlist_view_set_activated_callback", offsetof(rl_table, Rlist_view_set_activated_callback)},
 	{"Rtree_view_add_item", offsetof(rl_table, Rtree_view_add_item)},
@@ -18190,6 +18194,53 @@ static int rl_w_Rlist_view_scroll_to_item(lua_State* L) {
 	a0 = rl_u32(L, 1, NULL);
 	a1 = rl_int(L, 2, NULL);
 	RL(Rlist_view_scroll_to_item)((Rid)a0, (int)a1);
+	return results_;
+}
+
+static int rl_w_Rlist_view_get_hovered(lua_State* L) {
+	uint32_t a0;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 1);
+	a0 = rl_u32(L, 1, NULL);
+	{
+		int value_ = RL(Rlist_view_get_hovered)((Rid)a0);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	return results_;
+}
+
+static int rl_w_Rlist_view_get_item_rect(lua_State* L) {
+	uint32_t a0;
+	int a1;
+	float a2;
+	float a3;
+	float a4;
+	float a5;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 2);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = rl_int(L, 2, NULL);
+	memset(&a2, 0, sizeof(a2));
+	memset(&a3, 0, sizeof(a3));
+	memset(&a4, 0, sizeof(a4));
+	memset(&a5, 0, sizeof(a5));
+	{
+		int value_ = RL(Rlist_view_get_item_rect)((Rid)a0, (int)a1, &a2, &a3, &a4, &a5);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 6, "raven");
+	lua_pushnumber(L, (lua_Number)a2);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a3);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
+	lua_pushnumber(L, (lua_Number)a5);
+	results_++;
 	return results_;
 }
 
@@ -38445,6 +38496,8 @@ static const luaL_Reg rl_functions[] = {
 	{"Rlist_view_set_selected", rl_w_Rlist_view_set_selected},
 	{"Rlist_view_get_selected", rl_w_Rlist_view_get_selected},
 	{"Rlist_view_scroll_to_item", rl_w_Rlist_view_scroll_to_item},
+	{"Rlist_view_get_hovered", rl_w_Rlist_view_get_hovered},
+	{"Rlist_view_get_item_rect", rl_w_Rlist_view_get_item_rect},
 	{"Rlist_view_set_selection_changed_callback", rl_w_Rlist_view_set_selection_changed_callback},
 	{"Rlist_view_set_activated_callback", rl_w_Rlist_view_set_activated_callback},
 	{"Rtree_view_add_item", rl_w_Rtree_view_add_item},

@@ -1034,6 +1034,13 @@ public:
 
 	void scroll_to_item(int index) const { Rlist_view_scroll_to_item(id_, index); }
 
+	/// The row under the pointer, or -1 when the pointer is not over a row of the list.
+	int get_hovered() const { return Rlist_view_get_hovered(id_); }
+
+	/// Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+	///  when it is scrolled out of view. Lets an app float actions over a row.
+	int get_item_rect(int index, float* x, float* y, float* width, float* height) const { return Rlist_view_get_item_rect(id_, index, x, y, width, height); }
+
 	void set_selection_changed_callback(RListEventCallback callback, void* user_data) const { Rlist_view_set_selection_changed_callback(id_, callback, user_data); }
 	void set_selection_changed_callback(std::function<void(Rid, int)> callback) const {
 		Rlist_view_set_selection_changed_callback(id_, [](Rid list_view, int index, void* kept_) -> void { return (*static_cast<std::function<void(Rid, int)>*>(kept_))(list_view, index); }, detail::keep(id_, 21, std::move(callback)));

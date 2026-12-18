@@ -5611,6 +5611,15 @@ extern fn CInt r_list_view_get_selected(Rid list_view) @cname("Rlist_view_get_se
 
 extern fn void r_list_view_scroll_to_item(Rid list_view, CInt index) @cname("Rlist_view_scroll_to_item");
 
+<* The row under the pointer, or -1 when the pointer is not over a row of the list. *>
+extern fn CInt r_list_view_get_hovered(Rid list_view) @cname("Rlist_view_get_hovered");
+
+<*
+ Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+  when it is scrolled out of view. Lets an app float actions over a row.
+*>
+extern fn CInt r_list_view_get_item_rect(Rid list_view, CInt index, float* x, float* y, float* width, float* height) @cname("Rlist_view_get_item_rect");
+
 extern fn void r_list_view_set_selection_changed_callback(Rid list_view, RListEventCallback callback, void* user_data) @cname("Rlist_view_set_selection_changed_callback");
 
 <* Called on double click or Enter. This also fires the action of the widget. *>

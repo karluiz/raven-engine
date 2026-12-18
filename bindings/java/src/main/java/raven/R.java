@@ -17383,6 +17383,47 @@ public final class R {
         }
     }
 
+    private static MethodHandle Rlist_view_get_hovered$;
+
+    /**
+     * The row under the pointer, or -1 when the pointer is not over a row of the list.
+     */
+    public static int Rlist_view_get_hovered(int list_view) {
+        MethodHandle $h = Rlist_view_get_hovered$;
+        if ($h == null) Rlist_view_get_hovered$ = $h = find("Rlist_view_get_hovered", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+        try {
+            int $r = (int) $h.invokeExact(list_view);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rlist_view_get_item_rect$;
+
+    /**
+     * Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+     *  when it is scrolled out of view. Lets an app float actions over a row.
+     */
+    public static int Rlist_view_get_item_rect(int list_view, int index, float[] x, float[] y, float[] width, float[] height) {
+        MethodHandle $h = Rlist_view_get_item_rect$;
+        if ($h == null) Rlist_view_get_item_rect$ = $h = find("Rlist_view_get_item_rect", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        try (Arena $a = Arena.ofConfined()) {
+            MemorySegment x$ = x == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment y$ = y == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment width$ = width == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            MemorySegment height$ = height == null ? MemorySegment.NULL : $a.allocate(JAVA_FLOAT);
+            int $r = (int) $h.invokeExact(list_view, index, x$, y$, width$, height$);
+            if (x != null && x.length > 0) x[0] = x$.get(JAVA_FLOAT, 0);
+            if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
+            if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
+            if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
     private static MethodHandle Rlist_view_set_selection_changed_callback$;
 
     public static void Rlist_view_set_selection_changed_callback(int list_view, RListEventCallback callback, MemorySegment user_data) {

@@ -494,6 +494,32 @@ void Rlist_view_scroll_to_item(Rid id, int index) {
 	rvn_list_reveal(widget, index);
 }
 
+int Rlist_view_get_hovered(Rid id) {
+	RVN_WIDGET(widget, id, R_WIDGET_LIST_VIEW, -1);
+	return (widget->flags & RVN_WF_HOVERED) ? ((rvn_list_view_t*)widget)->hot : -1;
+}
+
+int Rlist_view_get_item_rect(Rid id, int index, float* x, float* y, float* width, float* height) {
+	rvn_list_view_t* list;
+	rvn_vec2_t origin;
+	float row, top, bottom, right;
+	RVN_WIDGET(widget, id, R_WIDGET_LIST_VIEW, R_FALSE);
+	list = (rvn_list_view_t*)widget;
+	if (index < 0 || index >= rvn_list_count(list)) return R_FALSE;
+	origin = rvn_widget_origin(widget);
+	row = rvn_list_row_height(widget);
+	top = 1.0f + row * (float)index - list->bar.offset;
+	bottom = top + row;
+	/* only a row that is at least partly on screen has a place */
+	if (bottom <= 1.0f || top >= widget->rect.h - 1.0f) return R_FALSE;
+	right = widget->rect.w - 1.0f - (rvn_scrollbar_needed(&list->bar) ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) : 0.0f);
+	if (x) *x = origin.x + 1.0f;
+	if (y) *y = origin.y + top;
+	if (width) *width = rvn_maxf(0.0f, right - 1.0f);
+	if (height) *height = row;
+	return R_TRUE;
+}
+
 void Rlist_view_set_selection_changed_callback(Rid id, RListEventCallback callback, void* user_data) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_LIST_VIEW);
 	((rvn_list_view_t*)widget)->selection_callback = callback;

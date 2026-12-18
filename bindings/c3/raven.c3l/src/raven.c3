@@ -4505,6 +4505,15 @@ fn CInt ListView.get_selected(self) @inline => c::r_list_view_get_selected((c::R
 
 fn void ListView.scroll_to_item(self, CInt index) @inline => c::r_list_view_scroll_to_item((c::Rid)self, index);
 
+<* The row under the pointer, or -1 when the pointer is not over a row of the list. *>
+fn CInt ListView.get_hovered(self) @inline => c::r_list_view_get_hovered((c::Rid)self);
+
+<*
+ Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+  when it is scrolled out of view. Lets an app float actions over a row.
+*>
+fn CInt ListView.get_item_rect(self, CInt index, float* x, float* y, float* width, float* height) @inline => c::r_list_view_get_item_rect((c::Rid)self, index, x, y, width, height);
+
 fn void ListView.set_selection_changed_callback(self, ListEventCallback callback, void* user_data) @inline => c::r_list_view_set_selection_changed_callback((c::Rid)self, (c::RListEventCallback)callback, user_data);
 
 <* Called on double click or Enter. This also fires the action of the widget. *>

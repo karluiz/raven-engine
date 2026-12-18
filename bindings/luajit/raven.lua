@@ -2128,6 +2128,8 @@ void Rlist_view_set_item_icon_callback(Rid list_view, RListItemIconCallback call
 void Rlist_view_set_selected(Rid list_view, int index);
 int Rlist_view_get_selected(Rid list_view);
 void Rlist_view_scroll_to_item(Rid list_view, int index);
+int Rlist_view_get_hovered(Rid list_view);
+int Rlist_view_get_item_rect(Rid list_view, int index, float* x, float* y, float* width, float* height);
 void Rlist_view_set_selection_changed_callback(Rid list_view, RListEventCallback callback, void* user_data);
 void Rlist_view_set_activated_callback(Rid list_view, RListEventCallback callback, void* user_data);
 Rid Rtree_view_add_item(Rid tree_view, Rid parent_item, const char* text);

@@ -744,6 +744,11 @@ extern "C" {
 	RAVEN_API void Rlist_view_set_selected(Rid list_view, int index);
 	RAVEN_API int Rlist_view_get_selected(Rid list_view);
 	RAVEN_API void Rlist_view_scroll_to_item(Rid list_view, int index);
+	/** @brief The row under the pointer, or -1 when the pointer is not over a row of the list. */
+	RAVEN_API int Rlist_view_get_hovered(Rid list_view);
+	/** @brief Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+	 *  when it is scrolled out of view. Lets an app float actions over a row. */
+	RAVEN_API int Rlist_view_get_item_rect(Rid list_view, int index, float* x, float* y, float* width, float* height);
 	typedef void (*RListEventCallback)(Rid list_view, int index, void* user_data);
 	RAVEN_API void Rlist_view_set_selection_changed_callback(Rid list_view, RListEventCallback callback, void* user_data);
 	/** @brief Called on double click or Enter. This also fires the action of the widget. */

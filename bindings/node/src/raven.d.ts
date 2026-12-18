@@ -6791,6 +6791,15 @@ export function Rlist_view_get_selected(list_view: Rid): number;
 
 export function Rlist_view_scroll_to_item(list_view: Rid, index: number): void;
 
+/** The row under the pointer, or -1 when the pointer is not over a row of the list. */
+export function Rlist_view_get_hovered(list_view: Rid): number;
+
+/**
+ * Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+ *  when it is scrolled out of view. Lets an app float actions over a row.
+ */
+export function Rlist_view_get_item_rect(list_view: Rid, index: number): [result: number, x: number, y: number, width: number, height: number];
+
 export function Rlist_view_set_selection_changed_callback(list_view: Rid, callback: RListEventCallback | PointerLike | null, user_data?: RPointer): void;
 
 /** Called on double click or Enter. This also fires the action of the widget. */

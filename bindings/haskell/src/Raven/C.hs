@@ -7337,6 +7337,13 @@ foreign import ccall safe "Rlist_view_get_selected" rlist_view_get_selected :: R
 
 foreign import ccall safe "Rlist_view_scroll_to_item" rlist_view_scroll_to_item :: Rid -> CInt -> IO ()
 
+-- | The row under the pointer, or -1 when the pointer is not over a row of the list.
+foreign import ccall safe "Rlist_view_get_hovered" rlist_view_get_hovered :: Rid -> IO CInt
+
+-- | Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+--  when it is scrolled out of view. Lets an app float actions over a row.
+foreign import ccall safe "Rlist_view_get_item_rect" rlist_view_get_item_rect :: Rid -> CInt -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
+
 foreign import ccall safe "Rlist_view_set_selection_changed_callback" rlist_view_set_selection_changed_callback :: Rid -> RListEventCallback -> Ptr () -> IO ()
 
 -- | Called on double click or Enter. This also fires the action of the widget.

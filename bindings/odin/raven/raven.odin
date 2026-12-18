@@ -4229,6 +4229,11 @@ foreign lib {
 	Rlist_view_set_selected :: proc(list_view: Rid, index: i32) ---
 	Rlist_view_get_selected :: proc(list_view: Rid) -> i32 ---
 	Rlist_view_scroll_to_item :: proc(list_view: Rid, index: i32) ---
+	// The row under the pointer, or -1 when the pointer is not over a row of the list.
+	Rlist_view_get_hovered :: proc(list_view: Rid) -> i32 ---
+	// Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+	//  when it is scrolled out of view. Lets an app float actions over a row.
+	Rlist_view_get_item_rect :: proc(list_view: Rid, index: i32, x: ^f32, y: ^f32, width: ^f32, height: ^f32) -> i32 ---
 	Rlist_view_set_selection_changed_callback :: proc(list_view: Rid, callback: RListEventCallback, user_data: rawptr) ---
 	// Called on double click or Enter. This also fires the action of the widget.
 	Rlist_view_set_activated_callback :: proc(list_view: Rid, callback: RListEventCallback, user_data: rawptr) ---

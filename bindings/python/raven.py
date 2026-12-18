@@ -9297,6 +9297,30 @@ def Rlist_view_scroll_to_item(list_view, index):
     _lib.Rlist_view_scroll_to_item(list_view, index)
 
 
+_lib.Rlist_view_get_hovered.argtypes = [ctypes.c_uint32]
+_lib.Rlist_view_get_hovered.restype = ctypes.c_int
+
+
+def Rlist_view_get_hovered(list_view):
+    """The row under the pointer, or -1 when the pointer is not over a row of the list."""
+    return _lib.Rlist_view_get_hovered(list_view)
+
+
+_lib.Rlist_view_get_item_rect.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+_lib.Rlist_view_get_item_rect.restype = ctypes.c_int
+
+
+def Rlist_view_get_item_rect(list_view, index):
+    """Where row `index` is in its window, in logical units, as it was last drawn: R_FALSE
+     when it is scrolled out of view. Lets an app float actions over a row."""
+    x_ = ctypes.c_float()
+    y_ = ctypes.c_float()
+    width_ = ctypes.c_float()
+    height_ = ctypes.c_float()
+    result = _lib.Rlist_view_get_item_rect(list_view, index, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
+    return (result, x_.value, y_.value, width_.value, height_.value)
+
+
 _lib.Rlist_view_set_selection_changed_callback.argtypes = [ctypes.c_uint32, RListEventCallback, ctypes.c_void_p]
 _lib.Rlist_view_set_selection_changed_callback.restype = None
 
