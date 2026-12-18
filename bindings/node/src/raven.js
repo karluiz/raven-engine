@@ -2572,7 +2572,7 @@ export class RPdfPrintDesc extends RStruct {
 }
 
 export class RLabelPiece extends RStruct {
-	static SIZE = 80;
+	static SIZE = 88;
 
 	constructor(pointer) {
 		super(RLabelPiece.SIZE, pointer);
@@ -2679,6 +2679,13 @@ export class RLabelPiece extends RStruct {
 	}
 	set column_text(value) {
 		this._point("column_text", 72, _s(value));
+	}
+
+	get table_text() {
+		return _text(_address(this._view.getBigUint64(80, true)));
+	}
+	set table_text(value) {
+		this._point("table_text", 80, _s(value));
 	}
 }
 

@@ -3178,11 +3178,12 @@ export class RPdfPrintDesc extends RStruct {
  * A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
  * A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
  * (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
- * column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+ * column's other cells, one a line (`column_text`), and its whole table as a Markdown table
+ * (`table_text`). A link has its address in `row_text`. The
  * texts belong to the label until the next call.
  */
 export class RLabelPiece extends RStruct {
-	static readonly SIZE = 80;
+	static readonly SIZE = 88;
 	constructor(pointer?: PointerLike | null);
 	/** The structure at an address of the library, or null. */
 	static from(pointer: PointerLike | null): RLabelPiece | null;
@@ -3214,6 +3215,8 @@ export class RLabelPiece extends RStruct {
 	set row_name(value: string | null);
 	get column_text(): string | null;
 	set column_text(value: string | null);
+	get table_text(): string | null;
+	set table_text(value: string | null);
 }
 
 /** What a tile shows, filled by the application when the tile is drawn. */

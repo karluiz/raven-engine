@@ -52,7 +52,7 @@ typedef struct rvn_label_t {
 	/** Result of Rlabel_get_selected_text. */
 	char* selected;
 	/** Results of Rlabel_get_piece_at, kept until the next call. */
-	rvn_text_t piece_text, piece_row, piece_column_name, piece_row_name, piece_column;
+	rvn_text_t piece_text, piece_row, piece_column_name, piece_row_name, piece_column, piece_table;
 
 	/* Copy on code blocks (Rlabel_set_code_copy): the block under the pointer, the one whose
 	 * button went down, the one that says Copied, and the timer that ends it; -1 = none. */
@@ -134,6 +134,7 @@ static void rvn_label_destroy(rvn_widget_t* widget) {
 	rvn_free(label->piece_column_name.data);
 	rvn_free(label->piece_row_name.data);
 	rvn_free(label->piece_column.data);
+	rvn_free(label->piece_table.data);
 }
 
 static int rvn_label_wraps(const rvn_label_t* label) {
@@ -1227,7 +1228,7 @@ int Rlabel_get_piece_at(Rid id, float x, float y, RLabelPiece* out) {
 	origin = rvn_widget_origin(widget);
 	ox = rvn_label_md_x(label);
 	if (!rvn_md_piece_at(label->md, x - origin.x - ox, y - origin.y, &piece, &label->piece_text, &label->piece_row,
-	                     &label->piece_column_name, &label->piece_row_name, &label->piece_column)) return R_FALSE;
+	                     &label->piece_column_name, &label->piece_row_name, &label->piece_column, &label->piece_table)) return R_FALSE;
 	out->kind = piece.kind == RVN_MD_PIECE_CELL ? R_LABEL_PIECE_CELL : piece.kind == RVN_MD_PIECE_CODE ? R_LABEL_PIECE_CODE
 		: piece.kind == RVN_MD_PIECE_CODE_BLOCK ? R_LABEL_PIECE_CODE_BLOCK : R_LABEL_PIECE_LINK;
 	out->x = origin.x + ox + piece.x;
@@ -1243,6 +1244,7 @@ int Rlabel_get_piece_at(Rid id, float x, float y, RLabelPiece* out) {
 	out->column_name = label->piece_column_name.data ? label->piece_column_name.data : "";
 	out->row_name = label->piece_row_name.data ? label->piece_row_name.data : "";
 	out->column_text = label->piece_column.data ? label->piece_column.data : "";
+	out->table_text = label->piece_table.data ? label->piece_table.data : "";
 	return R_TRUE;
 }
 

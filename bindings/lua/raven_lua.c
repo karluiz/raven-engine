@@ -5451,6 +5451,8 @@ static void rl_set_RLabelPiece(lua_State* L, int t, const RLabelPiece* s) {
 	lua_setfield(L, t, "row_name");
 	rl_push_text(L, s->column_text);
 	lua_setfield(L, t, "column_text");
+	rl_push_text(L, s->table_text);
+	lua_setfield(L, t, "table_text");
 }
 
 static void rl_push_RLabelPiece(lua_State* L, const RLabelPiece* s) {
@@ -5458,14 +5460,14 @@ static void rl_push_RLabelPiece(lua_State* L, const RLabelPiece* s) {
 		lua_pushnil(L);
 		return;
 	}
-	lua_createtable(L, 0, 14);
+	lua_createtable(L, 0, 15);
 	rl_set_RLabelPiece(L, lua_gettop(L), s);
 }
 
 static void rl_get_RLabelPiece(lua_State* L, int t, RLabelPiece* s) {
 	int v;
 	memset(s, 0, sizeof(*s));
-	luaL_checkstack(L, 18, "raven");
+	luaL_checkstack(L, 19, "raven");
 	lua_getfield(L, t, "kind");
 	v = lua_gettop(L);
 	if (!lua_isnil(L, v)) s->kind = rl_int(L, v, "RLabelPiece.kind");
@@ -5517,6 +5519,9 @@ static void rl_get_RLabelPiece(lua_State* L, int t, RLabelPiece* s) {
 	lua_getfield(L, t, "column_text");
 	v = lua_gettop(L);
 	s->column_text = rl_str(L, v, "RLabelPiece.column_text");
+	lua_getfield(L, t, "table_text");
+	v = lua_gettop(L);
+	s->table_text = rl_str(L, v, "RLabelPiece.table_text");
 }
 
 static void rl_set_RTileItem(lua_State* L, int t, const RTileItem* s) {

@@ -1973,11 +1973,12 @@ static void rvn_md_cell_text(const rvn_md_t* md, const rvn_md_block_t* block, in
 }
 
 int rvn_md_piece_at(const rvn_md_t* md, float x, float y, rvn_md_piece_t* piece, rvn_text_t* text, rvn_text_t* row,
-                    rvn_text_t* column_name, rvn_text_t* row_name, rvn_text_t* column) {
+                    rvn_text_t* column_name, rvn_text_t* row_name, rvn_text_t* column, rvn_text_t* table) {
 	uint32_t i;
 	int index;
 	memset(piece, 0, sizeof(*piece));
-	text->length = row->length = column_name->length = row_name->length = column->length = 0;
+	text->length = row->length = column_name->length = row_name->length = column->length = table->length = 0;
+	if (table->data) table->data[0] = '\0';
 	if (text->data) text->data[0] = '\0';
 	if (row->data) row->data[0] = '\0';
 	if (column_name->data) column_name->data[0] = '\0';
@@ -2006,6 +2007,21 @@ int rvn_md_piece_at(const rvn_md_t* md, float x, float y, rvn_md_piece_t* piece,
 		for (r = 1; r < (int)block->rows; r++) {
 			if (r > 1) rvn_text_add(column, "\n");
 			rvn_md_cell_text(md, block, r, box->column, column);
+		}
+		/* the whole table, as a Markdown table */
+		for (r = 0; r < (int)block->rows; r++) {
+			rvn_text_add(table, "|");
+			for (c = 0; c < block->columns; c++) {
+				rvn_text_add(table, " ");
+				rvn_md_cell_text(md, block, r, c, table);
+				rvn_text_add(table, " |");
+			}
+			rvn_text_add(table, "\n");
+			if (r == 0) {
+				rvn_text_add(table, "|");
+				for (c = 0; c < block->columns; c++) rvn_text_add(table, " --- |");
+				rvn_text_add(table, "\n");
+			}
 		}
 		return R_TRUE;
 	}

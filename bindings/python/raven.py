@@ -2407,7 +2407,8 @@ class RLabelPiece(ctypes.Structure):
     """A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
     A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
     (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
-    column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+    column's other cells, one a line (`column_text`), and its whole table as a Markdown table
+    (`table_text`). A link has its address in `row_text`. The
     texts belong to the label until the next call."""
     _fields_ = [
         ("kind", ctypes.c_int),
@@ -2424,6 +2425,7 @@ class RLabelPiece(ctypes.Structure):
         ("column_name", ctypes.c_char_p),
         ("row_name", ctypes.c_char_p),
         ("column_text", ctypes.c_char_p),
+        ("table_text", ctypes.c_char_p),
     ]
 
 

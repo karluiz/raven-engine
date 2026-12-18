@@ -429,7 +429,7 @@ typedef struct rvn_md_piece_t { int kind; float x, y, w, h; int row, column, row
 /** Fills `piece` and the texts (a cell also gets its row, its column's header, its row's first cell
  *  and its whole column; a link its address in `row`). R_FALSE when on none. */
 int rvn_md_piece_at(const rvn_md_t* md, float x, float y, rvn_md_piece_t* piece, rvn_text_t* text, rvn_text_t* row,
-                    rvn_text_t* column_name, rvn_text_t* row_name, rvn_text_t* column);
+                    rvn_text_t* column_name, rvn_text_t* row_name, rvn_text_t* column, rvn_text_t* table);
 /** The code block (counted among code blocks) at a point of the layout, or -1. */
 int rvn_md_code_at(const rvn_md_t* md, float x, float y);
 /** The inline code box at a point of the layout (its index among the boxes), or -1. */

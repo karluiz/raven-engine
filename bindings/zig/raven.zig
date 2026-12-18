@@ -2334,7 +2334,8 @@ pub const RPdfPrintDesc = extern struct {
 /// A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
 /// A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
 /// (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
-/// column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+/// column's other cells, one a line (`column_text`), and its whole table as a Markdown table
+/// (`table_text`). A link has its address in `row_text`. The
 /// texts belong to the label until the next call.
 pub const RLabelPiece = extern struct {
     kind: c_int = 0,
@@ -2351,6 +2352,7 @@ pub const RLabelPiece = extern struct {
     column_name: ?[*:0]const u8 = null,
     row_name: ?[*:0]const u8 = null,
     column_text: ?[*:0]const u8 = null,
+    table_text: ?[*:0]const u8 = null,
 };
 
 /// What a tile shows, filled by the application when the tile is drawn.

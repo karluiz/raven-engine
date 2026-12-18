@@ -4390,7 +4390,8 @@ instance Storable RPdfPrintDesc where
 -- | A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
 -- A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
 -- (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
--- column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+-- column's other cells, one a line (`column_text`), and its whole table as a Markdown table
+-- (`table_text`). A link has its address in `row_text`. The
 -- texts belong to the label until the next call.
 data RLabelPiece = RLabelPiece
     { rLabelPiece_kind :: CInt
@@ -4407,14 +4408,15 @@ data RLabelPiece = RLabelPiece
     , rLabelPiece_column_name :: CString
     , rLabelPiece_row_name :: CString
     , rLabelPiece_column_text :: CString
+    , rLabelPiece_table_text :: CString
     } deriving (Eq, Show)
 
 -- | The zeroed structure (what @RLabelPiece x = {0};@ is in C).
 rLabelPiece :: RLabelPiece
-rLabelPiece = RLabelPiece (0) (0) (0) (0) (0) (0) (0) (0) (0) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr)
+rLabelPiece = RLabelPiece (0) (0) (0) (0) (0) (0) (0) (0) (0) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr)
 
 instance Storable RLabelPiece where
-    sizeOf _ = 80
+    sizeOf _ = 88
     alignment _ = 8
     peek p = RLabelPiece
         <$> peekByteOff p 0
@@ -4431,6 +4433,7 @@ instance Storable RLabelPiece where
         <*> peekByteOff p 56
         <*> peekByteOff p 64
         <*> peekByteOff p 72
+        <*> peekByteOff p 80
     poke p v = do
         pokeByteOff p 0 (rLabelPiece_kind v)
         pokeByteOff p 4 (rLabelPiece_x v)
@@ -4446,6 +4449,7 @@ instance Storable RLabelPiece where
         pokeByteOff p 56 (rLabelPiece_column_name v)
         pokeByteOff p 64 (rLabelPiece_row_name v)
         pokeByteOff p 72 (rLabelPiece_column_text v)
+        pokeByteOff p 80 (rLabelPiece_table_text v)
 
 -- | What a tile shows, filled by the application when the tile is drawn.
 data RTileItem = RTileItem

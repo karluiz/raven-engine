@@ -3797,12 +3797,13 @@ public final class R {
      * A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
      * A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
      * (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
-     * column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+     * column's other cells, one a line (`column_text`), and its whole table as a Markdown table
+     * (`table_text`). A link has its address in `row_text`. The
      * texts belong to the label until the next call.
      */
     public static final class RLabelPiece {
         /** The size of the structure in C, in bytes. */
-        public static final long SIZE = 80;
+        public static final long SIZE = 88;
         private final MemorySegment s;
         private Arena arena;
 
@@ -3880,6 +3881,9 @@ public final class R {
 
         public String column_text() { return R.text(s.get(ADDRESS, 72)); }
         public RLabelPiece column_text(String value) { s.set(ADDRESS, 72, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+
+        public String table_text() { return R.text(s.get(ADDRESS, 80)); }
+        public RLabelPiece table_text(String value) { s.set(ADDRESS, 80, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
     }
 
     /**

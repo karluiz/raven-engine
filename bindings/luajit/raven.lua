@@ -1389,6 +1389,7 @@ struct RLabelPiece {
 	const char* column_name;
 	const char* row_name;
 	const char* column_text;
+	const char* table_text;
 };
 struct RTileItem {
 	const char* text;
