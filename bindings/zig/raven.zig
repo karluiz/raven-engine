@@ -1049,6 +1049,14 @@ pub const R_MEDIA_EVENT_ENDED: RMediaEvent = 0x0CDB;
 /// It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
 pub const R_MEDIA_EVENT_ERROR: RMediaEvent = 0x0CDC;
 
+/// What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
+pub const RLabelPieceKind = c_int;
+pub const R_LABEL_PIECE_NONE: RLabelPieceKind = 0;
+pub const R_LABEL_PIECE_CELL: RLabelPieceKind = 1;
+pub const R_LABEL_PIECE_CODE: RLabelPieceKind = 2;
+pub const R_LABEL_PIECE_CODE_BLOCK: RLabelPieceKind = 3;
+pub const R_LABEL_PIECE_LINK: RLabelPieceKind = 4;
+
 /// How the rows of a Table are selected (Rtable_set_selection_mode).
 pub const RTableSelectionMode = c_int;
 /// One row at a time (the default).
@@ -2321,6 +2329,28 @@ pub const RPdfPrintDesc = extern struct {
     output: ?[*:0]const u8 = null,
     /// Password of a document protected by one.
     password: ?[*:0]const u8 = null,
+};
+
+/// A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+/// A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+/// (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+/// column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+/// texts belong to the label until the next call.
+pub const RLabelPiece = extern struct {
+    kind: c_int = 0,
+    x: f32 = 0,
+    y: f32 = 0,
+    width: f32 = 0,
+    height: f32 = 0,
+    row: c_int = 0,
+    column: c_int = 0,
+    rows: c_int = 0,
+    columns: c_int = 0,
+    text: ?[*:0]const u8 = null,
+    row_text: ?[*:0]const u8 = null,
+    column_name: ?[*:0]const u8 = null,
+    row_name: ?[*:0]const u8 = null,
+    column_text: ?[*:0]const u8 = null,
 };
 
 /// What a tile shows, filled by the application when the tile is drawn.
@@ -4028,6 +4058,8 @@ pub extern fn Rlabel_get_selected_text(label: Rid) ?[*:0]const u8;
 pub extern fn Rlabel_get_text_before_selection(label: Rid) ?[*:0]const u8;
 /// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
 pub extern fn Rlabel_get_selection_rect(label: Rid, x: ?*f32, y: ?*f32, width: ?*f32, height: ?*f32) c_int;
+/// The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+pub extern fn Rlabel_get_piece_at(label: Rid, x: f32, y: f32, piece: ?*RLabelPiece) c_int;
 /// Selects the whole text of a selectable label.
 pub extern fn Rlabel_select_all(label: Rid) void;
 pub extern fn Rlabel_clear_selection(label: Rid) void;

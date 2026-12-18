@@ -616,6 +616,7 @@ const _symbols = {
 	Rlabel_get_selected_text: { args: ["u32"], returns: "cstring" },
 	Rlabel_get_text_before_selection: { args: ["u32"], returns: "cstring" },
 	Rlabel_get_selection_rect: { args: ["u32", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
+	Rlabel_get_piece_at: { args: ["u32", "f32", "f32", "ptr"], returns: "i32" },
 	Rlabel_select_all: { args: ["u32"], returns: "void" },
 	Rlabel_clear_selection: { args: ["u32"], returns: "void" },
 	Rbutton_create: { args: ["ptr"], returns: "u32" },
@@ -3746,6 +3747,21 @@ export const R_MEDIA_EVENT_TIME = RMediaEvent.R_MEDIA_EVENT_TIME;
 export const R_MEDIA_EVENT_ENDED = RMediaEvent.R_MEDIA_EVENT_ENDED;
 export const R_MEDIA_EVENT_ERROR = RMediaEvent.R_MEDIA_EVENT_ERROR;
 
+/** What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link. */
+export enum RLabelPieceKind {
+	R_LABEL_PIECE_NONE = 0,
+	R_LABEL_PIECE_CELL = 1,
+	R_LABEL_PIECE_CODE = 2,
+	R_LABEL_PIECE_CODE_BLOCK = 3,
+	R_LABEL_PIECE_LINK = 4,
+}
+
+export const R_LABEL_PIECE_NONE = RLabelPieceKind.R_LABEL_PIECE_NONE;
+export const R_LABEL_PIECE_CELL = RLabelPieceKind.R_LABEL_PIECE_CELL;
+export const R_LABEL_PIECE_CODE = RLabelPieceKind.R_LABEL_PIECE_CODE;
+export const R_LABEL_PIECE_CODE_BLOCK = RLabelPieceKind.R_LABEL_PIECE_CODE_BLOCK;
+export const R_LABEL_PIECE_LINK = RLabelPieceKind.R_LABEL_PIECE_LINK;
+
 /** How the rows of a Table are selected (Rtable_set_selection_mode). */
 export enum RTableSelectionMode {
 	/** One row at a time (the default). */
@@ -6024,6 +6040,124 @@ export class RPdfPrintDesc extends RStruct {
 	}
 	set password(value: string | null) {
 		this._point("password", 40, _s(value));
+	}
+}
+
+/**
+ * A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+ * A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+ * (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+ * column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+ * texts belong to the label until the next call.
+ */
+export class RLabelPiece extends RStruct {
+	static readonly SIZE = 80;
+
+	constructor(pointer?: Pointer) {
+		super(RLabelPiece.SIZE, pointer);
+	}
+
+	/** The structure at an address of the library, or null. */
+	static from(pointer: Pointer | null): RLabelPiece | null {
+		return pointer ? new RLabelPiece(pointer) : null;
+	}
+
+	get kind(): number {
+		return this._view.getInt32(0, true);
+	}
+	set kind(value: number) {
+		this._view.setInt32(0, value, true);
+	}
+
+	get x(): number {
+		return this._view.getFloat32(4, true);
+	}
+	set x(value: number) {
+		this._view.setFloat32(4, value, true);
+	}
+
+	get y(): number {
+		return this._view.getFloat32(8, true);
+	}
+	set y(value: number) {
+		this._view.setFloat32(8, value, true);
+	}
+
+	get width(): number {
+		return this._view.getFloat32(12, true);
+	}
+	set width(value: number) {
+		this._view.setFloat32(12, value, true);
+	}
+
+	get height(): number {
+		return this._view.getFloat32(16, true);
+	}
+	set height(value: number) {
+		this._view.setFloat32(16, value, true);
+	}
+
+	get row(): number {
+		return this._view.getInt32(20, true);
+	}
+	set row(value: number) {
+		this._view.setInt32(20, value, true);
+	}
+
+	get column(): number {
+		return this._view.getInt32(24, true);
+	}
+	set column(value: number) {
+		this._view.setInt32(24, value, true);
+	}
+
+	get rows(): number {
+		return this._view.getInt32(28, true);
+	}
+	set rows(value: number) {
+		this._view.setInt32(28, value, true);
+	}
+
+	get columns(): number {
+		return this._view.getInt32(32, true);
+	}
+	set columns(value: number) {
+		this._view.setInt32(32, value, true);
+	}
+
+	get text(): string | null {
+		return _text(_address(this._view.getBigUint64(40, true)));
+	}
+	set text(value: string | null) {
+		this._point("text", 40, _s(value));
+	}
+
+	get row_text(): string | null {
+		return _text(_address(this._view.getBigUint64(48, true)));
+	}
+	set row_text(value: string | null) {
+		this._point("row_text", 48, _s(value));
+	}
+
+	get column_name(): string | null {
+		return _text(_address(this._view.getBigUint64(56, true)));
+	}
+	set column_name(value: string | null) {
+		this._point("column_name", 56, _s(value));
+	}
+
+	get row_name(): string | null {
+		return _text(_address(this._view.getBigUint64(64, true)));
+	}
+	set row_name(value: string | null) {
+		this._point("row_name", 64, _s(value));
+	}
+
+	get column_text(): string | null {
+		return _text(_address(this._view.getBigUint64(72, true)));
+	}
+	set column_text(value: string | null) {
+		this._point("column_text", 72, _s(value));
 	}
 }
 
@@ -12812,6 +12946,11 @@ export function Rlabel_get_selection_rect(label: Rid): [result: number, x: numbe
 	const height_ = new Float32Array(1);
 	const result_ = _lib.Rlabel_get_selection_rect(label, x_, y_, width_, height_);
 	return [result_, x_[0]!, y_[0]!, width_[0]!, height_[0]!];
+}
+
+/** The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none. */
+export function Rlabel_get_piece_at(label: Rid, x: number, y: number, piece: RLabelPiece | null): number {
+	return _lib.Rlabel_get_piece_at(label, x, y, _p(piece));
 }
 
 /** Selects the whole text of a selectable label. */

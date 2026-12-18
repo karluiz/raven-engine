@@ -1018,6 +1018,18 @@ const (
 	R_MEDIA_EVENT_ERROR  RMediaEvent = 0x0CDC
 )
 
+// RLabelPieceKind: What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a
+// link.
+type RLabelPieceKind int32
+
+const (
+	R_LABEL_PIECE_NONE       RLabelPieceKind = 0
+	R_LABEL_PIECE_CELL       RLabelPieceKind = 1
+	R_LABEL_PIECE_CODE       RLabelPieceKind = 2
+	R_LABEL_PIECE_CODE_BLOCK RLabelPieceKind = 3
+	R_LABEL_PIECE_LINK       RLabelPieceKind = 4
+)
+
 // RTableSelectionMode: How the rows of a Table are selected (Rtable_set_selection_mode).
 type RTableSelectionMode int32
 
@@ -11098,7 +11110,7 @@ func TestGetScriptError() string {
 // Rimage_decode, Rimage_decode_frame, Rpixels_free, Rimage_encode_png, Rimage_save_png
 // Rwidget_set_user_handle, Rwidget_get_user_handle, Rwidget_set_destroy_callback, Rwidget_set_event_callback
 // Rwidget_set_drop_callback, Rtab_view_set_changed_callback, Rtab_view_set_close_callback
-// Rexpander_set_changed_callback, Rlabel_set_link_callback, Rlabel_set_code_header
+// Rexpander_set_changed_callback, Rlabel_set_link_callback, Rlabel_set_code_header, Rlabel_get_piece_at
 // Rbutton_set_clicked_callback, Rcheckbox_set_changed_callback, Rslider_set_changed_callback
 // Rimage_set_finished_callback, Rtext_input_set_changed_callback, Rtext_input_set_committed_callback
 // Rspin_box_set_changed_callback, Rcombo_box_set_changed_callback, Rcombo_box_set_text_changed_callback

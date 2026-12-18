@@ -603,6 +603,9 @@ public:
 	/// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
 	int get_selection_rect(float* x, float* y, float* width, float* height) const { return Rlabel_get_selection_rect(id_, x, y, width, height); }
 
+	/// The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+	int get_piece_at(float x, float y, RLabelPiece* piece) const { return Rlabel_get_piece_at(id_, x, y, piece); }
+
 	/// Selects the whole text of a selectable label.
 	void select_all() const { Rlabel_select_all(id_); }
 

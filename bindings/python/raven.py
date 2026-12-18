@@ -1433,6 +1433,20 @@ R_MEDIA_EVENT_TIME = RMediaEvent.R_MEDIA_EVENT_TIME
 R_MEDIA_EVENT_ENDED = RMediaEvent.R_MEDIA_EVENT_ENDED
 R_MEDIA_EVENT_ERROR = RMediaEvent.R_MEDIA_EVENT_ERROR
 
+class RLabelPieceKind(enum.IntEnum):
+    """What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link."""
+    R_LABEL_PIECE_NONE = 0
+    R_LABEL_PIECE_CELL = 1
+    R_LABEL_PIECE_CODE = 2
+    R_LABEL_PIECE_CODE_BLOCK = 3
+    R_LABEL_PIECE_LINK = 4
+
+R_LABEL_PIECE_NONE = RLabelPieceKind.R_LABEL_PIECE_NONE
+R_LABEL_PIECE_CELL = RLabelPieceKind.R_LABEL_PIECE_CELL
+R_LABEL_PIECE_CODE = RLabelPieceKind.R_LABEL_PIECE_CODE
+R_LABEL_PIECE_CODE_BLOCK = RLabelPieceKind.R_LABEL_PIECE_CODE_BLOCK
+R_LABEL_PIECE_LINK = RLabelPieceKind.R_LABEL_PIECE_LINK
+
 class RTableSelectionMode(enum.IntEnum):
     """How the rows of a Table are selected (Rtable_set_selection_mode)."""
     R_TABLE_SELECTION_SINGLE = 0x0BC0
@@ -2386,6 +2400,30 @@ class RPdfPrintDesc(ctypes.Structure):
         ("flags", ctypes.c_uint32),
         ("output", ctypes.c_char_p),
         ("password", ctypes.c_char_p),
+    ]
+
+
+class RLabelPiece(ctypes.Structure):
+    """A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+    A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+    (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+    column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+    texts belong to the label until the next call."""
+    _fields_ = [
+        ("kind", ctypes.c_int),
+        ("x", ctypes.c_float),
+        ("y", ctypes.c_float),
+        ("width", ctypes.c_float),
+        ("height", ctypes.c_float),
+        ("row", ctypes.c_int),
+        ("column", ctypes.c_int),
+        ("rows", ctypes.c_int),
+        ("columns", ctypes.c_int),
+        ("text", ctypes.c_char_p),
+        ("row_text", ctypes.c_char_p),
+        ("column_name", ctypes.c_char_p),
+        ("row_name", ctypes.c_char_p),
+        ("column_text", ctypes.c_char_p),
     ]
 
 
@@ -8310,6 +8348,15 @@ def Rlabel_get_selection_rect(label):
     height_ = ctypes.c_float()
     result = _lib.Rlabel_get_selection_rect(label, ctypes.byref(x_), ctypes.byref(y_), ctypes.byref(width_), ctypes.byref(height_))
     return (result, x_.value, y_.value, width_.value, height_.value)
+
+
+_lib.Rlabel_get_piece_at.argtypes = [ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.POINTER(RLabelPiece)]
+_lib.Rlabel_get_piece_at.restype = ctypes.c_int
+
+
+def Rlabel_get_piece_at(label, x, y, piece):
+    """The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none."""
+    return _lib.Rlabel_get_piece_at(label, x, y, _p(piece))
 
 
 _lib.Rlabel_select_all.argtypes = [ctypes.c_uint32]

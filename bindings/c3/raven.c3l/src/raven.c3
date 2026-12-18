@@ -1327,6 +1327,16 @@ constset MediaEvent : CInt
 	ERROR = 0x0CDC,
 }
 
+<* What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link. *>
+constset LabelPieceKind : CInt
+{
+	NONE = 0,
+	CELL = 1,
+	CODE = 2,
+	CODE_BLOCK = 3,
+	LINK = 4,
+}
+
 <* How the rows of a Table are selected (Rtable_set_selection_mode). *>
 constset TableSelectionMode : CInt
 {
@@ -2935,6 +2945,31 @@ struct PdfPrintDesc
 	ZString password;
 }
 
+<*
+ A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+ A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+ (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+ column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+ texts belong to the label until the next call.
+*>
+struct LabelPiece
+{
+	CInt kind;
+	float x;
+	float y;
+	float width;
+	float height;
+	CInt row;
+	CInt column;
+	CInt rows;
+	CInt columns;
+	ZString text;
+	ZString row_text;
+	ZString column_name;
+	ZString row_name;
+	ZString column_text;
+}
+
 <* What a tile shows, filled by the application when the tile is drawn. *>
 struct TileItem
 {
@@ -4117,6 +4152,9 @@ fn ZString Label.get_text_before_selection(self) @inline => (ZString)c::r_label_
 
 <* The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected. *>
 fn CInt Label.get_selection_rect(self, float* x, float* y, float* width, float* height) @inline => c::r_label_get_selection_rect((c::Rid)self, x, y, width, height);
+
+<* The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none. *>
+fn CInt Label.get_piece_at(self, float x, float y, LabelPiece* piece) @inline => c::r_label_get_piece_at((c::Rid)self, x, y, (c::RLabelPiece*)piece);
 
 <* Selects the whole text of a selectable label. *>
 fn void Label.select_all(self) @inline => c::r_label_select_all((c::Rid)self);

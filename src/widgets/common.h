@@ -423,6 +423,13 @@ void rvn_md_paint_inline(const rvn_widget_t* widget, RPainter* painter, Rid font
 	rvn_font_t* metrics_font, float size, float x, float y, const char* source, rvn_color_t color);
 /** Link at a point of the laid out text, or -1. */
 int rvn_md_link_at(const rvn_md_t* md, float x, float y);
+/** What a pointer is on in laid out Markdown: a table's cell, inline code, a code block, a link. */
+enum { RVN_MD_PIECE_NONE, RVN_MD_PIECE_CELL, RVN_MD_PIECE_CODE, RVN_MD_PIECE_CODE_BLOCK, RVN_MD_PIECE_LINK };
+typedef struct rvn_md_piece_t { int kind; float x, y, w, h; int row, column, rows, columns; } rvn_md_piece_t;
+/** Fills `piece` and the texts (a cell also gets its row, its column's header, its row's first cell
+ *  and its whole column; a link its address in `row`). R_FALSE when on none. */
+int rvn_md_piece_at(const rvn_md_t* md, float x, float y, rvn_md_piece_t* piece, rvn_text_t* text, rvn_text_t* row,
+                    rvn_text_t* column_name, rvn_text_t* row_name, rvn_text_t* column);
 /** The code block (counted among code blocks) at a point of the layout, or -1. */
 int rvn_md_code_at(const rvn_md_t* md, float x, float y);
 /** The inline code box at a point of the layout (its index among the boxes), or -1. */

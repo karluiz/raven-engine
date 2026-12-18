@@ -1059,6 +1059,14 @@ R_MEDIA_EVENT_ENDED :: 0x0CDB
 // It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
 R_MEDIA_EVENT_ERROR :: 0x0CDC
 
+// What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
+RLabelPieceKind :: i32
+R_LABEL_PIECE_NONE :: 0
+R_LABEL_PIECE_CELL :: 1
+R_LABEL_PIECE_CODE :: 2
+R_LABEL_PIECE_CODE_BLOCK :: 3
+R_LABEL_PIECE_LINK :: 4
+
 // How the rows of a Table are selected (Rtable_set_selection_mode).
 RTableSelectionMode :: i32
 // One row at a time (the default).
@@ -2331,6 +2339,28 @@ RPdfPrintDesc :: struct {
 	output: cstring,
 	// Password of a document protected by one.
 	password: cstring,
+}
+
+// A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+// A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+// (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+// column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+// texts belong to the label until the next call.
+RLabelPiece :: struct {
+	kind: i32,
+	x: f32,
+	y: f32,
+	width: f32,
+	height: f32,
+	row: i32,
+	column: i32,
+	rows: i32,
+	columns: i32,
+	text: cstring,
+	row_text: cstring,
+	column_name: cstring,
+	row_name: cstring,
+	column_text: cstring,
 }
 
 // What a tile shows, filled by the application when the tile is drawn.
@@ -4040,6 +4070,8 @@ foreign lib {
 	Rlabel_get_text_before_selection :: proc(label: Rid) -> cstring ---
 	// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
 	Rlabel_get_selection_rect :: proc(label: Rid, x: ^f32, y: ^f32, width: ^f32, height: ^f32) -> i32 ---
+	// The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+	Rlabel_get_piece_at :: proc(label: Rid, x: f32, y: f32, piece: ^RLabelPiece) -> i32 ---
 	// Selects the whole text of a selectable label.
 	Rlabel_select_all :: proc(label: Rid) ---
 	Rlabel_clear_selection :: proc(label: Rid) ---

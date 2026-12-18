@@ -538,6 +538,7 @@ typedef struct rl_table {
 	const char* (*Rlabel_get_selected_text)(Rid);
 	const char* (*Rlabel_get_text_before_selection)(Rid);
 	int (*Rlabel_get_selection_rect)(Rid, float*, float*, float*, float*);
+	int (*Rlabel_get_piece_at)(Rid, float, float, RLabelPiece*);
 	void (*Rlabel_select_all)(Rid);
 	void (*Rlabel_clear_selection)(Rid);
 	Rid (*Rbutton_create)(const char*);
@@ -2394,6 +2395,7 @@ static const struct {
 	{"Rlabel_get_selected_text", offsetof(rl_table, Rlabel_get_selected_text)},
 	{"Rlabel_get_text_before_selection", offsetof(rl_table, Rlabel_get_text_before_selection)},
 	{"Rlabel_get_selection_rect", offsetof(rl_table, Rlabel_get_selection_rect)},
+	{"Rlabel_get_piece_at", offsetof(rl_table, Rlabel_get_piece_at)},
 	{"Rlabel_select_all", offsetof(rl_table, Rlabel_select_all)},
 	{"Rlabel_clear_selection", offsetof(rl_table, Rlabel_clear_selection)},
 	{"Rbutton_create", offsetof(rl_table, Rbutton_create)},
@@ -5417,6 +5419,104 @@ static void rl_get_RPdfPrintDesc(lua_State* L, int t, RPdfPrintDesc* s) {
 	lua_getfield(L, t, "password");
 	v = lua_gettop(L);
 	s->password = rl_str(L, v, "RPdfPrintDesc.password");
+}
+
+static void rl_set_RLabelPiece(lua_State* L, int t, const RLabelPiece* s) {
+	luaL_checkstack(L, 4, "raven");
+	lua_pushinteger(L, (lua_Integer)s->kind);
+	lua_setfield(L, t, "kind");
+	lua_pushnumber(L, (lua_Number)s->x);
+	lua_setfield(L, t, "x");
+	lua_pushnumber(L, (lua_Number)s->y);
+	lua_setfield(L, t, "y");
+	lua_pushnumber(L, (lua_Number)s->width);
+	lua_setfield(L, t, "width");
+	lua_pushnumber(L, (lua_Number)s->height);
+	lua_setfield(L, t, "height");
+	lua_pushinteger(L, (lua_Integer)s->row);
+	lua_setfield(L, t, "row");
+	lua_pushinteger(L, (lua_Integer)s->column);
+	lua_setfield(L, t, "column");
+	lua_pushinteger(L, (lua_Integer)s->rows);
+	lua_setfield(L, t, "rows");
+	lua_pushinteger(L, (lua_Integer)s->columns);
+	lua_setfield(L, t, "columns");
+	rl_push_text(L, s->text);
+	lua_setfield(L, t, "text");
+	rl_push_text(L, s->row_text);
+	lua_setfield(L, t, "row_text");
+	rl_push_text(L, s->column_name);
+	lua_setfield(L, t, "column_name");
+	rl_push_text(L, s->row_name);
+	lua_setfield(L, t, "row_name");
+	rl_push_text(L, s->column_text);
+	lua_setfield(L, t, "column_text");
+}
+
+static void rl_push_RLabelPiece(lua_State* L, const RLabelPiece* s) {
+	if (!s) {
+		lua_pushnil(L);
+		return;
+	}
+	lua_createtable(L, 0, 14);
+	rl_set_RLabelPiece(L, lua_gettop(L), s);
+}
+
+static void rl_get_RLabelPiece(lua_State* L, int t, RLabelPiece* s) {
+	int v;
+	memset(s, 0, sizeof(*s));
+	luaL_checkstack(L, 18, "raven");
+	lua_getfield(L, t, "kind");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->kind = rl_int(L, v, "RLabelPiece.kind");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "x");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->x = (float)rl_number(L, v, "RLabelPiece.x");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "y");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->y = (float)rl_number(L, v, "RLabelPiece.y");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "width");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->width = (float)rl_number(L, v, "RLabelPiece.width");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "height");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->height = (float)rl_number(L, v, "RLabelPiece.height");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "row");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->row = rl_int(L, v, "RLabelPiece.row");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "column");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->column = rl_int(L, v, "RLabelPiece.column");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "rows");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->rows = rl_int(L, v, "RLabelPiece.rows");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "columns");
+	v = lua_gettop(L);
+	if (!lua_isnil(L, v)) s->columns = rl_int(L, v, "RLabelPiece.columns");
+	lua_settop(L, v - 1);
+	lua_getfield(L, t, "text");
+	v = lua_gettop(L);
+	s->text = rl_str(L, v, "RLabelPiece.text");
+	lua_getfield(L, t, "row_text");
+	v = lua_gettop(L);
+	s->row_text = rl_str(L, v, "RLabelPiece.row_text");
+	lua_getfield(L, t, "column_name");
+	v = lua_gettop(L);
+	s->column_name = rl_str(L, v, "RLabelPiece.column_name");
+	lua_getfield(L, t, "row_name");
+	v = lua_gettop(L);
+	s->row_name = rl_str(L, v, "RLabelPiece.row_name");
+	lua_getfield(L, t, "column_text");
+	v = lua_gettop(L);
+	s->column_text = rl_str(L, v, "RLabelPiece.column_text");
 }
 
 static void rl_set_RTileItem(lua_State* L, int t, const RTileItem* s) {
@@ -16619,6 +16719,36 @@ static int rl_w_Rlabel_get_selection_rect(lua_State* L) {
 	lua_pushnumber(L, (lua_Number)a3);
 	results_++;
 	lua_pushnumber(L, (lua_Number)a4);
+	results_++;
+	return results_;
+}
+
+static int rl_w_Rlabel_get_piece_at(lua_State* L) {
+	uint32_t a0;
+	float a1;
+	float a2;
+	RLabelPiece a3;
+	int results_ = 0;
+	(void)L;
+	lua_settop(L, 4);
+	a0 = rl_u32(L, 1, NULL);
+	a1 = (float)rl_number(L, 2, NULL);
+	a2 = (float)rl_number(L, 3, NULL);
+	if (lua_istable(L, 4)) rl_get_RLabelPiece(L, 4, &a3);
+	else if (!lua_isnoneornil(L, 4)) luaL_argerror(L, 4, "table or nil expected");
+	else memset(&a3, 0, sizeof(a3));
+	{
+		int value_ = RL(Rlabel_get_piece_at)((Rid)a0, (float)a1, (float)a2, &a3);
+		lua_pushinteger(L, (lua_Integer)value_);
+		results_++;
+	}
+	luaL_checkstack(L, 3, "raven");
+	if (lua_istable(L, 4)) {
+		rl_set_RLabelPiece(L, 4, &a3);
+		lua_pushvalue(L, 4);
+	} else {
+		rl_push_RLabelPiece(L, &a3);
+	}
 	results_++;
 	return results_;
 }
@@ -38384,6 +38514,7 @@ static const luaL_Reg rl_functions[] = {
 	{"Rlabel_get_selected_text", rl_w_Rlabel_get_selected_text},
 	{"Rlabel_get_text_before_selection", rl_w_Rlabel_get_text_before_selection},
 	{"Rlabel_get_selection_rect", rl_w_Rlabel_get_selection_rect},
+	{"Rlabel_get_piece_at", rl_w_Rlabel_get_piece_at},
 	{"Rlabel_select_all", rl_w_Rlabel_select_all},
 	{"Rlabel_clear_selection", rl_w_Rlabel_clear_selection},
 	{"Rbutton_create", rl_w_Rbutton_create},
@@ -40430,6 +40561,11 @@ static const rl_constant rl_constants[] = {
 	{"R_MEDIA_EVENT_TIME", 3290.0},
 	{"R_MEDIA_EVENT_ENDED", 3291.0},
 	{"R_MEDIA_EVENT_ERROR", 3292.0},
+	{"R_LABEL_PIECE_NONE", 0.0},
+	{"R_LABEL_PIECE_CELL", 1.0},
+	{"R_LABEL_PIECE_CODE", 2.0},
+	{"R_LABEL_PIECE_CODE_BLOCK", 3.0},
+	{"R_LABEL_PIECE_LINK", 4.0},
 	{"R_TABLE_SELECTION_SINGLE", 3008.0},
 	{"R_TABLE_SELECTION_MULTIPLE", 3009.0},
 	{"R_TABLE_SELECTION_NONE", 3010.0},

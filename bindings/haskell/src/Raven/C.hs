@@ -1713,6 +1713,21 @@ pattern R_MEDIA_EVENT_ENDED = RMediaEvent 3291
 pattern R_MEDIA_EVENT_ERROR :: RMediaEvent
 pattern R_MEDIA_EVENT_ERROR = RMediaEvent 3292
 
+-- | What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
+newtype RLabelPieceKind = RLabelPieceKind CInt
+    deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
+
+pattern R_LABEL_PIECE_NONE :: RLabelPieceKind
+pattern R_LABEL_PIECE_NONE = RLabelPieceKind 0
+pattern R_LABEL_PIECE_CELL :: RLabelPieceKind
+pattern R_LABEL_PIECE_CELL = RLabelPieceKind 1
+pattern R_LABEL_PIECE_CODE :: RLabelPieceKind
+pattern R_LABEL_PIECE_CODE = RLabelPieceKind 2
+pattern R_LABEL_PIECE_CODE_BLOCK :: RLabelPieceKind
+pattern R_LABEL_PIECE_CODE_BLOCK = RLabelPieceKind 3
+pattern R_LABEL_PIECE_LINK :: RLabelPieceKind
+pattern R_LABEL_PIECE_LINK = RLabelPieceKind 4
+
 -- | How the rows of a Table are selected (Rtable_set_selection_mode).
 newtype RTableSelectionMode = RTableSelectionMode CInt
     deriving newtype (Eq, Ord, Show, Num, Bits, Storable)
@@ -4371,6 +4386,66 @@ instance Storable RPdfPrintDesc where
         pokeByteOff p 28 (rPdfPrintDesc_flags v)
         pokeByteOff p 32 (rPdfPrintDesc_output v)
         pokeByteOff p 40 (rPdfPrintDesc_password v)
+
+-- | A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+-- A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+-- (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+-- column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+-- texts belong to the label until the next call.
+data RLabelPiece = RLabelPiece
+    { rLabelPiece_kind :: CInt
+    , rLabelPiece_x :: CFloat
+    , rLabelPiece_y :: CFloat
+    , rLabelPiece_width :: CFloat
+    , rLabelPiece_height :: CFloat
+    , rLabelPiece_row :: CInt
+    , rLabelPiece_column :: CInt
+    , rLabelPiece_rows :: CInt
+    , rLabelPiece_columns :: CInt
+    , rLabelPiece_text :: CString
+    , rLabelPiece_row_text :: CString
+    , rLabelPiece_column_name :: CString
+    , rLabelPiece_row_name :: CString
+    , rLabelPiece_column_text :: CString
+    } deriving (Eq, Show)
+
+-- | The zeroed structure (what @RLabelPiece x = {0};@ is in C).
+rLabelPiece :: RLabelPiece
+rLabelPiece = RLabelPiece (0) (0) (0) (0) (0) (0) (0) (0) (0) (nullPtr) (nullPtr) (nullPtr) (nullPtr) (nullPtr)
+
+instance Storable RLabelPiece where
+    sizeOf _ = 80
+    alignment _ = 8
+    peek p = RLabelPiece
+        <$> peekByteOff p 0
+        <*> peekByteOff p 4
+        <*> peekByteOff p 8
+        <*> peekByteOff p 12
+        <*> peekByteOff p 16
+        <*> peekByteOff p 20
+        <*> peekByteOff p 24
+        <*> peekByteOff p 28
+        <*> peekByteOff p 32
+        <*> peekByteOff p 40
+        <*> peekByteOff p 48
+        <*> peekByteOff p 56
+        <*> peekByteOff p 64
+        <*> peekByteOff p 72
+    poke p v = do
+        pokeByteOff p 0 (rLabelPiece_kind v)
+        pokeByteOff p 4 (rLabelPiece_x v)
+        pokeByteOff p 8 (rLabelPiece_y v)
+        pokeByteOff p 12 (rLabelPiece_width v)
+        pokeByteOff p 16 (rLabelPiece_height v)
+        pokeByteOff p 20 (rLabelPiece_row v)
+        pokeByteOff p 24 (rLabelPiece_column v)
+        pokeByteOff p 28 (rLabelPiece_rows v)
+        pokeByteOff p 32 (rLabelPiece_columns v)
+        pokeByteOff p 40 (rLabelPiece_text v)
+        pokeByteOff p 48 (rLabelPiece_row_text v)
+        pokeByteOff p 56 (rLabelPiece_column_name v)
+        pokeByteOff p 64 (rLabelPiece_row_name v)
+        pokeByteOff p 72 (rLabelPiece_column_text v)
 
 -- | What a tile shows, filled by the application when the tile is drawn.
 data RTileItem = RTileItem
@@ -7036,6 +7111,9 @@ foreign import ccall safe "Rlabel_get_text_before_selection" rlabel_get_text_bef
 
 -- | The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
 foreign import ccall safe "Rlabel_get_selection_rect" rlabel_get_selection_rect :: Rid -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> Ptr CFloat -> IO CInt
+
+-- | The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+foreign import ccall safe "Rlabel_get_piece_at" rlabel_get_piece_at :: Rid -> CFloat -> CFloat -> Ptr RLabelPiece -> IO CInt
 
 -- | Selects the whole text of a selectable label.
 foreign import ccall safe "Rlabel_select_all" rlabel_select_all :: Rid -> IO ()

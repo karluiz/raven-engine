@@ -1576,6 +1576,13 @@ public final class R {
      */
     public static final int R_MEDIA_EVENT_ERROR = 0x0CDC;
 
+    // RLabelPieceKind: What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
+    public static final int R_LABEL_PIECE_NONE = 0;
+    public static final int R_LABEL_PIECE_CELL = 1;
+    public static final int R_LABEL_PIECE_CODE = 2;
+    public static final int R_LABEL_PIECE_CODE_BLOCK = 3;
+    public static final int R_LABEL_PIECE_LINK = 4;
+
     // RTableSelectionMode: How the rows of a Table are selected (Rtable_set_selection_mode).
     /**
      * One row at a time (the default).
@@ -3784,6 +3791,95 @@ public final class R {
          */
         public String password() { return R.text(s.get(ADDRESS, 40)); }
         public RPdfPrintDesc password(String value) { s.set(ADDRESS, 40, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+    }
+
+    /**
+     * A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+     * A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+     * (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+     * column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+     * texts belong to the label until the next call.
+     */
+    public static final class RLabelPiece {
+        /** The size of the structure in C, in bytes. */
+        public static final long SIZE = 80;
+        private final MemorySegment s;
+        private Arena arena;
+
+        /** A new structure, zeroed (what `RLabelPiece x = {0};` is in C). */
+        public RLabelPiece() {
+            arena = Arena.ofAuto();
+            s = arena.allocate(SIZE, 8);
+        }
+
+        /** The structure at an address (given by the library, or a slice of an array). */
+        public RLabelPiece(MemorySegment address) {
+            s = address.reinterpret(SIZE);
+        }
+
+        private RLabelPiece(MemorySegment segment, Arena arena) {
+            this.s = segment;
+            this.arena = arena;
+        }
+
+        /** Its memory: what to give where C takes a pointer to it. */
+        public MemorySegment segment() { return s; }
+
+        /** `count` structures side by side, zeroed: an array of C. */
+        public static RLabelPiece[] array(int count) {
+            Arena a = Arena.ofAuto();
+            MemorySegment all = a.allocate(SIZE * Math.max(count, 1), 8);
+            RLabelPiece[] items = new RLabelPiece[count];
+            for (int i = 0; i < count; i++) items[i] = new RLabelPiece(all.asSlice(SIZE * i, SIZE), a);
+            return items;
+        }
+
+        private Arena arena() {
+            if (arena == null) arena = Arena.ofAuto();
+            return arena;
+        }
+
+        public int kind() { return s.get(JAVA_INT, 0); }
+        public RLabelPiece kind(int value) { s.set(JAVA_INT, 0, value); return this; }
+
+        public float x() { return s.get(JAVA_FLOAT, 4); }
+        public RLabelPiece x(float value) { s.set(JAVA_FLOAT, 4, value); return this; }
+
+        public float y() { return s.get(JAVA_FLOAT, 8); }
+        public RLabelPiece y(float value) { s.set(JAVA_FLOAT, 8, value); return this; }
+
+        public float width() { return s.get(JAVA_FLOAT, 12); }
+        public RLabelPiece width(float value) { s.set(JAVA_FLOAT, 12, value); return this; }
+
+        public float height() { return s.get(JAVA_FLOAT, 16); }
+        public RLabelPiece height(float value) { s.set(JAVA_FLOAT, 16, value); return this; }
+
+        public int row() { return s.get(JAVA_INT, 20); }
+        public RLabelPiece row(int value) { s.set(JAVA_INT, 20, value); return this; }
+
+        public int column() { return s.get(JAVA_INT, 24); }
+        public RLabelPiece column(int value) { s.set(JAVA_INT, 24, value); return this; }
+
+        public int rows() { return s.get(JAVA_INT, 28); }
+        public RLabelPiece rows(int value) { s.set(JAVA_INT, 28, value); return this; }
+
+        public int columns() { return s.get(JAVA_INT, 32); }
+        public RLabelPiece columns(int value) { s.set(JAVA_INT, 32, value); return this; }
+
+        public String text() { return R.text(s.get(ADDRESS, 40)); }
+        public RLabelPiece text(String value) { s.set(ADDRESS, 40, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+
+        public String row_text() { return R.text(s.get(ADDRESS, 48)); }
+        public RLabelPiece row_text(String value) { s.set(ADDRESS, 48, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+
+        public String column_name() { return R.text(s.get(ADDRESS, 56)); }
+        public RLabelPiece column_name(String value) { s.set(ADDRESS, 56, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+
+        public String row_name() { return R.text(s.get(ADDRESS, 64)); }
+        public RLabelPiece row_name(String value) { s.set(ADDRESS, 64, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
+
+        public String column_text() { return R.text(s.get(ADDRESS, 72)); }
+        public RLabelPiece column_text(String value) { s.set(ADDRESS, 72, value == null ? MemorySegment.NULL : R.utf8(arena(), value)); return this; }
     }
 
     /**
@@ -15721,6 +15817,22 @@ public final class R {
             if (y != null && y.length > 0) y[0] = y$.get(JAVA_FLOAT, 0);
             if (width != null && width.length > 0) width[0] = width$.get(JAVA_FLOAT, 0);
             if (height != null && height.length > 0) height[0] = height$.get(JAVA_FLOAT, 0);
+            return $r;
+        } catch (Throwable $t) {
+            throw fail($t);
+        }
+    }
+
+    private static MethodHandle Rlabel_get_piece_at$;
+
+    /**
+     * The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+     */
+    public static int Rlabel_get_piece_at(int label, float x, float y, RLabelPiece piece) {
+        MethodHandle $h = Rlabel_get_piece_at$;
+        if ($h == null) Rlabel_get_piece_at$ = $h = find("Rlabel_get_piece_at", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, ADDRESS));
+        try {
+            int $r = (int) $h.invokeExact(label, x, y, (MemorySegment) (piece == null ? MemorySegment.NULL : piece.segment()));
             return $r;
         } catch (Throwable $t) {
             throw fail($t);

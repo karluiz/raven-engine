@@ -1232,6 +1232,17 @@ enum : RMediaEvent
     R_MEDIA_EVENT_ERROR = 0x0CDC,
 }
 
+/// What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
+alias RLabelPieceKind = int;
+enum : RLabelPieceKind
+{
+    R_LABEL_PIECE_NONE = 0,
+    R_LABEL_PIECE_CELL = 1,
+    R_LABEL_PIECE_CODE = 2,
+    R_LABEL_PIECE_CODE_BLOCK = 3,
+    R_LABEL_PIECE_LINK = 4,
+}
+
 /// How the rows of a Table are selected (Rtable_set_selection_mode).
 alias RTableSelectionMode = int;
 enum : RTableSelectionMode
@@ -2660,6 +2671,29 @@ struct RPdfPrintDesc
     const(char)* output = null;
     /// Password of a document protected by one.
     const(char)* password = null;
+}
+
+/// A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+/// A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+/// (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+/// column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+/// texts belong to the label until the next call.
+struct RLabelPiece
+{
+    int kind = 0;
+    float x = 0;
+    float y = 0;
+    float width = 0;
+    float height = 0;
+    int row = 0;
+    int column = 0;
+    int rows = 0;
+    int columns = 0;
+    const(char)* text = null;
+    const(char)* row_text = null;
+    const(char)* column_name = null;
+    const(char)* row_name = null;
+    const(char)* column_text = null;
 }
 
 /// What a tile shows, filled by the application when the tile is drawn.
@@ -4387,6 +4421,8 @@ const(char)* Rlabel_get_selected_text(Rid label);
 const(char)* Rlabel_get_text_before_selection(Rid label);
 /// The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
 int Rlabel_get_selection_rect(Rid label, float* x, float* y, float* width, float* height);
+/// The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+int Rlabel_get_piece_at(Rid label, float x, float y, RLabelPiece* piece);
 /// Selects the whole text of a selectable label.
 void Rlabel_select_all(Rid label);
 void Rlabel_clear_selection(Rid label);

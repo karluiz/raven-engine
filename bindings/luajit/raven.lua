@@ -685,6 +685,13 @@ typedef enum RMediaEvent {
 	R_MEDIA_EVENT_ENDED = 3291,
 	R_MEDIA_EVENT_ERROR = 3292,
 } RMediaEvent;
+typedef enum RLabelPieceKind {
+	R_LABEL_PIECE_NONE = 0,
+	R_LABEL_PIECE_CELL = 1,
+	R_LABEL_PIECE_CODE = 2,
+	R_LABEL_PIECE_CODE_BLOCK = 3,
+	R_LABEL_PIECE_LINK = 4,
+} RLabelPieceKind;
 typedef enum RTableSelectionMode {
 	R_TABLE_SELECTION_SINGLE = 3008,
 	R_TABLE_SELECTION_MULTIPLE = 3009,
@@ -1056,6 +1063,7 @@ typedef struct RTouchEvent RTouchEvent;
 typedef struct RPenEvent RPenEvent;
 typedef struct RGestureEvent RGestureEvent;
 typedef struct RPdfPrintDesc RPdfPrintDesc;
+typedef struct RLabelPiece RLabelPiece;
 typedef struct RTileItem RTileItem;
 typedef struct RTileSection RTileSection;
 typedef struct RLanguageDesc RLanguageDesc;
@@ -1365,6 +1373,22 @@ struct RPdfPrintDesc {
 	Ruint flags;
 	const char* output;
 	const char* password;
+};
+struct RLabelPiece {
+	int kind;
+	float x;
+	float y;
+	float width;
+	float height;
+	int row;
+	int column;
+	int rows;
+	int columns;
+	const char* text;
+	const char* row_text;
+	const char* column_name;
+	const char* row_name;
+	const char* column_text;
 };
 struct RTileItem {
 	const char* text;
@@ -2017,6 +2041,7 @@ int Rlabel_get_selectable(Rid label);
 const char* Rlabel_get_selected_text(Rid label);
 const char* Rlabel_get_text_before_selection(Rid label);
 int Rlabel_get_selection_rect(Rid label, float* x, float* y, float* width, float* height);
+int Rlabel_get_piece_at(Rid label, float x, float y, RLabelPiece* piece);
 void Rlabel_select_all(Rid label);
 void Rlabel_clear_selection(Rid label);
 Rid Rbutton_create(const char* text);

@@ -394,6 +394,33 @@ extern "C" {
 	RAVEN_API const char* Rlabel_get_text_before_selection(Rid label);
 	/** @brief The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected. */
 	RAVEN_API int Rlabel_get_selection_rect(Rid label, float* x, float* y, float* width, float* height);
+	/** @brief What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link. */
+	typedef enum RLabelPieceKind {
+		R_LABEL_PIECE_NONE = 0,
+		R_LABEL_PIECE_CELL,
+		R_LABEL_PIECE_CODE,
+		R_LABEL_PIECE_CODE_BLOCK,
+		R_LABEL_PIECE_LINK
+	} RLabelPieceKind;
+	/**
+	 * @brief A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+	 * A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+	 * (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+	 * column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+	 * texts belong to the label until the next call.
+	 */
+	typedef struct RLabelPiece {
+		int kind;
+		float x, y, width, height;
+		int row, column, rows, columns;
+		const char* text;
+		const char* row_text;
+		const char* column_name;
+		const char* row_name;
+		const char* column_text;
+	} RLabelPiece;
+	/** @brief The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none. */
+	RAVEN_API int Rlabel_get_piece_at(Rid label, float x, float y, RLabelPiece* piece);
 	/** @brief Selects the whole text of a selectable label. */
 	RAVEN_API void Rlabel_select_all(Rid label);
 	RAVEN_API void Rlabel_clear_selection(Rid label);

@@ -173,6 +173,8 @@ type
     ## Where a media player is (Rmedia_player_get_state).
   RMediaEvent* = cint
     ## What a media player tells (Rmedia_player_set_event_callback).
+  RLabelPieceKind* = cint
+    ## What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
   RTableSelectionMode* = cint
     ## How the rows of a Table are selected (Rtable_set_selection_mode).
   RTableColumnKind* = cint
@@ -931,6 +933,26 @@ type
       ## makes; elsewhere: the document itself.
     password*: cstring
       ## Password of a document protected by one.
+  RLabelPiece* {.bycopy.} = object
+    ## A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+    ## A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+    ## (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+    ## column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+    ## texts belong to the label until the next call.
+    kind*: cint
+    x*: cfloat
+    y*: cfloat
+    width*: cfloat
+    height*: cfloat
+    row*: cint
+    column*: cint
+    rows*: cint
+    columns*: cint
+    text*: cstring
+    row_text*: cstring
+    column_name*: cstring
+    row_name*: cstring
+    column_text*: cstring
   RTileItem* {.bycopy.} = object
     ## What a tile shows, filled by the application when the tile is drawn.
     text*: cstring
@@ -2188,6 +2210,13 @@ const
     ## It played to its end. With Loop it starts again instead, and this is not sent.
   R_MEDIA_EVENT_ERROR*: RMediaEvent = 0x0CDC
     ## It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error).
+
+  # RLabelPieceKind
+  R_LABEL_PIECE_NONE*: RLabelPieceKind = 0
+  R_LABEL_PIECE_CELL*: RLabelPieceKind = 1
+  R_LABEL_PIECE_CODE*: RLabelPieceKind = 2
+  R_LABEL_PIECE_CODE_BLOCK*: RLabelPieceKind = 3
+  R_LABEL_PIECE_LINK*: RLabelPieceKind = 4
 
   # RTableSelectionMode
   R_TABLE_SELECTION_SINGLE*: RTableSelectionMode = 0x0BC0
@@ -4070,6 +4099,8 @@ proc Rlabel_get_text_before_selection*(label: Rid): cstring {.rapi.}
   ## call of it or of Rlabel_get_selected_text.
 proc Rlabel_get_selection_rect*(label: Rid, x: ptr cfloat, y: ptr cfloat, width: ptr cfloat, height: ptr cfloat): cint {.rapi.}
   ## The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected.
+proc Rlabel_get_piece_at*(label: Rid, x: cfloat, y: cfloat, piece: ptr RLabelPiece): cint {.rapi.}
+  ## The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
 proc Rlabel_select_all*(label: Rid) {.rapi.}
   ## Selects the whole text of a selectable label.
 proc Rlabel_clear_selection*(label: Rid) {.rapi.}

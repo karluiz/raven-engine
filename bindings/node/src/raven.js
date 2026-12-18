@@ -937,6 +937,15 @@ export const RMediaEvent = _enum({
 });
 export const { R_MEDIA_EVENT_STATE, R_MEDIA_EVENT_LOADED, R_MEDIA_EVENT_TIME, R_MEDIA_EVENT_ENDED, R_MEDIA_EVENT_ERROR } = RMediaEvent;
 
+export const RLabelPieceKind = _enum({
+	R_LABEL_PIECE_NONE: 0,
+	R_LABEL_PIECE_CELL: 1,
+	R_LABEL_PIECE_CODE: 2,
+	R_LABEL_PIECE_CODE_BLOCK: 3,
+	R_LABEL_PIECE_LINK: 4,
+});
+export const { R_LABEL_PIECE_NONE, R_LABEL_PIECE_CELL, R_LABEL_PIECE_CODE, R_LABEL_PIECE_CODE_BLOCK, R_LABEL_PIECE_LINK } = RLabelPieceKind;
+
 export const RTableSelectionMode = _enum({
 	R_TABLE_SELECTION_SINGLE: 3008,
 	R_TABLE_SELECTION_MULTIPLE: 3009,
@@ -2559,6 +2568,117 @@ export class RPdfPrintDesc extends RStruct {
 	}
 	set password(value) {
 		this._point("password", 40, _s(value));
+	}
+}
+
+export class RLabelPiece extends RStruct {
+	static SIZE = 80;
+
+	constructor(pointer) {
+		super(RLabelPiece.SIZE, pointer);
+	}
+
+	/** The structure at an address of the library, or null. */
+	static from(pointer) {
+		return pointer ? new RLabelPiece(pointer) : null;
+	}
+
+	get kind() {
+		return this._view.getInt32(0, true);
+	}
+	set kind(value) {
+		this._view.setInt32(0, value, true);
+	}
+
+	get x() {
+		return this._view.getFloat32(4, true);
+	}
+	set x(value) {
+		this._view.setFloat32(4, value, true);
+	}
+
+	get y() {
+		return this._view.getFloat32(8, true);
+	}
+	set y(value) {
+		this._view.setFloat32(8, value, true);
+	}
+
+	get width() {
+		return this._view.getFloat32(12, true);
+	}
+	set width(value) {
+		this._view.setFloat32(12, value, true);
+	}
+
+	get height() {
+		return this._view.getFloat32(16, true);
+	}
+	set height(value) {
+		this._view.setFloat32(16, value, true);
+	}
+
+	get row() {
+		return this._view.getInt32(20, true);
+	}
+	set row(value) {
+		this._view.setInt32(20, value, true);
+	}
+
+	get column() {
+		return this._view.getInt32(24, true);
+	}
+	set column(value) {
+		this._view.setInt32(24, value, true);
+	}
+
+	get rows() {
+		return this._view.getInt32(28, true);
+	}
+	set rows(value) {
+		this._view.setInt32(28, value, true);
+	}
+
+	get columns() {
+		return this._view.getInt32(32, true);
+	}
+	set columns(value) {
+		this._view.setInt32(32, value, true);
+	}
+
+	get text() {
+		return _text(_address(this._view.getBigUint64(40, true)));
+	}
+	set text(value) {
+		this._point("text", 40, _s(value));
+	}
+
+	get row_text() {
+		return _text(_address(this._view.getBigUint64(48, true)));
+	}
+	set row_text(value) {
+		this._point("row_text", 48, _s(value));
+	}
+
+	get column_name() {
+		return _text(_address(this._view.getBigUint64(56, true)));
+	}
+	set column_name(value) {
+		this._point("column_name", 56, _s(value));
+	}
+
+	get row_name() {
+		return _text(_address(this._view.getBigUint64(64, true)));
+	}
+	set row_name(value) {
+		this._point("row_name", 64, _s(value));
+	}
+
+	get column_text() {
+		return _text(_address(this._view.getBigUint64(72, true)));
+	}
+	set column_text(value) {
+		this._point("column_text", 72, _s(value));
 	}
 }
 
@@ -4552,6 +4672,9 @@ export const Rlabel_get_selectable = _lib.Rlabel_get_selectable;
 export const Rlabel_get_selected_text = _lib.Rlabel_get_selected_text;
 export const Rlabel_get_text_before_selection = _lib.Rlabel_get_text_before_selection;
 export const Rlabel_get_selection_rect = _lib.Rlabel_get_selection_rect;
+export function Rlabel_get_piece_at(label, x, y, piece) {
+	return _lib.Rlabel_get_piece_at(label, x, y, _p(piece));
+}
 export const Rlabel_select_all = _lib.Rlabel_select_all;
 export const Rlabel_clear_selection = _lib.Rlabel_clear_selection;
 export const Rbutton_create = _lib.Rbutton_create;

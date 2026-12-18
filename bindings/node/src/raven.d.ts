@@ -1717,6 +1717,20 @@ export const R_MEDIA_EVENT_TIME: RMediaEvent.R_MEDIA_EVENT_TIME;
 export const R_MEDIA_EVENT_ENDED: RMediaEvent.R_MEDIA_EVENT_ENDED;
 export const R_MEDIA_EVENT_ERROR: RMediaEvent.R_MEDIA_EVENT_ERROR;
 
+/** What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link. */
+export enum RLabelPieceKind {
+	R_LABEL_PIECE_NONE = 0,
+	R_LABEL_PIECE_CELL = 1,
+	R_LABEL_PIECE_CODE = 2,
+	R_LABEL_PIECE_CODE_BLOCK = 3,
+	R_LABEL_PIECE_LINK = 4,
+}
+export const R_LABEL_PIECE_NONE: RLabelPieceKind.R_LABEL_PIECE_NONE;
+export const R_LABEL_PIECE_CELL: RLabelPieceKind.R_LABEL_PIECE_CELL;
+export const R_LABEL_PIECE_CODE: RLabelPieceKind.R_LABEL_PIECE_CODE;
+export const R_LABEL_PIECE_CODE_BLOCK: RLabelPieceKind.R_LABEL_PIECE_CODE_BLOCK;
+export const R_LABEL_PIECE_LINK: RLabelPieceKind.R_LABEL_PIECE_LINK;
+
 /** How the rows of a Table are selected (Rtable_set_selection_mode). */
 export enum RTableSelectionMode {
 	/** One row at a time (the default). */
@@ -3158,6 +3172,48 @@ export class RPdfPrintDesc extends RStruct {
 	/** Password of a document protected by one. */
 	get password(): string | null;
 	set password(value: string | null);
+}
+
+/**
+ * A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+ * A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+ * (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+ * column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+ * texts belong to the label until the next call.
+ */
+export class RLabelPiece extends RStruct {
+	static readonly SIZE = 80;
+	constructor(pointer?: PointerLike | null);
+	/** The structure at an address of the library, or null. */
+	static from(pointer: PointerLike | null): RLabelPiece | null;
+	get kind(): number;
+	set kind(value: number);
+	get x(): number;
+	set x(value: number);
+	get y(): number;
+	set y(value: number);
+	get width(): number;
+	set width(value: number);
+	get height(): number;
+	set height(value: number);
+	get row(): number;
+	set row(value: number);
+	get column(): number;
+	set column(value: number);
+	get rows(): number;
+	set rows(value: number);
+	get columns(): number;
+	set columns(value: number);
+	get text(): string | null;
+	set text(value: string | null);
+	get row_text(): string | null;
+	set row_text(value: string | null);
+	get column_name(): string | null;
+	set column_name(value: string | null);
+	get row_name(): string | null;
+	set row_name(value: string | null);
+	get column_text(): string | null;
+	set column_text(value: string | null);
 }
 
 /** What a tile shows, filled by the application when the tile is drawn. */
@@ -6470,6 +6526,9 @@ export function Rlabel_get_text_before_selection(label: Rid): string | null;
 
 /** The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected. */
 export function Rlabel_get_selection_rect(label: Rid): [result: number, x: number, y: number, width: number, height: number];
+
+/** The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none. */
+export function Rlabel_get_piece_at(label: Rid, x: number, y: number, piece: RLabelPiece | null): number;
 
 /** Selects the whole text of a selectable label. */
 export function Rlabel_select_all(label: Rid): void;

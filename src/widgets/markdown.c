@@ -129,6 +129,13 @@ enum {
 	RVN_MD_BOX_DIAGRAM
 };
 
+/** Where a table's cell was laid out: for what is under the pointer (rvn_md_piece_at). */
+typedef struct rvn_md_cellbox_t {
+	float x, y, w, h;
+	uint32_t block;
+	uint16_t row, column;
+} rvn_md_cellbox_t;
+
 typedef struct rvn_md_box_t {
 	float x, y, w, h;
 	uint8_t kind;
@@ -165,6 +172,8 @@ struct rvn_md_t {
 	uint32_t run_count, run_cap;
 	rvn_md_box_t* boxes;
 	uint32_t box_count, box_cap;
+	rvn_md_cellbox_t* cellboxes;
+	uint32_t cellbox_count, cellbox_cap;
 	float laid_width;
 	float laid_size;
 	Rid laid_font;
@@ -1217,6 +1226,7 @@ void rvn_md_free(rvn_md_t* md) {
 	rvn_free(md->cells);
 	rvn_free(md->runs);
 	rvn_free(md->boxes);
+	rvn_free(md->cellboxes);
 	rvn_free(md);
 }
 
@@ -1596,6 +1606,20 @@ static float rvn_md_table(rvn_md_layout_t* layout, const rvn_md_block_t* block, 
 		}
 		row_height += pad_y * 2.0f;
 		if (r == 0) md->boxes[header_box].h = row_height;
+		/* where each cell of the row is */
+		x = x0;
+		RVN_ARRAY_RESERVE(md->cellboxes, md->cellbox_cap, md->cellbox_count + (uint32_t)columns);
+		for (c = 0; c < columns; c++) {
+			rvn_md_cellbox_t* cellbox = &md->cellboxes[md->cellbox_count++];
+			cellbox->x = x;
+			cellbox->y = y;
+			cellbox->w = widths[c] + pad_x * 2.0f;
+			cellbox->h = row_height;
+			cellbox->block = (uint32_t)(block - md->blocks);
+			cellbox->row = (uint16_t)r;
+			cellbox->column = (uint16_t)c;
+			x += widths[c] + pad_x * 2.0f;
+		}
 		y += row_height;
 		rvn_md_add_box(md, RVN_MD_BOX_TABLE_LINE, x0, y - 1.0f, total, 1.0f);
 	}
@@ -1625,6 +1649,7 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
 		md->laid_generation == g_rvn.style_generation) return md->size;
 	md->run_count = 0;
 	md->box_count = 0;
+	md->cellbox_count = 0;
 	md->text.length = md->parsed_length;
 	layout.md = md;
 	layout.widget = widget;
@@ -1931,6 +1956,91 @@ int rvn_md_code_box(const rvn_md_t* md, int code, float* x, float* y, float* w, 
 		*text = md->text.data + box->start;
 		*length = (int)box->length;
 		return R_TRUE;
+	}
+	return R_FALSE;
+}
+
+/* The words of a table's cell, as written (marks of emphasis and code left out). */
+static void rvn_md_cell_text(const rvn_md_t* md, const rvn_md_block_t* block, int row, int column, rvn_text_t* out) {
+	const rvn_md_cell_t* cell;
+	uint32_t s;
+	if (row < 0 || column < 0 || (uint32_t)row >= block->rows || column >= block->columns) return;
+	cell = &md->cells[block->first_cell + (uint32_t)(row * block->columns + column)];
+	for (s = 0; s < cell->span_count; s++) {
+		const rvn_md_span_t* span = &md->spans[cell->first_span + s];
+		rvn_text_append(out, md->text.data + span->start, span->length);
+	}
+}
+
+int rvn_md_piece_at(const rvn_md_t* md, float x, float y, rvn_md_piece_t* piece, rvn_text_t* text, rvn_text_t* row,
+                    rvn_text_t* column_name, rvn_text_t* row_name, rvn_text_t* column) {
+	uint32_t i;
+	int index;
+	memset(piece, 0, sizeof(*piece));
+	text->length = row->length = column_name->length = row_name->length = column->length = 0;
+	if (text->data) text->data[0] = '\0';
+	if (row->data) row->data[0] = '\0';
+	if (column_name->data) column_name->data[0] = '\0';
+	if (row_name->data) row_name->data[0] = '\0';
+	if (column->data) column->data[0] = '\0';
+	/* a table's cell, with its row and its column */
+	for (i = 0; i < md->cellbox_count; i++) {
+		const rvn_md_cellbox_t* box = &md->cellboxes[i];
+		const rvn_md_block_t* block;
+		int c, r;
+		if (x < box->x || x >= box->x + box->w || y < box->y || y >= box->y + box->h) continue;
+		block = &md->blocks[box->block];
+		piece->kind = RVN_MD_PIECE_CELL;
+		piece->x = box->x, piece->y = box->y, piece->w = box->w, piece->h = box->h;
+		piece->row = box->row;
+		piece->column = box->column;
+		piece->rows = (int)block->rows;
+		piece->columns = block->columns;
+		rvn_md_cell_text(md, block, box->row, box->column, text);
+		rvn_md_cell_text(md, block, 0, box->column, column_name);
+		rvn_md_cell_text(md, block, box->row, 0, row_name);
+		for (c = 0; c < block->columns; c++) {
+			if (c > 0) rvn_text_add(row, " · ");
+			rvn_md_cell_text(md, block, box->row, c, row);
+		}
+		for (r = 1; r < (int)block->rows; r++) {
+			if (r > 1) rvn_text_add(column, "\n");
+			rvn_md_cell_text(md, block, r, box->column, column);
+		}
+		return R_TRUE;
+	}
+	/* a piece of code in a sentence */
+	index = rvn_md_inline_code_at(md, x, y);
+	if (index >= 0) {
+		uint32_t start = 0, length = 0;
+		if (rvn_md_inline_code(md, index, &piece->x, &piece->y, &piece->w, &piece->h, &start, &length)) {
+			piece->kind = RVN_MD_PIECE_CODE;
+			rvn_text_append(text, md->text.data + start, length);
+			return R_TRUE;
+		}
+	}
+	/* a block of code */
+	index = rvn_md_code_at(md, x, y);
+	if (index >= 0) {
+		const char* code = NULL;
+		int length = 0;
+		if (rvn_md_code_box(md, index, &piece->x, &piece->y, &piece->w, &piece->h, &code, &length)) {
+			piece->kind = RVN_MD_PIECE_CODE_BLOCK;
+			if (code && length > 0) rvn_text_append(text, code, (size_t)length);
+			return R_TRUE;
+		}
+	}
+	/* a link: its words, and its address as the row */
+	for (i = 0; i < md->run_count; i++) {
+		const rvn_md_run_t* run = &md->runs[i];
+		if (run->link < 0) continue;
+		if (x >= run->x && x < run->x + run->w && y >= run->line_y && y < run->line_y + run->line_h) {
+			piece->kind = RVN_MD_PIECE_LINK;
+			piece->x = run->x, piece->y = run->line_y, piece->w = run->w, piece->h = run->line_h;
+			rvn_text_append(text, md->text.data + run->start, run->length);
+			if (rvn_md_link(md, run->link)) rvn_text_add(row, rvn_md_link(md, run->link));
+			return R_TRUE;
+		}
 	}
 	return R_FALSE;
 }

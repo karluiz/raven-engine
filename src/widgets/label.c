@@ -51,6 +51,8 @@ typedef struct rvn_label_t {
 	int made_focusable;
 	/** Result of Rlabel_get_selected_text. */
 	char* selected;
+	/** Results of Rlabel_get_piece_at, kept until the next call. */
+	rvn_text_t piece_text, piece_row, piece_column_name, piece_row_name, piece_column;
 
 	/* Copy on code blocks (Rlabel_set_code_copy): the block under the pointer, the one whose
 	 * button went down, the one that says Copied, and the timer that ends it; -1 = none. */
@@ -127,6 +129,11 @@ static void rvn_label_destroy(rvn_widget_t* widget) {
 	rvn_free(label->text);
 	rvn_free(label->plain);
 	rvn_free(label->selected);
+	rvn_free(label->piece_text.data);
+	rvn_free(label->piece_row.data);
+	rvn_free(label->piece_column_name.data);
+	rvn_free(label->piece_row_name.data);
+	rvn_free(label->piece_column.data);
 }
 
 static int rvn_label_wraps(const rvn_label_t* label) {
@@ -1205,6 +1212,37 @@ int Rlabel_get_selection_rect(Rid id, float* x, float* y, float* width, float* h
 	if (y) *y = box.y;
 	if (width) *width = box.w;
 	if (height) *height = box.h;
+	return R_TRUE;
+}
+
+int Rlabel_get_piece_at(Rid id, float x, float y, RLabelPiece* out) {
+	rvn_label_t* label;
+	rvn_md_piece_t piece;
+	rvn_vec2_t origin;
+	float ox;
+	RVN_WIDGET(widget, id, R_WIDGET_LABEL, R_FALSE);
+	label = (rvn_label_t*)widget;
+	if (out) memset(out, 0, sizeof(*out));
+	if (!out || !label->markdown || !label->md) return R_FALSE;
+	origin = rvn_widget_origin(widget);
+	ox = rvn_label_md_x(label);
+	if (!rvn_md_piece_at(label->md, x - origin.x - ox, y - origin.y, &piece, &label->piece_text, &label->piece_row,
+	                     &label->piece_column_name, &label->piece_row_name, &label->piece_column)) return R_FALSE;
+	out->kind = piece.kind == RVN_MD_PIECE_CELL ? R_LABEL_PIECE_CELL : piece.kind == RVN_MD_PIECE_CODE ? R_LABEL_PIECE_CODE
+		: piece.kind == RVN_MD_PIECE_CODE_BLOCK ? R_LABEL_PIECE_CODE_BLOCK : R_LABEL_PIECE_LINK;
+	out->x = origin.x + ox + piece.x;
+	out->y = origin.y + piece.y;
+	out->width = piece.w;
+	out->height = piece.h;
+	out->row = piece.row;
+	out->column = piece.column;
+	out->rows = piece.rows;
+	out->columns = piece.columns;
+	out->text = label->piece_text.data ? label->piece_text.data : "";
+	out->row_text = label->piece_row.data ? label->piece_row.data : "";
+	out->column_name = label->piece_column_name.data ? label->piece_column_name.data : "";
+	out->row_name = label->piece_row_name.data ? label->piece_row_name.data : "";
+	out->column_text = label->piece_column.data ? label->piece_column.data : "";
 	return R_TRUE;
 }
 

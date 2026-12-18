@@ -1105,6 +1105,14 @@ const RMediaEvent R_MEDIA_EVENT_ENDED = 0x0CDB;
 <* It cannot be played: a missing file, a format the system does not read... (Rmedia_player_get_error). *>
 const RMediaEvent R_MEDIA_EVENT_ERROR = 0x0CDC;
 
+<* What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link. *>
+alias RLabelPieceKind = CInt;
+const RLabelPieceKind R_LABEL_PIECE_NONE = 0;
+const RLabelPieceKind R_LABEL_PIECE_CELL = 1;
+const RLabelPieceKind R_LABEL_PIECE_CODE = 2;
+const RLabelPieceKind R_LABEL_PIECE_CODE_BLOCK = 3;
+const RLabelPieceKind R_LABEL_PIECE_LINK = 4;
+
 <* How the rows of a Table are selected (Rtable_set_selection_mode). *>
 alias RTableSelectionMode = CInt;
 <* One row at a time (the default). *>
@@ -2589,6 +2597,31 @@ struct RPdfPrintDesc
 	char* output;
 	<* Password of a document protected by one. *>
 	char* password;
+}
+
+<*
+ A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+ A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+ (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+ column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+ texts belong to the label until the next call.
+*>
+struct RLabelPiece
+{
+	CInt kind;
+	float x;
+	float y;
+	float width;
+	float height;
+	CInt row;
+	CInt column;
+	CInt rows;
+	CInt columns;
+	char* text;
+	char* row_text;
+	char* column_name;
+	char* row_name;
+	char* column_text;
 }
 
 <* What a tile shows, filled by the application when the tile is drawn. *>
@@ -5289,6 +5322,9 @@ extern fn char* r_label_get_text_before_selection(Rid label) @cname("Rlabel_get_
 
 <* The box around the selection of a Markdown label, in the label's own coordinates. R_FALSE when nothing is selected. *>
 extern fn CInt r_label_get_selection_rect(Rid label, float* x, float* y, float* width, float* height) @cname("Rlabel_get_selection_rect");
+
+<* The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none. *>
+extern fn CInt r_label_get_piece_at(Rid label, float x, float y, RLabelPiece* piece) @cname("Rlabel_get_piece_at");
 
 <* Selects the whole text of a selectable label. *>
 extern fn void r_label_select_all(Rid label) @cname("Rlabel_select_all");

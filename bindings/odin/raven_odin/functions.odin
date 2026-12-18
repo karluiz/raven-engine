@@ -14,8 +14,8 @@
 //     Raven, valid until the next call that changes it
 //   - numbers written through a pointer come back as results, after the result of the function
 //
-// 1329 of the 1848 functions of the C API are here, 32 are written by hand (the other files of this
-// folder), and 487 are raw only: call them through the package `raven`, imported as `raw`.
+// 1329 of the 1849 functions of the C API are here, 32 are written by hand (the other files of this
+// folder), and 488 are raw only: call them through the package `raven`, imported as `raw`.
 // Raw only, and why:
 //
 //   a handle that is not known (238):
@@ -204,6 +204,9 @@
 //
 //   a parameter of type RFrameStats* (1):
 //     Rwindow_get_frame_stats
+//
+//   a parameter of type RLabelPiece* (1):
+//     Rlabel_get_piece_at
 //
 //   a parameter of type RLanguageDesc* (1):
 //     Rlanguage_get

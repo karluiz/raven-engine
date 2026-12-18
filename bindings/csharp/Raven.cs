@@ -1702,6 +1702,18 @@ namespace Raven
     }
 
     /// <summary>
+    /// What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
+    /// </summary>
+    public enum RLabelPieceKind : int
+    {
+        R_LABEL_PIECE_NONE = 0,
+        R_LABEL_PIECE_CELL = 1,
+        R_LABEL_PIECE_CODE = 2,
+        R_LABEL_PIECE_CODE_BLOCK = 3,
+        R_LABEL_PIECE_LINK = 4,
+    }
+
+    /// <summary>
     /// How the rows of a Table are selected (Rtable_set_selection_mode).
     /// </summary>
     public enum RTableSelectionMode : int
@@ -3296,6 +3308,32 @@ namespace Raven
         /// Password of a document protected by one.
         /// </summary>
         public IntPtr password;
+    }
+
+    /// <summary>
+    /// A piece of a Markdown label, where it is drawn (in its window, logical units) and its words.
+    /// A cell also has its row (row 0 is the header), its column, the row's cells joined by " · "
+    /// (`row_text`), its column's header (`column_name`), its row's first cell (`row_name`) and the
+    /// column's other cells, one a line (`column_text`). A link has its address in `row_text`. The
+    /// texts belong to the label until the next call.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RLabelPiece
+    {
+        public int kind;
+        public float x;
+        public float y;
+        public float width;
+        public float height;
+        public int row;
+        public int column;
+        public int rows;
+        public int columns;
+        public IntPtr text;
+        public IntPtr row_text;
+        public IntPtr column_name;
+        public IntPtr row_name;
+        public IntPtr column_text;
     }
 
     /// <summary>
@@ -7860,6 +7898,18 @@ namespace Raven
         /// </summary>
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern int Rlabel_get_selection_rect(uint label, out float x, out float y, out float width, out float height);
+
+        /// <summary>
+        /// The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlabel_get_piece_at(uint label, float x, float y, ref RLabelPiece piece);
+
+        /// <summary>
+        /// The piece of a Markdown label at a point of its window, as last laid out: R_FALSE on none.
+        /// </summary>
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int Rlabel_get_piece_at(uint label, float x, float y, IntPtr piece);
 
         /// <summary>
         /// Selects the whole text of a selectable label.

@@ -1086,6 +1086,15 @@ Media_Event :: enum i32 {
 	Error = 0x0CDC,
 }
 
+// What a piece of a Markdown label is: a table's cell, code in a sentence, a code block, a link.
+Label_Piece_Kind :: enum i32 {
+	None = 0,
+	Cell = 1,
+	Code = 2,
+	Code_Block = 3,
+	Link = 4,
+}
+
 // How the rows of a Table are selected (Rtable_set_selection_mode).
 Table_Selection_Mode :: enum i32 {
 	// One row at a time (the default).
