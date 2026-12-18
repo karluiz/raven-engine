@@ -1994,6 +1994,7 @@ static void rvn_ed_paint_chip_row(const rvn_text_editor_t* ed, RPainter* painter
 	int index[16];
 	int count = 0, i, j, pos = begin;
 	rvn_color_t accent = rvn_widget_color(&ed->base, R_COLOR_ACCENT);
+	rvn_color_t ink = rvn_color_mix(text, accent, 0.8f);
 	float lead = rvn_ed_chip_lead(m), tail = rvn_ed_chip_tail(m), icon = roundf(m->size * 1.05f), cross = roundf(m->size * 0.62f);
 	for (i = 0; i < (int)ed->chip_count && count < 16; i++) {
 		const rvn_ed_chip_t* chip = &ed->chips[i];
@@ -2020,26 +2021,27 @@ static void rvn_ed_paint_chip_row(const rvn_text_editor_t* ed, RPainter* painter
 		if (from > pos) rvn_ed_paint_text(painter, m, l->text, pos, from, x + rvn_ed_advance(m, l->text, begin, pos, 0.0f), y, spans, span_count, text);
 		x0 = rvn_ed_advance(m, l->text, begin, from, 0.0f);
 		x1 = rvn_ed_advance(m, l->text, begin, to, 0.0f);
+		/* a token of the accent: its fill soft and no outline, its text and icon in the accent leaning on the text's colour */
 		rvn_paint_box(painter, rvn_rect(x + x0 + 1.0f, y + 2.0f, x1 - x0 - 2.0f, height), height * 0.5f,
-			rvn_color_fade(accent, 0.16f), 1.0f, rvn_color_fade(accent, 0.42f));
+			rvn_color_fade(accent, 0.13f), 0.0f, rvn_rgba(0.0f, 0.0f, 0.0f, 0.0f));
 		if (starts) {
 			glyph_end = rvn_ed_chip_glyph_end(l->text, from, to);
 			if (row[i]->icon != R_INVALID_ID) {
 				rvn_paint_image(painter, rvn_rect(x + x0 + 6.0f, y + (m->line_height - icon) * 0.5f, icon, icon), row[i]->icon, whole,
-					rvn_icon_tint(row[i]->icon, R_FALSE, text, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
+					rvn_icon_tint(row[i]->icon, R_FALSE, ink, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
 			}
 		}
 		label = rvn_ed_advance(m, l->text, begin, glyph_end, 0.0f);
 		label_end = ends ? x1 - tail : x1;
-		if (to > glyph_end) rvn_ed_paint_text(painter, m, l->text, glyph_end, to, x + label, y, NULL, 0, text);
+		if (to > glyph_end) rvn_ed_paint_text(painter, m, l->text, glyph_end, to, x + label, y, NULL, 0, ink);
 		if (ends) {
 			/* the ×: quiet until the pointer is on it, then a round ground under it */
 			float cx = x + label_end + 5.0f + cross * 0.5f, cy = y + m->line_height * 0.5f, arm = cross * 0.32f;
 			int hover = ed->chip_hover == index[i];
 			if (hover) rvn_paint_box(painter, rvn_rect(cx - cross * 0.75f, cy - cross * 0.75f, cross * 1.5f, cross * 1.5f), cross * 0.75f,
-				rvn_color_fade(text, 0.14f), 0.0f, rvn_rgba(0.0f, 0.0f, 0.0f, 0.0f));
-			rvn_paint_line(painter, cx - arm, cy - arm, cx + arm, cy + arm, 1.4f, rvn_color_fade(text, hover ? 0.95f : 0.55f));
-			rvn_paint_line(painter, cx - arm, cy + arm, cx + arm, cy - arm, 1.4f, rvn_color_fade(text, hover ? 0.95f : 0.55f));
+				rvn_color_fade(ink, 0.14f), 0.0f, rvn_rgba(0.0f, 0.0f, 0.0f, 0.0f));
+			rvn_paint_line(painter, cx - arm, cy - arm, cx + arm, cy + arm, 1.4f, rvn_color_fade(ink, hover ? 0.95f : 0.55f));
+			rvn_paint_line(painter, cx - arm, cy + arm, cx + arm, cy - arm, 1.4f, rvn_color_fade(ink, hover ? 0.95f : 0.55f));
 		}
 		(void)lead;
 		pos = to;
