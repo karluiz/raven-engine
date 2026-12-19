@@ -387,6 +387,14 @@ int rw_browser_start(void) {
 	arguments[count++] = "--password-store=basic";
 	arguments[count++] = "--use-mock-keychain";
 	arguments[count++] = "--window-size=1280,800";
+	/*
+	 * WebGL (2) as in a visible browser: headless, Chromium turns it off unless asked. The GPU when
+	 * there is one (the one the system draws with), else SwiftShader in software, so a page that
+	 * needs WebGL2 (a Godot or Unity web build, three.js) always gets it.
+	 */
+	arguments[count++] = "--enable-gpu";
+	arguments[count++] = "--ignore-gpu-blocklist";
+	arguments[count++] = "--enable-unsafe-swiftshader";
 #if !defined(_WIN32)
 	/* containers give little shared memory */
 	arguments[count++] = "--disable-dev-shm-usage";
