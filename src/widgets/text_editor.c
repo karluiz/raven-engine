@@ -2852,6 +2852,8 @@ typedef struct rvn_edc_item_t {
 	uint32_t order;
 	/** Drawn before the word (Rtext_editor_add_completion_icon), or R_INVALID_ID. */
 	Rid icon;
+	/** What followed a tab in the detail: a short tag drawn at the right end of the row, or NULL. */
+	char* tag;
 } rvn_edc_item_t;
 
 typedef struct rvn_ed_complete_t {
@@ -2876,6 +2878,7 @@ static void rvn_edc_clear(rvn_ed_complete_t* list) {
 		rvn_free(list->items[i].text);
 		rvn_free(list->items[i].detail);
 		rvn_free(list->items[i].insert);
+		rvn_free(list->items[i].tag);
 	}
 	list->count = 0;
 }
@@ -2887,6 +2890,15 @@ static void rvn_edc_add(rvn_ed_complete_t* list, const char* text, int length, c
 	item = &list->items[list->count++];
 	item->text = rvn_strndup(text, (size_t)length);
 	item->detail = detail ? rvn_strdup(detail) : NULL;
+	item->tag = NULL;
+	if (item->detail) {
+		/* "Saves a fact\tInstant": the words, then a tag for the right end of the row */
+		char* tab = strchr(item->detail, '\t');
+		if (tab) {
+			*tab = '\0';
+			if (tab[1]) item->tag = rvn_strdup(tab + 1);
+		}
+	}
 	item->insert = NULL;
 	item->rank = rank;
 	item->order = list->count;
@@ -2955,6 +2967,54 @@ static int rvn_edc_fit(rvn_font_t* font, float size, const char* text, float wid
 	return cut;
 }
 
+/* The tag of a row: its words at the detail size less two, in a pill this wide. */
+static float rvn_edc_tag_width(const rvn_edc_item_t* item, float size) {
+	if (!item->tag) return 0.0f;
+	return ceilf(rvn_text_width(rvn_font_resolve(R_INVALID_ID), size - 2.0f, item->tag, -1)) + 14.0f;
+}
+
+/* The room the detail of a row has, from the start of its words, in a list `width` wide. */
+static float rvn_edc_detail_room(const rvn_widget_t* widget, const rvn_ed_complete_t* list, const rvn_edc_item_t* item, float width,
+	float* start) {
+	rvn_font_t* font = rvn_font_resolve(rvn_edc_font_id(list));
+	float size = rvn_widget_font_size(widget, 0.0f), padding = rvn_widget_metric(widget, R_METRIC_PADDING_X) * 0.8f;
+	float icons = rvn_edc_icon_column(list, size), line = width - padding * 2.0f - icons;
+	float column = rvn_edc_detail_column(list, font, size, line);
+	float used = rvn_maxf(column, rvn_text_width(font, size, item->text, -1) + 20.0f);
+	float bar = list->count > RVN_EDC_MAX_ROWS ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) + 4.0f : 0.0f;
+	float tag = rvn_edc_tag_width(item, size);
+	if (start) *start = padding + icons + used;
+	return line - used - 6.0f - bar - (tag > 0.0f ? tag + 8.0f : 0.0f);
+}
+
+/* How much taller the highlighted row is: one more line when its detail does not fit in one
+   (so moving through the list reads every detail whole), else nothing. */
+static float rvn_edc_extra(const rvn_widget_t* widget, const rvn_ed_complete_t* list, int index, float width) {
+	const rvn_edc_item_t* item;
+	float size = rvn_widget_font_size(widget, 0.0f), room;
+	if (index < 0 || index >= (int)list->count) return 0.0f;
+	item = &list->items[index];
+	if (!item->detail || !item->detail[0]) return 0.0f;
+	room = rvn_edc_detail_room(widget, list, item, width, NULL);
+	if (room < 40.0f || rvn_text_width(rvn_font_resolve(R_INVALID_ID), size - 1.0f, item->detail, -1) <= room) return 0.0f;
+	return ceilf(size * 1.35f);
+}
+
+/* Where row `index` starts, below the taller highlighted row. */
+static float rvn_edc_row_top(const rvn_ed_complete_t* list, float row, float extra, int index) {
+	return row * (float)index + (list->selected >= 0 && index > list->selected ? extra : 0.0f);
+}
+
+/* The row under `y` (from the top of the rows, scrolled in). */
+static int rvn_edc_row_at(const rvn_ed_complete_t* list, float row, float extra, float y) {
+	float top = rvn_edc_row_top(list, row, extra, list->selected);
+	if (list->selected >= 0 && y >= top) {
+		if (y < top + row + extra) return list->selected;
+		return (int)floorf((y - extra) / row);
+	}
+	return (int)floorf(y / row);
+}
+
 static rvn_vec2_t rvn_edc_measure(rvn_widget_t* widget) {
 	rvn_ed_complete_t* list = (rvn_ed_complete_t*)widget;
 	rvn_font_t* font = rvn_font_resolve(rvn_edc_font_id(list));
@@ -2963,23 +3023,32 @@ static rvn_vec2_t rvn_edc_measure(rvn_widget_t* widget) {
 	for (i = 0; i < list->count && i < 64; i++) {
 		width = rvn_maxf(width, rvn_text_width(font, size, list->items[i].text, -1));
 		if (list->items[i].detail) {
-			detail = rvn_maxf(detail, rvn_widget_text_width(widget, R_INVALID_ID, size - 1.0f, list->items[i].detail) + 20.0f);
+			float tag = rvn_edc_tag_width(&list->items[i], size);
+			detail = rvn_maxf(detail, rvn_widget_text_width(widget, R_INVALID_ID, size - 1.0f, list->items[i].detail) + 20.0f +
+				(tag > 0.0f ? tag + 8.0f : 0.0f));
 		}
 	}
 	width = rvn_clampf(width + detail + rvn_edc_icon_column(list, size) + rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f + 14.0f, 180.0f, 520.0f);
-	return rvn_vec2(ceilf(width), rvn_edc_row_height(widget) * (float)(rows ? rows : 1) + rvn_edc_pad(widget) * 2.0f);
+	{
+		/* room for the highlighted row's second line, kept whichever row is highlighted so the list does not jump */
+		float extra = 0.0f;
+		for (i = 0; i < list->count && i < 64 && extra == 0.0f; i++) extra = rvn_edc_extra(widget, list, (int)i, ceilf(width));
+		return rvn_vec2(ceilf(width), rvn_edc_row_height(widget) * (float)(rows ? rows : 1) + extra + rvn_edc_pad(widget) * 2.0f);
+	}
 }
 
 static void rvn_edc_reveal(rvn_widget_t* widget) {
 	rvn_ed_complete_t* list = (rvn_ed_complete_t*)widget;
-	float row = rvn_edc_row_height(widget), top = row * (float)list->selected;
+	float row = rvn_edc_row_height(widget), extra = rvn_edc_extra(widget, list, list->selected, widget->rect.w);
+	float top = rvn_edc_row_top(list, row, extra, list->selected);
+	list->bar.content = row * (float)list->count + extra;
 	if (top < list->bar.offset) rvn_scrollbar_set(&list->bar, top);
-	else if (top + row > list->bar.offset + list->bar.viewport) rvn_scrollbar_set(&list->bar, top + row - list->bar.viewport);
+	else if (top + row + extra > list->bar.offset + list->bar.viewport) rvn_scrollbar_set(&list->bar, top + row + extra - list->bar.viewport);
 }
 
 static void rvn_edc_arrange(rvn_widget_t* widget) {
 	rvn_ed_complete_t* list = (rvn_ed_complete_t*)widget;
-	list->bar.content = rvn_edc_row_height(widget) * (float)list->count;
+	list->bar.content = rvn_edc_row_height(widget) * (float)list->count + rvn_edc_extra(widget, list, list->selected, widget->rect.w);
 	list->bar.viewport = rvn_maxf(0.0f, widget->rect.h - rvn_edc_pad(widget) * 2.0f);
 	rvn_scrollbar_clamp(&list->bar);
 	rvn_edc_reveal(widget);
@@ -3002,8 +3071,8 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 	rvn_color_t text = rvn_widget_color(widget, R_COLOR_TEXT);
 	rvn_color_t accent = rvn_widget_color(widget, R_COLOR_ACCENT_HOVERED);
 	rvn_vec2_t origin = rvn_widget_origin(widget);
-	float column, icons;
-	int first = (int)floorf(offset / row), last, i;
+	float icons, extra = rvn_edc_extra(widget, list, list->selected, rect.w);
+	int first = rvn_maxi((int)floorf((offset - extra) / row), 0), last, i;
 
 	if (rvn_widget_glass(widget)) {
 		rvn_paint_surface(painter, widget, rect, radius, RVN_SURFACE_POPUP, 0.0f, 0.0f);
@@ -3016,18 +3085,17 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 		float y = rvn_paint_spring(painter, &list->select_y, row * (float)list->selected, R_MOTION_SNAPPY);
 		if (rvn_edc_rounded(widget) && !rvn_widget_glass(widget)) {
 			/* inset and rounded, as the rows of a menu are */
-			rvn_paint_box(painter, rvn_rect(5.0f, pad + y - offset + 1.0f, rect.w - 10.0f, row - 2.0f),
+			rvn_paint_box(painter, rvn_rect(5.0f, pad + y - offset + 1.0f, rect.w - 10.0f, row + extra - 2.0f),
 				rvn_maxf(6.0f, radius - 4.0f), rvn_widget_color(widget, R_COLOR_SELECTION), 0.0f, 0);
 		} else {
-			rvn_paint_row(painter, widget, rvn_rect(1.0f, pad + y - offset, rect.w - 2.0f, row), rvn_widget_color(widget, R_COLOR_SELECTION));
+			rvn_paint_row(painter, widget, rvn_rect(1.0f, pad + y - offset, rect.w - 2.0f, row + extra), rvn_widget_color(widget, R_COLOR_SELECTION));
 		}
 	}
 	last = rvn_mini((int)list->count, first + (int)(list->bar.viewport / row) + 3);
 	icons = rvn_edc_icon_column(list, size);
-	column = rvn_edc_detail_column(list, font, size, rect.w - padding * 2.0f - icons);
 	for (i = rvn_maxi(first, 0); i < last; i++) {
 		const rvn_edc_item_t* item = &list->items[i];
-		rvn_rect_t line = rvn_rect(padding + icons, pad + row * (float)i - offset, rect.w - padding * 2.0f - icons, row);
+		rvn_rect_t line = rvn_rect(padding + icons, pad + rvn_edc_row_top(list, row, extra, i) - offset, rect.w - padding * 2.0f - icons, row);
 		if (item->icon != R_INVALID_ID) {
 			static const float whole[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 			float glyph = icons - 8.0f;
@@ -3036,28 +3104,50 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 		}
 		int typed = rvn_mini(list->prefix_length, (int)strlen(item->text));
 		float typed_width = rvn_text_width(font, size, item->text, typed);
-		float bar = list->bar.content > list->bar.viewport ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) + 4.0f : 0.0f;
 		/* what is already typed stands out from what choosing the word would add */
 		rvn_paint_text_in(painter, font_id, size, line, 0.0f, item->text, typed, accent);
 		rvn_paint_text_in(painter, font_id, size, rvn_rect(line.x + typed_width, line.y, line.w - typed_width, row), 0.0f,
 			item->text + typed, -1, text);
+		if (item->tag) {
+			/* the tag (what kind of thing it is) keeps the right end, so it is never the part that is cut */
+			float wide = rvn_edc_tag_width(item, size), high = rvn_minf(row - 8.0f, ceilf(size + 4.0f));
+			float right = rect.w - padding - 6.0f - (list->count > RVN_EDC_MAX_ROWS ? rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE) + 4.0f : 0.0f);
+			rvn_rect_t pill = rvn_rect(right - wide, line.y + (row - high) * 0.5f, wide, high);
+			rvn_paint_box(painter, pill, high * 0.5f, rvn_color_fade(text, 0.08f), 1.0f, rvn_color_fade(text, 0.16f));
+			rvn_paint_text_in(painter, R_INVALID_ID, size - 2.0f, rvn_rect(pill.x + 7.0f, pill.y, wide - 14.0f, high), 0.0f, item->tag, -1,
+				rvn_color_fade(text, 0.7f));
+		}
 		if (item->detail) {
-			/* the details read down one column; one too long for the row ends in an ellipsis, never starts cut */
-			float used = rvn_maxf(column, rvn_text_width(font, size, item->text, -1) + 20.0f);
-			rvn_rect_t room = rvn_rect(line.x + used, line.y, line.w - used - 6.0f - bar, row);
+			/* the details read down one column; one too long for the row ends in an ellipsis, never starts cut,
+			   except on the highlighted row, which takes a second line for it */
+			float start = 0.0f, width = rvn_edc_detail_room(widget, list, item, rect.w, &start);
+			rvn_rect_t room = rvn_rect(start, line.y, width, row);
 			rvn_color_t quiet = rvn_color_fade(text, 0.62f);
-			if (room.w >= 40.0f) {
-				if (rvn_text_width(detail_font, size - 1.0f, item->detail, -1) <= room.w) {
-					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 0.0f, item->detail, -1, quiet);
-				} else {
-					float dots = rvn_text_width(detail_font, size - 1.0f, "\xE2\x80\xA6", -1);
-					int cut = rvn_edc_fit(detail_font, size - 1.0f, item->detail, room.w - dots);
-					while (cut > 0 && item->detail[cut - 1] == ' ') cut--;
-					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 0.0f, item->detail, cut, quiet);
-					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f,
-						rvn_rect(room.x + rvn_text_width(detail_font, size - 1.0f, item->detail, cut), room.y, dots + 2.0f, row), 0.0f,
-						"\xE2\x80\xA6", -1, quiet);
+			const char* rest = item->detail;
+			int lines = i == list->selected && extra > 0.0f ? 2 : 1, n;
+			float dots = rvn_text_width(detail_font, size - 1.0f, "\xE2\x80\xA6", -1);
+			if (room.w >= 40.0f) for (n = 0; n < lines && *rest; n++) {
+				int cut;
+				if (rvn_text_width(detail_font, size - 1.0f, rest, -1) <= room.w) {
+					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 0.0f, rest, -1, quiet);
+					break;
 				}
+				if (n + 1 < lines) {
+					/* a line that goes on: cut at the last space that fits */
+					cut = rvn_edc_fit(detail_font, size - 1.0f, rest, room.w);
+					{ int space = cut; while (space > 0 && rest[space] != ' ') space--; if (space > 0) cut = space; }
+					rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 0.0f, rest, cut, quiet);
+					rest += cut;
+					while (*rest == ' ') rest++;
+					room.y += extra;
+					continue;
+				}
+				cut = rvn_edc_fit(detail_font, size - 1.0f, rest, room.w - dots);
+				while (cut > 0 && rest[cut - 1] == ' ') cut--;
+				rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f, room, 0.0f, rest, cut, quiet);
+				rvn_paint_text_in(painter, R_INVALID_ID, size - 1.0f,
+					rvn_rect(room.x + rvn_text_width(detail_font, size - 1.0f, rest, cut), room.y, dots + 2.0f, row), 0.0f,
+					"\xE2\x80\xA6", -1, quiet);
 			}
 		}
 	}
@@ -3108,7 +3198,8 @@ static int rvn_edc_event(rvn_widget_t* widget, const REvent* event) {
 	switch (event->type) {
 		case R_EVENT_MOUSE_DOWN:
 			if (event->button != R_MOUSE_LEFT) return R_TRUE;
-			row = (int)floorf((event->local_y - pad + list->bar.offset) / rvn_edc_row_height(widget));
+			row = rvn_edc_row_at(list, rvn_edc_row_height(widget), rvn_edc_extra(widget, list, list->selected, widget->rect.w),
+				event->local_y - pad + list->bar.offset);
 			if (row >= 0 && row < count) rvn_ed_complete_accept(list->editor, row);
 			return R_TRUE;
 		case R_EVENT_MOUSE_WHEEL:

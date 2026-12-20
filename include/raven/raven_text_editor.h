@@ -471,6 +471,10 @@ extern "C" {
 	 * do not start with the prefix are left out; the others keep the order
 	 * they were added in.
 	 * @param detail A few words shown beside it ("function", "int"), or NULL.
+	 * What follows a tab is a tag, drawn in a small pill at the right end of
+	 * the row so it is never the part that is cut ("Saves a fact\tInstant").
+	 * A detail too long for its row ends in an ellipsis, except on the
+	 * highlighted row, which takes a second line for it.
 	 */
 	RAVEN_API void Rtext_editor_add_completion(Rid editor, const char* text, const char* detail);
 	/**
