@@ -228,6 +228,8 @@ typedef struct rvn_text_editor_t {
 	void* completion_user;
 	/** A widget the list must not cover (Rtext_editor_set_completion_clear_of), or R_INVALID_ID. */
 	Rid completion_clear_of;
+	/** R_TRUE: proposals' icons are one-colour glyphs, painted in the text colour (Rtext_editor_set_completion_icon_tint). */
+	int completion_icon_tint;
 	/** R_TRUE: the proposals are only the application's (Rtext_editor_set_completion_words). */
 	int no_completion_words;
 	/** Text for the pointer resting on the text where no marker is (Rtext_editor_set_hover_callback). */
@@ -2870,6 +2872,9 @@ typedef struct rvn_ed_complete_t {
 	int prefix_length;
 	/** R_TRUE while the callback of the application may add proposals. */
 	int collecting;
+	/** The width of the widget the list keeps clear of (Rtext_editor_set_completion_clear_of), which the
+	 *  list takes so the two read as one column; 0 without one. */
+	float span;
 } rvn_ed_complete_t;
 
 static void rvn_edc_clear(rvn_ed_complete_t* list) {
@@ -3029,6 +3034,7 @@ static rvn_vec2_t rvn_edc_measure(rvn_widget_t* widget) {
 		}
 	}
 	width = rvn_clampf(width + detail + rvn_edc_icon_column(list, size) + rvn_widget_metric(widget, R_METRIC_PADDING_X) * 2.0f + 14.0f, 180.0f, 520.0f);
+	if (list->span > 0.0f) width = list->span;
 	{
 		/* room for the highlighted row's second line, kept whichever row is highlighted so the list does not jump */
 		float extra = 0.0f;
@@ -3100,7 +3106,7 @@ static void rvn_edc_paint(rvn_widget_t* widget, RPainter* painter) {
 			static const float whole[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 			float glyph = icons - 8.0f;
 			rvn_paint_image(painter, rvn_rect(padding, line.y + (row - glyph) * 0.5f, glyph, glyph), item->icon, whole,
-				rvn_icon_tint(item->icon, R_FALSE, text, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
+				rvn_icon_tint(item->icon, list->editor && list->editor->completion_icon_tint, text, rvn_rgba(1.0f, 1.0f, 1.0f, 1.0f)), 0.0f);
 		}
 		int typed = rvn_mini(list->prefix_length, (int)strlen(item->text));
 		float typed_width = rvn_text_width(font, size, item->text, typed);
@@ -3378,11 +3384,15 @@ static void rvn_ed_complete_update(rvn_widget_t* widget, int mode) {
 			rvn_widget_t* clear = ed->completion_clear_of != R_INVALID_ID ? rvn_widget_get(ed->completion_clear_of) : NULL;
 			/* the editor's corner radius for lists, so the list looks like the panels around it */
 			Rwidget_set_metric(ed->complete->id, R_METRIC_POPUP_RADIUS, rvn_widget_metric(widget, R_METRIC_POPUP_RADIUS));
+			list->span = 0.0f;
 			if (clear && clear->window == widget->window && !rvn_widget_collapsed(clear)) {
-				/* below that widget, or above it when there is no room below, 8 clear of it either way */
+				/* below that widget, or above it when there is no room below, 8 clear of it either way; from
+				   its left edge and as wide, so the list and the widget read as one column */
 				rvn_vec2_t at = rvn_widget_origin(clear);
+				anchor.x = at.x;
 				anchor.y = at.y - 8.0f;
 				anchor.h = clear->rect.h + 16.0f;
+				list->span = clear->rect.w;
 			}
 			rvn_window_open_popup(widget->window, ed->complete, widget, anchor, RVN_POPUP_BELOW, 0.0f);
 		}
@@ -5975,6 +5985,13 @@ void Rtext_editor_set_completion_callback(Rid id, RCompletionCallback callback, 
 void Rtext_editor_set_completion_clear_of(Rid id, Rid clear_of) {
 	RVN_EDITOR_VOID(ed, id);
 	ed->completion_clear_of = clear_of;
+}
+
+void Rtext_editor_set_completion_icon_tint(Rid id, int tint) {
+	RVN_EDITOR_VOID(ed, id);
+	if (ed->completion_icon_tint == (tint ? R_TRUE : R_FALSE)) return;
+	ed->completion_icon_tint = tint ? R_TRUE : R_FALSE;
+	if (ed->complete) rvn_widget_invalidate_paint(ed->complete);
 }
 
 void Rtext_editor_add_completion(Rid id, const char* text, const char* detail) {

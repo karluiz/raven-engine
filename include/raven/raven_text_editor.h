@@ -462,10 +462,17 @@ extern "C" {
 	/**
 	 * @brief Keeps the list of proposals clear of a widget that holds the
 	 * editor (a composer around a prompt field): the list opens below it, or
-	 * above it when there is no room below, 8 apart. R_INVALID_ID goes back
-	 * to opening under the word being typed.
+	 * above it when there is no room below, 8 apart, from its left edge and
+	 * as wide as it. R_INVALID_ID goes back to opening under the word being
+	 * typed.
 	 */
 	RAVEN_API void Rtext_editor_set_completion_clear_of(Rid editor, Rid widget);
+	/**
+	 * @brief Paints the proposals' icons (Rtext_editor_add_completion_icon) in
+	 * the list's text colour, for one-colour glyphs that would vanish on a
+	 * light theme otherwise. Off by default: coloured icons keep their colours.
+	 */
+	RAVEN_API void Rtext_editor_set_completion_icon_tint(Rid editor, int tint);
 	/**
 	 * @brief Adds a proposal. Only from a completion callback. Proposals that
 	 * do not start with the prefix are left out; the others keep the order
