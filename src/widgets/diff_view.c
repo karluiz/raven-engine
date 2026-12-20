@@ -55,6 +55,8 @@ typedef struct rvn_dv_entry_t {
 	/* its changed words: ranges[words .. words + word_count); -1: not compared yet, -2: none */
 	int words;
 	int word_count;
+	/* a long line folded to line_rows rows was opened: it takes all the rows it needs */
+	uint8_t whole;
 } rvn_dv_entry_t;
 
 typedef struct rvn_dv_row_t {
@@ -63,6 +65,8 @@ typedef struct rvn_dv_row_t {
 	int b;
 	/* wrapped: which piece of its line this row shows, from 0 */
 	int part;
+	/* the last row shown of a folded long line: how many rows of it are not shown */
+	int more;
 } rvn_dv_row_t;
 
 typedef struct rvn_dv_file_t {
@@ -105,6 +109,14 @@ typedef struct rvn_diff_view_t {
 	int word_diff;
 	int line_numbers;
 	int wrap;
+	/* no '+' and '-' before the lines */
+	int no_signs;
+	/* wrapped: the most rows one line takes until it is opened; 0: all it needs */
+	int line_rows;
+	/* an addition of more lines than this is several changes, cut at its blank lines; 0: never */
+	int split_lines;
+	/* nothing was removed: one column of numbers says it all */
+	int no_removed;
 	/* the columns the rows were wrapped at; 0: not wrapped */
 	int wrap_columns;
 
@@ -280,9 +292,25 @@ static int rvn_dv_columns(const char* text, int length) {
 }
 
 /* The changes, and the pairs of lines inside them. */
+/* An added line with nothing on it. */
+static int rvn_dv_blank(const rvn_dv_entry_t* e) {
+	int i;
+	if (e->kind != RVN_DIFF_ADDED) return R_FALSE;
+	for (i = 0; i < e->right_length; i++) if (e->right_text[i] != ' ' && e->right_text[i] != '\t' && e->right_text[i] != '\r') return R_FALSE;
+	return R_TRUE;
+}
+
+/* An added line that starts at the margin: a heading, a definition, the first line of a paragraph. */
+static int rvn_dv_at_margin(const rvn_dv_entry_t* e) {
+	return e->kind == RVN_DIFF_ADDED && e->right_length > 0 && e->right_text[0] != ' ' && e->right_text[0] != '\t' && e->right_text[0] != '\r';
+}
+
 static void rvn_dv_find_changes(rvn_diff_view_t* dv) {
-	uint32_t i = 0;
+	uint32_t i = 0, cut_until = 0;
 	int last_left = 0, last_right = 0;
+	dv->no_removed = R_TRUE;
+	for (i = 0; i < dv->entry_count; i++) if (dv->entries[i].kind == RVN_DIFF_REMOVED) { dv->no_removed = R_FALSE; break; }
+	i = 0;
 	while (i < dv->entry_count) {
 		rvn_dv_entry_t* e = &dv->entries[i];
 		rvn_dv_change_t* change;
@@ -300,8 +328,19 @@ static void rvn_dv_find_changes(rvn_diff_view_t* dv) {
 		change->first = i;
 		change->left = last_left;
 		change->right = last_right;
+		/* a long addition (and nothing but an addition) is read a part at a time: it is cut where a
+		   blank line is followed by a line at the margin, once the part has three lines with words */
+		if (dv->split_lines > 0 && i >= cut_until) {
+			uint32_t end = i;
+			int pure = R_TRUE;
+			for (; end < dv->entry_count && dv->entries[end].kind != RVN_DIFF_SAME && (end == i || !dv->entries[end].starts); end++)
+				if (dv->entries[end].kind == RVN_DIFF_REMOVED) pure = R_FALSE;
+			cut_until = pure && (int)(end - i) > dv->split_lines ? end : i;
+		}
 		for (j = i; j < dv->entry_count && dv->entries[j].kind != RVN_DIFF_SAME && (j == i || !dv->entries[j].starts); j++) {
 			rvn_dv_entry_t* x = &dv->entries[j];
+			if (j < cut_until && j > i && added >= 3 && rvn_dv_blank(x) && j + 1 < cut_until && rvn_dv_at_margin(&dv->entries[j + 1])) break;
+			if (j < cut_until && !rvn_dv_blank(x)) added++;
 			if (x->kind == RVN_DIFF_REMOVED) {
 				if (change->left_count++ == 0) change->left = x->left;
 				last_left = x->left;
@@ -326,7 +365,6 @@ static void rvn_dv_find_changes(rvn_diff_view_t* dv) {
 				}
 			}
 		}
-		(void)added;
 		i = j;
 	}
 }
@@ -436,6 +474,7 @@ static void rvn_dv_push_row(rvn_diff_view_t* dv, uint8_t kind, int a, int b) {
 	dv->rows[dv->row_count].a = a;
 	dv->rows[dv->row_count].b = b;
 	dv->rows[dv->row_count].part = 0;
+	dv->rows[dv->row_count].more = 0;
 	dv->row_count++;
 }
 
@@ -502,9 +541,16 @@ static void rvn_dv_push_line(rvn_diff_view_t* dv, uint8_t kind, int a, int b) {
 		rvn_dv_walk(dv, text, length, INT_MAX, &from, &to, &count);
 		rows = rvn_maxi(rows, count);
 	}
-	for (part = 0; part < rows; part++) {
-		rvn_dv_push_row(dv, kind, a, b);
-		dv->rows[dv->row_count - 1].part = part;
+	{
+		/* a long line shows its first rows until it is opened (a press on the row that says how many more);
+		   one that would hide a row or two is shown whole: the fold would cost more than it saves */
+		int whole = (a >= 0 && dv->entries[a].whole) || (b >= 0 && dv->entries[b].whole);
+		int shown = dv->line_rows > 0 && !whole && rows > dv->line_rows + 2 ? dv->line_rows : rows;
+		for (part = 0; part < shown; part++) {
+			rvn_dv_push_row(dv, kind, a, b);
+			dv->rows[dv->row_count - 1].part = part;
+			dv->rows[dv->row_count - 1].more = part == shown - 1 ? rows - shown : 0;
+		}
 	}
 }
 
@@ -715,7 +761,7 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 		if (dv->entries[i].right > largest) largest = dv->entries[i].right;
 	}
 	m->number_w = dv->line_numbers ? ceilf(m->char_w * (float)rvn_maxi(rvn_dv_digits(largest), 2) + RVN_DV_PAD * 1.5f) : 0.0f;
-	m->sign_w = ceilf(m->char_w * 2.0f);
+	m->sign_w = ceilf(m->char_w * (dv->no_signs ? 1.0f : 2.0f));
 	m->panes = dv->mode == R_DIFF_VIEW_SPLIT ? 2 : 1;
 
 	content = m->row * (float)dv->row_count;
@@ -724,7 +770,7 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 	for (p = 0; p < 2; p++) {
 		float body_w = rvn_maxf(0.0f, inner_w - (vertical ? bar : 0.0f));
 		float pane_w = floorf(body_w / (float)m->panes);
-		float gutter = RVN_DV_MARK + (m->panes == 1 ? 2.0f * m->number_w : m->number_w) + m->sign_w;
+		float gutter = RVN_DV_MARK + (m->panes == 1 && !dv->no_removed ? 2.0f * m->number_w : m->number_w) + m->sign_w;
 		m->pane_w = pane_w;
 		m->text_w = rvn_maxf(0.0f, pane_w - gutter);
 		horizontal = wide > m->text_w + 0.5f;
@@ -739,7 +785,7 @@ static void rvn_dv_metrics(rvn_diff_view_t* dv, rvn_dv_metrics_t* m) {
 	m->vtrack = rvn_rect(widget->rect.w - inset - bar, m->body.y, vertical ? bar : 0.0f, m->body.h);
 	m->htrack = rvn_rect(inset, m->body.y + m->body.h, m->body.w, horizontal ? bar : 0.0f);
 	for (p = 0; p < m->panes; p++) {
-		float gutter = RVN_DV_MARK + (m->panes == 1 ? 2.0f * m->number_w : m->number_w) + m->sign_w;
+		float gutter = RVN_DV_MARK + (m->panes == 1 && !dv->no_removed ? 2.0f * m->number_w : m->number_w) + m->sign_w;
 		m->pane_x[p] = m->body.x + m->pane_w * (float)p;
 		m->text_x[p] = m->pane_x[p] + gutter;
 	}
@@ -767,7 +813,7 @@ static void rvn_dv_rewrap(rvn_diff_view_t* dv) {
 	if (dv->wrap && widget->rect.w > 0.0f) {
 		/* (always with room for the scrollbar: the lines must not depend on how many there are) */
 		float pane = floorf((widget->rect.w - 2.0f * m.inset - rvn_widget_metric(widget, R_METRIC_SCROLLBAR_SIZE)) / (float)m.panes);
-		float gutter = RVN_DV_MARK + (m.panes == 1 ? 2.0f * m.number_w : m.number_w) + m.sign_w;
+		float gutter = RVN_DV_MARK + (m.panes == 1 && !dv->no_removed ? 2.0f * m.number_w : m.number_w) + m.sign_w;
 		columns = (int)floorf((pane - gutter - RVN_DV_PAD) / m.char_w);
 		if (columns < 12) columns = 0;
 	}
@@ -979,7 +1025,13 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 		rvn_paint_rect(painter, rvn_rect(x0, y, m->text_x[pane] - x0, m->row), rvn_color_fade(back, 0.8f));
 	}
 	if (dv->line_numbers && part == 0) {
-		if (unified) {
+		if (unified && dv->no_removed) {
+			/* nothing was removed: the lines are numbered as the file is now */
+			if (e->right) {
+				snprintf(number, sizeof(number), "%d", e->right);
+				rvn_paint_text_in(painter, m->font_id, m->size, rvn_rect(gutter_x, y, m->number_w - RVN_DV_PAD, m->row), 1.0f, number, -1, dim);
+			}
+		} else if (unified) {
 			if (e->left) {
 				snprintf(number, sizeof(number), "%d", e->left);
 				rvn_paint_text_in(painter, m->font_id, m->size, rvn_rect(gutter_x, y, m->number_w - RVN_DV_PAD, m->row), 1.0f, number, -1, dim);
@@ -996,7 +1048,7 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 			}
 		}
 	}
-	if (kind != RVN_DIFF_SAME && part == 0) {
+	if (kind != RVN_DIFF_SAME && part == 0 && !dv->no_signs) {
 		rvn_paint_text_in(painter, m->font_id, m->size, rvn_rect(m->text_x[pane] - m->sign_w, y, m->sign_w, m->row), 0.5f,
 			kind == RVN_DIFF_ADDED ? "+" : "-", 1, dim);
 	}
@@ -1052,6 +1104,26 @@ static void rvn_dv_paint_line(rvn_diff_view_t* dv, RPainter* painter, const rvn_
 		rvn_dv_paint_text(painter, m, text + begin, end - begin, text_x, text_y, spans, span_count, text_color);
 	}
 	rvn_paint_pop_clip(painter);
+	/* a folded long line says how much of it is not shown, at the right end of its last row */
+	if (dv->rows[row].more > 0) {
+		char label[48];
+		float w;
+		rvn_rect_t chip;
+		rvn_color_t ground = rvn_widget_color(widget, R_COLOR_PANEL);
+		snprintf(label, sizeof(label), dv->rows[row].more == 1 ? "\xE2\x80\xA6 1 more row" : "\xE2\x80\xA6 %d more rows", dv->rows[row].more);
+		w = rvn_text_width(m->font, m->size, label, -1) + RVN_DV_PAD * 2.0f;
+		chip = rvn_rect(m->text_x[pane] + m->text_w - w - 2.0f, y + 1.0f, w, m->row - 2.0f);
+		rvn_paint_box(painter, chip, 4.0f, ground, 0.0f, 0);
+		if (rvn_color_a(back)) rvn_paint_box(painter, chip, 4.0f, back, 0.0f, 0);
+		rvn_paint_text_in(painter, m->font_id, m->size, chip, 0.5f, label, -1, row == dv->hot_row ? text_color : dim);
+	}
+}
+
+/* The width the "… N more rows" of a folded line takes at the right end of its row. */
+static float rvn_dv_more_width(const rvn_dv_metrics_t* m, int more) {
+	char label[48];
+	snprintf(label, sizeof(label), more == 1 ? "\xE2\x80\xA6 1 more row" : "\xE2\x80\xA6 %d more rows", more);
+	return rvn_text_width(m->font, m->size, label, -1) + RVN_DV_PAD * 2.0f + 2.0f;
 }
 
 /* The label of a row that is not a line (a fold, a hunk, a file, a note). */
@@ -1327,6 +1399,8 @@ static void rvn_dv_selected_text(rvn_diff_view_t* dv, rvn_text_t* out) {
 		if (!rvn_dv_piece(dv, text, length, dv->rows[row].part, &begin, &end)) continue;
 		from = row == r0 ? rvn_clampi(c0, begin, end) : begin;
 		to = row == r1 ? rvn_clampi(c1, begin, end) : end;
+		/* a folded long line is copied whole: what is not shown comes with the end of its last row */
+		if (dv->rows[row].more > 0 && to >= end) to = length;
 		/* (the pieces of a wrapped line are one line) */
 		if (!first && (dv->rows[row].part == 0 || row == r0)) rvn_text_append(out, "\n", 1);
 		first = R_FALSE;
@@ -1416,7 +1490,8 @@ static int rvn_dv_event(rvn_widget_t* widget, const REvent* event) {
 				return R_TRUE;
 			}
 			row = rvn_dv_row_at(dv, &m, event->local_x, event->local_y);
-			widget->cursor = (row >= 0 && dv->rows[row].kind == RVN_DV_ROW_FOLD) ? R_CURSOR_HAND : R_CURSOR_IBEAM;
+			widget->cursor = (row >= 0 && (dv->rows[row].kind == RVN_DV_ROW_FOLD ||
+				(dv->rows[row].more > 0 && event->local_x >= m.body.x + m.body.w - rvn_dv_more_width(&m, dv->rows[row].more)))) ? R_CURSOR_HAND : R_CURSOR_IBEAM;
 			if (row != dv->hot_row) {
 				dv->hot_row = row;
 				rvn_widget_invalidate_paint(widget);
@@ -1432,6 +1507,11 @@ static int rvn_dv_event(rvn_widget_t* widget, const REvent* event) {
 			row = rvn_dv_hit(dv, &m, event->local_x, event->local_y, &side, &column, &in_gutter);
 			if (row < 0) return R_TRUE;
 			if (dv->rows[row].kind == RVN_DV_ROW_FOLD) {
+				Rdiff_view_expand(widget->id, row);
+				return R_TRUE;
+			}
+			if (dv->rows[row].more > 0 && event->local_x >= m.body.x + m.body.w - rvn_dv_more_width(&m, dv->rows[row].more)) {
+				/* the whole of a folded long line */
 				Rdiff_view_expand(widget->id, row);
 				return R_TRUE;
 			}
@@ -1651,6 +1731,18 @@ static int rvn_dv_set_attribute(rvn_widget_t* widget, const char* name, const ch
 	}
 	if (RVN_ATTR("Language")) {
 		Rdiff_view_set_language(widget->id, value && value[0] ? value : NULL);
+		return R_TRUE;
+	}
+	if (RVN_ATTR("Signs")) {
+		if (!rvn_parse_bool(value, &number)) return R_FALSE;
+		Rdiff_view_set_signs(widget->id, number);
+		return R_TRUE;
+	}
+	if (RVN_ATTR("LineRows") || RVN_ATTR("SplitChanges")) {
+		int rows = value ? atoi(value) : 0;
+		if (rows < 0) return R_FALSE;
+		if (RVN_ATTR("LineRows")) Rdiff_view_set_line_rows(widget->id, rows);
+		else Rdiff_view_set_split_changes(widget->id, rows);
 		return R_TRUE;
 	}
 	return R_FALSE;
@@ -1884,6 +1976,35 @@ void Rdiff_view_set_line_numbers(Rid id, int visible) {
 	rvn_widget_invalidate_layout(widget);
 }
 
+void Rdiff_view_set_signs(Rid id, int visible) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);
+	if (((rvn_diff_view_t*)widget)->no_signs == (visible ? R_FALSE : R_TRUE)) return;
+	((rvn_diff_view_t*)widget)->no_signs = visible ? R_FALSE : R_TRUE;
+	/* (the room for the code changed: the lines wrap again) */
+	((rvn_diff_view_t*)widget)->wrap_columns = -1;
+	rvn_widget_invalidate_layout(widget);
+}
+
+void Rdiff_view_set_line_rows(Rid id, int rows) {
+	rvn_diff_view_t* dv;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);
+	dv = (rvn_diff_view_t*)widget;
+	if (rows < 0) rows = 0;
+	if (dv->line_rows == rows) return;
+	dv->line_rows = rows;
+	rvn_dv_changed(widget, R_FALSE);
+}
+
+void Rdiff_view_set_split_changes(Rid id, int lines) {
+	rvn_diff_view_t* dv;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);
+	dv = (rvn_diff_view_t*)widget;
+	if (lines < 0) lines = 0;
+	if (dv->split_lines == lines) return;
+	dv->split_lines = lines;
+	rvn_dv_changed(widget, R_TRUE);
+}
+
 void Rdiff_view_set_language(Rid id, const char* language) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_DIFF_VIEW);
 	rvn_str_set(&((rvn_diff_view_t*)widget)->language_name, language && language[0] ? language : NULL);
@@ -2056,6 +2177,14 @@ int Rdiff_view_expand(Rid id, int row) {
 	RVN_WIDGET(widget, id, R_WIDGET_DIFF_VIEW, R_FALSE);
 	dv = (rvn_diff_view_t*)widget;
 	rvn_dv_ensure(dv);
+	if (row >= 0 && row < (int)dv->row_count && dv->rows[row].more > 0) {
+		/* a folded long line: all its rows from now on */
+		r = &dv->rows[row];
+		if (r->a >= 0) dv->entries[r->a].whole = 1;
+		if (r->kind == RVN_DV_ROW_PAIR && r->b >= 0) dv->entries[r->b].whole = 1;
+		rvn_dv_changed(widget, R_FALSE);
+		return R_TRUE;
+	}
 	if (row < 0 || row >= (int)dv->row_count || dv->rows[row].kind != RVN_DV_ROW_FOLD) return R_FALSE;
 	r = &dv->rows[row];
 	memset(dv->revealed + r->a, 1, (size_t)r->b);

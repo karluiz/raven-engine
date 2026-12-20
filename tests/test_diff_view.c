@@ -5,8 +5,9 @@
  * lines of a change facing each other), folds opened, the context, the
  * flags, the changes and the navigation between them (API and keys), a
  * patch of several files, notes on lines, clicks on lines and on their
- * numbers, selection and copy, XML (texts, files, attributes), errors, and
- * a hundred thousand lines scrolled: only the rows on screen cost.
+ * numbers, selection and copy, XML (texts, files, attributes), errors, a
+ * long addition cut into parts, long lines folded to a few rows, and a
+ * hundred thousand lines scrolled: only the rows on screen cost.
  */
 
 #include "test.h"
@@ -702,6 +703,109 @@ static void test_wrap(void) {
 	}
 }
 
+/* A long addition read a part at a time, long lines folded to a few rows, and no signs. */
+static void test_parts_and_folded_lines(void) {
+	Rid root = Rwidget_create(R_WIDGET_OVERLAY), view = Rwidget_add_child(root, Rdiff_view_create());
+	char before[256], after[8192], line[700];
+	size_t length = 0;
+	int entry, i, rows, row, left, right, count, folded = -1, right_line, right_count, left_count, whole;
+	float x, plain, narrow, room;
+	Rwindow_set_content(g_window, root);
+	Rwidget_set_size(view, 420.0f, 300.0f);
+	Rslot_set_halign(view, R_HALIGN_LEFT);
+	Rslot_set_valign(view, R_VALIGN_TOP);
+	snprintf(before, sizeof(before), "# Log\n\nold one\nold two\n");
+	length = (size_t)snprintf(after, sizeof(after), "%s", before);
+	/* three entries of a heading, a blank line and six lines; the second has one very long line */
+	for (entry = 0; entry < 3; entry++) {
+		length += (size_t)snprintf(after + length, sizeof(after) - length, "\n## Entry %d\n\n", entry + 1);
+		for (i = 0; i < 6; i++) length += (size_t)snprintf(after + length, sizeof(after) - length, "- step %d\n", i + 1);
+		if (entry != 1) continue;
+		for (i = 0; i < 600; i += 6) memcpy(line + i, "words ", 6);
+		line[600] = 0;
+		length += (size_t)snprintf(after + length, sizeof(after) - length, "- %s\n", line);
+	}
+	Rdiff_view_set_texts(view, before, after);
+	Rdraw_frame();
+	/* as it always was: a run of added lines is one change */
+	CHECK(Rdiff_view_get_change_count(view) == 1);
+	/* nothing was removed: one column of numbers, so the text starts further left than with a removed line */
+	for (row = 0; row < Rdiff_view_get_row_count(view) && Rdiff_view_get_row(view, row, &left, &right) != R_DIFF_ROW_ADDED; row++) {}
+	CHECK(Rdiff_view_get_row_text_span(view, row, R_DIFF_RIGHT, &plain, NULL, NULL));
+	Rdiff_view_set_texts(view, "# Log\n\nold one\nold two\n", "# Log\n\nold 1\nold two\nnew\n");
+	Rdraw_frame();
+	for (row = 0; row < Rdiff_view_get_row_count(view) && Rdiff_view_get_row(view, row, &left, &right) != R_DIFF_ROW_ADDED; row++) {}
+	CHECK(Rdiff_view_get_row_text_span(view, row, R_DIFF_RIGHT, &x, NULL, NULL));
+	CHECK(x > plain + 4.0f);
+	Rdiff_view_set_texts(view, before, after);
+
+	/* cut at the blank line before each heading: three parts, each whole, none overlapping */
+	Rdiff_view_set_split_changes(view, 10);
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_change_count(view) == 3);
+	for (i = 0, count = 0, right = 5; i < Rdiff_view_get_change_count(view); i++) {
+		CHECK(Rdiff_view_get_change(view, i, &left, &left_count, &right_line, &right_count));
+		CHECK(left_count == 0 && right_line == right && right_count > 0);
+		right = right_line + right_count;
+		count += right_count;
+	}
+	CHECK(count == 9 * 3 + 1);
+	/* each is settled alone and gone to alone */
+	Rdiff_view_set_change_settled(view, 1, R_TRUE);
+	CHECK(!Rdiff_view_is_change_settled(view, 0) && Rdiff_view_is_change_settled(view, 1) && !Rdiff_view_is_change_settled(view, 2));
+	Rdiff_view_go_to_change(view, 2);
+	CHECK(Rdiff_view_get_current_change(view) == 2);
+	/* a short addition stays one change; so does one that removes lines */
+	Rdiff_view_set_split_changes(view, 100);
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_change_count(view) == 1);
+	Rdiff_view_set_split_changes(view, 0);
+
+	/* wrapped, the long line takes all its rows; folded, three and no more, until it is opened */
+	Rdiff_view_set_wrap(view, R_TRUE);
+	Rdraw_frame();
+	whole = Rdiff_view_get_row_count(view);
+	Rdiff_view_set_line_rows(view, 3);
+	Rdraw_frame();
+	rows = Rdiff_view_get_row_count(view);
+	CHECK(rows < whole - 3);
+	for (row = 0, count = 0; row < rows; row++) {
+		Rdiff_view_get_row(view, row, &left, &right);
+		if (right != 23) continue;
+		count++;
+		folded = row;
+	}
+	CHECK(count == 3 && folded > 0);
+	/* (its last row is the one that opens it; one before it does not) */
+	CHECK(!Rdiff_view_expand(view, folded - 1));
+	CHECK(Rdiff_view_expand(view, folded));
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_row_count(view) == whole);
+	/* copied whole, folded or not */
+	Rdiff_view_set_texts(view, before, after);
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_row_count(view) == rows);
+	Rwidget_focus(view);
+	Rwindow_inject_key(g_window, R_KEY_A, R_TRUE, R_MOD_CTRL);
+	CHECK(strstr(Rdiff_view_get_selected_text(view), line) != NULL);
+	/* a limit no line reaches folds nothing */
+	Rdiff_view_set_line_rows(view, whole);
+	Rdraw_frame();
+	CHECK(Rdiff_view_get_row_count(view) == whole);
+
+	/* without the signs the code has their column */
+	Rdiff_view_set_line_rows(view, 0);
+	Rdraw_frame();
+	for (row = 0; row < Rdiff_view_get_row_count(view) && Rdiff_view_get_row(view, row, &left, &right) != R_DIFF_ROW_ADDED; row++) {}
+	CHECK(Rdiff_view_get_row_text_span(view, row, R_DIFF_RIGHT, &plain, NULL, &room));
+	Rdiff_view_set_signs(view, R_FALSE);
+	Rdraw_frame();
+	for (row = 0; row < Rdiff_view_get_row_count(view) && Rdiff_view_get_row(view, row, &left, &right) != R_DIFF_ROW_ADDED; row++) {}
+	CHECK(Rdiff_view_get_row_text_span(view, row, R_DIFF_RIGHT, &narrow, NULL, NULL));
+	CHECK(narrow < plain - 2.0f);
+	(void)room;
+}
+
 int main(void) {
 	if (!test_init(0)) {
 		printf("cannot initialize Raven\n");
@@ -717,6 +821,7 @@ int main(void) {
 	RUN(test_notes_and_clicks);
 	RUN(test_xml);
 	RUN(test_wrap);
+	RUN(test_parts_and_folded_lines);
 	RUN(test_theme_colors);
 	RUN(test_large);
 

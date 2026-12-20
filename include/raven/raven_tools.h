@@ -916,6 +916,28 @@ extern "C" {
 	/** @brief Shows the numbers of the lines (default R_TRUE). */
 	RAVEN_API void Rdiff_view_set_line_numbers(Rid diff_view, int visible);
 	/**
+	 * @brief Shows '+' and '-' before the changed lines (default R_TRUE). Without
+	 * them the colour of the row says which it is, and a list that starts with
+	 * "- " no longer reads as "+ -". XML: Signs="false".
+	 */
+	RAVEN_API void Rdiff_view_set_signs(Rid diff_view, int visible);
+	/**
+	 * @brief Wrapped: the most rows one long line takes (0, the default: all it
+	 * needs). A line of more than two rows over that shows that many and says
+	 * how many more at the right end of the last; a press there, or
+	 * Rdiff_view_expand with that row, shows it whole, and it is copied whole
+	 * either way. XML: LineRows="3".
+	 */
+	RAVEN_API void Rdiff_view_set_line_rows(Rid diff_view, int rows);
+	/**
+	 * @brief An addition of more than `lines` lines, with nothing removed in it,
+	 * counts as several changes: it is cut where a blank line is followed by a
+	 * line that starts at the margin (a heading, a paragraph, a definition), so
+	 * each part is gone to, settled and answered on its own. 0, the default:
+	 * a run of changed lines is one change. XML: SplitChanges="24".
+	 */
+	RAVEN_API void Rdiff_view_set_split_changes(Rid diff_view, int lines);
+	/**
 	 * @brief Colors the code as the text editor does: a language name of
 	 * Rlanguage_register ("C", "Python", "JSON"...), "None" for plain text,
 	 * NULL (default) to guess it from the extension of the names.
@@ -958,7 +980,7 @@ extern "C" {
 	 * Valid until the next call. "" when there is none.
 	 */
 	RAVEN_API const char* Rdiff_view_get_row_text(Rid diff_view, int row, RDiffSide side);
-	/** @brief Shows the lines of a fold. @return R_FALSE when the row is not a fold. */
+	/** @brief Shows the lines of a fold, or the whole of a folded long line (its last row shown). @return R_FALSE when the row is neither. */
 	RAVEN_API int Rdiff_view_expand(Rid diff_view, int row);
 	/** @brief The first row at the top of the view; Rdiff_view_scroll_to_row brings one there. */
 	RAVEN_API int Rdiff_view_get_first_visible_row(Rid diff_view);
