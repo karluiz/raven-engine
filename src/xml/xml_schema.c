@@ -229,6 +229,8 @@ static const rvn_schema_attribute_t g_button[] = {
 	T("Text", "The text of the button."),
 	C("Style", "Default|Primary|Flat", "Primary is the button of the main action; Flat has no surface until hovered."),
 	A("OnClicked", "Action fired by a click."),
+	F("Icon", "An icon drawn before the text, in the text's color: an image file or \"raven:name\"."),
+	N("IconSize", "The icon's size in pixels (default 14)."),
 };
 static const rvn_schema_attribute_t g_checkbox[] = {
 	T("Text", "The text beside the box."),

@@ -442,6 +442,8 @@ extern "C" {
 	 * hold any single child widget (Rwidget_add_child), e.g. an HBox with an icon.
 	 */
 	RAVEN_API void Rbutton_set_text(Rid button, const char* text);
+	/** @brief An icon drawn before the text, in the text's color (Icon="..." in XML); R_INVALID_ID removes it. `size` <= 0 keeps the current size (14 by default). */
+	RAVEN_API void Rbutton_set_icon(Rid button, Rid texture, float size);
 	RAVEN_API void Rbutton_set_style(Rid button, RButtonStyle style);
 	typedef void (*RButtonClickedCallback)(Rid button, void* user_data);
 	RAVEN_API void Rbutton_set_clicked_callback(Rid button, RButtonClickedCallback callback, void* user_data);

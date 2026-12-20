@@ -330,13 +330,16 @@ static void rvn_checkbox_paint(rvn_widget_t* widget, RPainter* painter) {
 		knob_w += stretch;
 		knob_x -= stretch * mix;
 		knob_x = rvn_clampf(knob_x, box.x + inset - 1.5f, box.x + mark.x - inset - knob_w + 1.5f);
+		/* off, the track has an edge and the knob the text's color, so an off switch still reads as a control (3:1) */
+		rvn_color_t ink = rvn_widget_text_color(widget, painter);
+		rvn_color_t edge = rvn_color_mix(outline, rvn_color_fade(ink, hovered ? 0.6f : 0.45f), 0.8f);
 		if (!painter->enabled) track = rvn_color_fade(track, 0.5f);
-		rvn_checkbox_raven_part(painter, widget, RVN_PART_TRACK, states, box, mark.y * 0.5f, track, glass ? 0.0f : border * (1.0f - mix), outline);
+		rvn_checkbox_raven_part(painter, widget, RVN_PART_TRACK, states, box, mark.y * 0.5f, track, glass ? 0.0f : rvn_maxf(border, 1.5f) * (1.0f - mix), edge);
 		if (glass) {
 			rvn_paint_knob(painter, widget, rvn_rect(knob_x, box.y + inset, knob_w, knob_h), held);
 		} else {
 			rvn_paint_box(painter, rvn_rect(knob_x, box.y + inset, knob_w, knob_h), knob_h * 0.5f,
-				rvn_checkbox_raven_mark(widget, RVN_PART_KNOB, states, rvn_color_mix(rvn_widget_color(widget, R_COLOR_HANDLE_HOVERED), on_mark, mix)), 0.0f, 0);
+				rvn_checkbox_raven_mark(widget, RVN_PART_KNOB, states, rvn_color_mix(rvn_color_fade(ink, 0.75f), on_mark, mix)), 0.0f, 0);
 		}
 	} else {
 		/* check boxes and radio buttons: the box dips under the finger, the mark pops into it */

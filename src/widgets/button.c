@@ -12,10 +12,27 @@ typedef struct rvn_button_t {
 	int armed;
 	RButtonClickedCallback callback;
 	void* user_data;
+	/** Icon="icons/plus.png": drawn before the words in their color (hover, primary, disabled follow). */
+	Rid icon;
+	float icon_size;
+	/** Where arrange put the icon, in the button's coordinates. */
+	rvn_rect_t icon_rect;
 } rvn_button_t;
+
+/* The gap between the icon and the words. */
+#define RVN_BUTTON_ICON_GAP 8.0f
 
 static void rvn_button_init(rvn_widget_t* widget) {
 	((rvn_button_t*)widget)->style = R_BUTTON_DEFAULT;
+	((rvn_button_t*)widget)->icon = R_INVALID_ID;
+	((rvn_button_t*)widget)->icon_size = 14.0f;
+}
+
+/* R_TRUE when the button shows words beside its icon (a label child with text). */
+static int rvn_button_has_words(rvn_widget_t* widget) {
+	if (widget->child_count == 0 || rvn_widget_collapsed(widget->children[0])) return R_FALSE;
+	if (widget->children[0]->cls->type != R_WIDGET_LABEL) return R_TRUE;
+	return rvn_widget_measure_slot(widget->children[0]).x > 0.5f;
 }
 
 static rvn_margin_t rvn_button_padding(const rvn_widget_t* widget) {
@@ -26,13 +43,30 @@ static rvn_margin_t rvn_button_padding(const rvn_widget_t* widget) {
 static rvn_vec2_t rvn_button_measure(rvn_widget_t* widget) {
 	rvn_margin_t padding = rvn_button_padding(widget);
 	rvn_vec2_t desired = rvn_vec2(0.0f, 0.0f);
+	rvn_button_t* button = (rvn_button_t*)widget;
 	if (widget->child_count > 0) desired = rvn_widget_measure_slot(widget->children[0]);
+	if (button->icon != R_INVALID_ID) {
+		desired.x += button->icon_size + (rvn_button_has_words(widget) ? RVN_BUTTON_ICON_GAP : 0.0f);
+		desired.y = rvn_maxf(desired.y, button->icon_size);
+	}
 	desired.x += padding.l + padding.r;
 	desired.y = rvn_maxf(desired.y + padding.t + padding.b, rvn_widget_metric(widget, R_METRIC_CONTROL_HEIGHT));
 	return desired;
 }
 
 static void rvn_button_arrange(rvn_widget_t* widget) {
+	rvn_button_t* button = (rvn_button_t*)widget;
+	if (button->icon != R_INVALID_ID) {
+		/* the icon and the words as one group, centered */
+		rvn_rect_t inner = rvn_rect_inset(rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h), rvn_button_padding(widget));
+		int words = rvn_button_has_words(widget);
+		float text = words ? rvn_minf(rvn_widget_measure_slot(widget->children[0]).x, rvn_maxf(0.0f, inner.w - button->icon_size - RVN_BUTTON_ICON_GAP)) : 0.0f;
+		float group = button->icon_size + (words ? RVN_BUTTON_ICON_GAP + text : 0.0f);
+		float x = inner.x + rvn_maxf(0.0f, (inner.w - group) * 0.5f);
+		button->icon_rect = rvn_rect(floorf(0.5f + x), floorf(0.5f + inner.y + (inner.h - button->icon_size) * 0.5f), button->icon_size, button->icon_size);
+		if (words) rvn_widget_arrange_slot(widget->children[0], rvn_rect(x + button->icon_size + RVN_BUTTON_ICON_GAP, inner.y, text, inner.h));
+		return;
+	}
 	if (widget->child_count > 0 && !rvn_widget_collapsed(widget->children[0])) {
 		rvn_widget_arrange_slot(widget->children[0],
 			rvn_rect_inset(rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h), rvn_button_padding(widget)));
@@ -71,7 +105,7 @@ static void rvn_button_raven_look(const rvn_widget_t* widget, int part, uint32_t
 	}
 }
 
-static void rvn_button_paint(rvn_widget_t* widget, RPainter* painter) {
+static void rvn_button_paint_body(rvn_widget_t* widget, RPainter* painter) {
 	rvn_button_t* button = (rvn_button_t*)widget;
 	rvn_rect_t rect = rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h);
 	float radius = rvn_widget_metric(widget, R_METRIC_CORNER_RADIUS);
@@ -145,6 +179,18 @@ static void rvn_button_paint(rvn_widget_t* widget, RPainter* painter) {
 	/* the content of a primary button is drawn in the accent text color (or the one a style gives) */
 	if (rvn_color_a(look.foreground) && painter->enabled) painter->text_color = look.foreground;
 	RVN_UNUSED(radius);
+}
+
+static void rvn_button_paint(rvn_widget_t* widget, RPainter* painter) {
+	rvn_button_t* button = (rvn_button_t*)widget;
+	static const float uv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+	rvn_color_t tint;
+	rvn_button_paint_body(widget, painter);
+	if (button->icon == R_INVALID_ID) return;
+	/* white or currentColor glyphs, in the color the words are drawn in */
+	tint = rvn_widget_text_color(widget, painter);
+	if (!painter->enabled && !Rtexture_uses_current_color(button->icon)) tint = rvn_color_fade(tint, 0.4f);
+	rvn_paint_image(painter, button->icon_rect, button->icon, uv, tint, 0.0f);
 }
 
 static void rvn_button_paint_overlay(rvn_widget_t* widget, RPainter* painter) {
@@ -232,6 +278,21 @@ static int rvn_button_set_attribute(rvn_widget_t* widget, const char* name, cons
 		rvn_button_set_text(widget, value);
 		return R_TRUE;
 	}
+	if (RVN_ATTR("Icon")) {
+		/* "icons/plus.png", "raven:search"; empty removes it */
+		Rid icon = value[0] ? rvn_xml_texture(value) : R_INVALID_ID;
+		if (value[0] && icon == R_INVALID_ID) return R_FALSE;
+		button->icon = icon;
+		rvn_widget_invalidate_layout(widget);
+		return R_TRUE;
+	}
+	if (RVN_ATTR("IconSize")) {
+		float size;
+		if (!rvn_parse_float(value, &size) || size <= 0.0f) return R_FALSE;
+		button->icon_size = size;
+		rvn_widget_invalidate_layout(widget);
+		return R_TRUE;
+	}
 	if (RVN_ATTR("Style")) {
 		if (!rvn_button_parse_style(value, &button->style)) return R_FALSE;
 		rvn_widget_invalidate_paint(widget);
@@ -266,6 +327,15 @@ Rid Rbutton_create(const char* text) {
 void Rbutton_set_text(Rid id, const char* text) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_BUTTON);
 	rvn_button_set_text(widget, text);
+}
+
+void Rbutton_set_icon(Rid id, Rid texture, float size) {
+	rvn_button_t* button;
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_BUTTON);
+	button = (rvn_button_t*)widget;
+	button->icon = texture;
+	if (size > 0.0f) button->icon_size = size;
+	rvn_widget_invalidate_layout(widget);
 }
 
 void Rbutton_set_style(Rid id, RButtonStyle style) {
