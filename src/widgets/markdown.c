@@ -125,6 +125,8 @@ enum {
 	RVN_MD_BOX_TABLE_HEADER,
 	RVN_MD_BOX_TABLE_LINE,
 	RVN_MD_BOX_IMAGE,
+	/** The place kept for an image that is still on its way (rvn_md_images_arrived). */
+	RVN_MD_BOX_IMAGE_WAITING,
 	/** A diagram: its index in rvn_md_t::diagrams in `texture`, drawn at the scale of the box. */
 	RVN_MD_BOX_DIAGRAM
 };
@@ -135,6 +137,11 @@ typedef struct rvn_md_cellbox_t {
 	uint32_t block;
 	uint16_t row, column;
 } rvn_md_cellbox_t;
+
+/* An image in a text: the most it takes, and the place kept for one that is on its way. */
+#define RVN_MD_IMAGE_MAX_W 520.0f
+#define RVN_MD_IMAGE_MAX_H 320.0f
+#define RVN_MD_IMAGE_WAIT_W 320.0f
 
 typedef struct rvn_md_box_t {
 	float x, y, w, h;
@@ -1274,6 +1281,8 @@ static rvn_md_box_t* rvn_md_add_box(rvn_md_t* md, int kind, float x, float y, fl
 	box->h = h;
 	box->texture = R_INVALID_ID;
 	box->start = box->length = 0;
+	box->header = 0.0f;
+	box->block = 0;
 	return box;
 }
 
@@ -1713,16 +1722,26 @@ rvn_vec2_t rvn_md_layout(rvn_md_t* md, const rvn_widget_t* widget, Rid font, flo
 				Rid texture = block->link >= 0 ? rvn_xml_texture(md->links[block->link]) : R_INVALID_ID;
 				int image_width = 0, image_height = 0;
 				if (texture != R_INVALID_ID) Rtexture_get_size(texture, &image_width, &image_height);
-				if (image_width > 0 && image_height > 0) {
+				if (texture != R_INVALID_ID && !Rtexture_is_ready(texture)) {
+					/* on its way: its place is kept, so that the text below moves little when it comes */
+					float w = room > 0.0f ? rvn_minf(room, RVN_MD_IMAGE_WAIT_W) : RVN_MD_IMAGE_WAIT_W, h = floorf(w * 0.62f);
+					rvn_md_box_t* box = rvn_md_add_box(md, RVN_MD_BOX_IMAGE_WAITING, x0, y, w, h);
+					box->texture = texture;
+					layout.widest = rvn_maxf(layout.widest, x0 + w);
+					height = h;
+				} else if (image_width > 0 && image_height > 0) {
 					float density = Rtexture_get_density(texture);
 					float w = floorf((float)image_width / density), h = floorf((float)image_height / density);
+					float most_w = room > 0.0f ? rvn_minf(room, RVN_MD_IMAGE_MAX_W) : RVN_MD_IMAGE_MAX_W;
+					/* a picture is part of the text, not a page of its own: no wider nor taller than this
+					   (a click shows it whole, as a link: rvn_md_link_at) */
+					float scale = rvn_minf(1.0f, rvn_minf(most_w / w, RVN_MD_IMAGE_MAX_H / h));
 					rvn_md_box_t* box;
-					if (room > 0.0f && w > room) {
-						h = floorf(h * room / w);
-						w = room;
-					}
+					w = rvn_maxf(1.0f, floorf(w * scale));
+					h = rvn_maxf(1.0f, floorf(h * scale));
 					box = rvn_md_add_box(md, RVN_MD_BOX_IMAGE, x0, y, w, h);
 					box->texture = texture;
+					box->block = (uint32_t)(block->link + 1);
 					layout.widest = rvn_maxf(layout.widest, x0 + w);
 					height = h;
 				} else {
@@ -1848,6 +1867,9 @@ void rvn_md_paint(const rvn_md_t* md, const rvn_widget_t* widget, RPainter* pain
 				rvn_paint_box(painter, rect, 3.5f, accent, 0.0f, 0);
 				rvn_paint_icon(painter, RVN_ICON_CHECK, rect.x + rect.w * 0.5f, rect.y + rect.h * 0.5f, rect.w * 0.62f,
 					rvn_widget_color(widget, R_COLOR_ACCENT_TEXT));
+				break;
+			case RVN_MD_BOX_IMAGE_WAITING:
+				rvn_paint_box(painter, rect, 8.0f, rvn_color_fade(color, 0.05f), 1.0f, rvn_color_fade(color, 0.10f));
 				break;
 			case RVN_MD_BOX_IMAGE:
 				/* (an icon in currentColor takes the color of the text) */
@@ -2068,7 +2090,29 @@ int rvn_md_link_at(const rvn_md_t* md, float x, float y) {
 		if (run->link < 0) continue;
 		if (x >= run->x && x < run->x + run->w && y >= run->line_y && y < run->line_y + run->line_h) return run->link;
 	}
+	/* an image is the link to itself */
+	for (i = 0; i < md->box_count; i++) {
+		const rvn_md_box_t* box = &md->boxes[i];
+		if (box->kind != RVN_MD_BOX_IMAGE || box->block == 0) continue;
+		if (x >= box->x && x < box->x + box->w && y >= box->y && y < box->y + box->h) return (int)box->block - 1;
+	}
 	return -1;
+}
+
+int rvn_md_images_waiting(const rvn_md_t* md) {
+	uint32_t i;
+	for (i = 0; i < md->box_count; i++) if (md->boxes[i].kind == RVN_MD_BOX_IMAGE_WAITING) return R_TRUE;
+	return R_FALSE;
+}
+
+int rvn_md_images_arrived(rvn_md_t* md) {
+	uint32_t i;
+	for (i = 0; i < md->box_count; i++) {
+		if (md->boxes[i].kind != RVN_MD_BOX_IMAGE_WAITING || !Rtexture_is_ready(md->boxes[i].texture)) continue;
+		md->laid = R_FALSE;
+		return R_TRUE;
+	}
+	return R_FALSE;
 }
 
 const char* rvn_md_link(const rvn_md_t* md, int link) {

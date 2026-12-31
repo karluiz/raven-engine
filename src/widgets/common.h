@@ -423,6 +423,10 @@ void rvn_md_paint_inline(const rvn_widget_t* widget, RPainter* painter, Rid font
 	rvn_font_t* metrics_font, float size, float x, float y, const char* source, rvn_color_t color);
 /** Link at a point of the laid out text, or -1. */
 int rvn_md_link_at(const rvn_md_t* md, float x, float y);
+/** Is an image of it still on its way? Its place is kept meanwhile. */
+int rvn_md_images_waiting(const rvn_md_t* md);
+/** Has one of those come (or failed)? The layout is then forgotten: measure again. */
+int rvn_md_images_arrived(rvn_md_t* md);
 /** What a pointer is on in laid out Markdown: a table's cell, inline code, a code block, a link. */
 enum { RVN_MD_PIECE_NONE, RVN_MD_PIECE_CELL, RVN_MD_PIECE_CODE, RVN_MD_PIECE_CODE_BLOCK, RVN_MD_PIECE_LINK };
 typedef struct rvn_md_piece_t { int kind; float x, y, w, h; int row, column, rows, columns; } rvn_md_piece_t;

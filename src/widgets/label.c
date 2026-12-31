@@ -29,6 +29,8 @@ typedef struct rvn_label_t {
 	int no_mermaid;
 	/** The text, parsed and laid out; made when first measured, forgotten when the text changes. */
 	rvn_md_t* md;
+	/** Painted every frame while an image of the Markdown is on its way (rvn_widget_add_ui_paint). */
+	int ui_paint;
 	/** Link under the pointer, link the button went down on; -1 = none. */
 	int hot_link;
 	int pressed_link;
@@ -555,8 +557,20 @@ static void rvn_label_paint(rvn_widget_t* widget, RPainter* painter) {
 	clipped = widget->desired.x > widget->rect.w + 0.5f || widget->desired.y > widget->rect.h + 0.5f;
 	if (label->markdown) {
 		float ox;
+		int waiting;
 		/* (laid out when it was measured) */
-		if (!label->md) return;
+		if (!label->md) {
+			if (label->ui_paint) rvn_widget_add_ui_paint(widget, -1);
+			label->ui_paint = R_FALSE;
+			return;
+		}
+		/* an image that has come takes its own size: the text is laid out again */
+		if (rvn_md_images_arrived(label->md)) rvn_widget_invalidate_layout(widget);
+		waiting = rvn_md_images_waiting(label->md);
+		if (waiting != label->ui_paint) {
+			label->ui_paint = waiting;
+			rvn_widget_add_ui_paint(widget, waiting ? 1 : -1);
+		}
 		ox = painter->rtl ? rvn_maxf(0.0f, widget->rect.w - widget->desired.x) - rvn_label_md_x(label) : rvn_label_md_x(label);
 		if (clipped) rvn_paint_push_clip(painter, rvn_rect(0.0f, 0.0f, widget->rect.w, widget->rect.h));
 		rvn_md_paint(label->md, widget, painter, ox, 0.0f, color,
