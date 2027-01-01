@@ -346,6 +346,12 @@ void Rtext_input_set_leading_inset(Rid id, float width) {
 	rvn_widget_invalidate_layout(widget);
 }
 
+void Rtext_input_set_trailing_inset(Rid id, float width) {
+	RVN_WIDGET_VOID(widget, id, R_WIDGET_TEXT_INPUT);
+	((rvn_text_input_t*)widget)->inset = rvn_maxf(0.0f, width);
+	rvn_widget_invalidate_layout(widget);
+}
+
 void Rtext_input_set_password(Rid id, int password) {
 	RVN_WIDGET_VOID(widget, id, R_WIDGET_TEXT_INPUT);
 	((rvn_text_input_t*)widget)->edit.password = password != 0;

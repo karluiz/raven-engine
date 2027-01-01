@@ -566,6 +566,8 @@ extern "C" {
 	RAVEN_API void Rtext_input_set_placeholder(Rid text_input, const char* text);
 	/* Keeps `width` free before the text and placeholder, for a glyph laid over the field (a search icon). */
 	RAVEN_API void Rtext_input_set_leading_inset(Rid text_input, float width);
+	/* The same after the text: it scrolls and is cut before a button laid over the end of the field. */
+	RAVEN_API void Rtext_input_set_trailing_inset(Rid text_input, float width);
 	RAVEN_API void Rtext_input_set_password(Rid text_input, int password);
 	RAVEN_API int Rtext_input_is_password(Rid text_input);
 	RAVEN_API int Rtext_input_is_read_only(Rid text_input);
